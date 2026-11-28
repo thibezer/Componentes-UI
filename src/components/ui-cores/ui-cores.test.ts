@@ -373,6 +373,19 @@ describe('<ui-controle-cores>', () => {
     el.addEventListener('ui-alvo-change', (e) => alvos.push((e as CustomEvent).detail.alvo));
   });
 
+  it('layout estreito (abaixo, compacto, mini): só atributo CSS, API e estado seguem iguais', () => {
+    for (const layout of ['abaixo', 'compacto', 'mini', 'invalido']) {
+      el.setAttribute('layout', layout);
+      el.inverter();
+      el.inverter();
+      expect(el.obterCores().preenchimento).toBe('#10b981');
+      expect(botao('inverter')).not.toBeNull();
+    }
+    el.setAttribute('layout', 'mini');
+    el.alternarAlvo();
+    expect(amostra('traco').classList.contains('amostra--ativa')).toBe(true);
+  });
+
   it('lê os atributos iniciais e pinta as amostras', () => {
     expect(el.obterCores()).toEqual({ preenchimento: '#10b981', traco: '#3b82f6', opacidade: 0.35, espessuraTraco: 2.5, alvo: 'preenchimento' });
     expect(face('preenchimento').style.backgroundColor).not.toBe('');

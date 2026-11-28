@@ -26,7 +26,11 @@ type Origem = DetalheControleCores['origem'];
  * - O kit não registra atalhos de teclado; quem usa chama `alternarAlvo()`, `inverter()`,
  *   `semCor()` e `restaurarPadrao()` e pode exibir as teclas nas dicas via `atalhos`.
  *
- * Atributos: preenchimento, traco, opacidade, espessura-traco, alvo (preenchimento|traco), padrao-preenchimento,
+ * Layout (atributo `layout`): `lado` (padrão, ações em coluna ao lado), `abaixo` (ações em linha sob as amostras,
+ * para colunas estreitas), `compacto` (só as amostras; ações pela API) e `mini` (uma amostra só, a do alvo ativo;
+ * alterne o alvo por `alternarAlvo()`). `auto` ocupa a largura do contêiner sem transbordar: a amostra encolhe e as ações passam de ao lado para abaixo (< 66px) e somem (< 40px). Tamanhos: `--ui-controle-cores-amostra`, `--ui-controle-cores-acao`.
+ *
+ * Atributos: layout, preenchimento, traco, opacidade, espessura-traco, alvo (preenchimento|traco), padrao-preenchimento,
  *            padrao-traco, titulo-seletor, so-traco, desabilitado
  * Propriedades: preenchimento, traco, opacidade, espessuraTraco, alvo, coresProjeto, atalhos, seletorAberto
  * Métodos: definirCores(), obterCores(), definirAlvo(), alternarAlvo(), definirMisto(), inverter(),

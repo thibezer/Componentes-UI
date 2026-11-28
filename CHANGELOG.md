@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.28.0 — 2026-11-28
+
+> No app: `npm install @thibezer/ui-components-kit@2.28.0`.
+
+### `<ui-controle-cores>`: layouts para espaços estreitos
+
+- **Atributo `layout`:** `auto` (preenche a largura do contêiner e nunca transborda: a amostra encolhe, as ações passam de ao lado para abaixo em < 66px e somem em < 40px; use na barra de ferramentas), `lado` (padrão, sem mudança), `abaixo` (inverter, sem cor e padrão em linha sob as amostras, com área de clique maior; altura em `--ui-controle-cores-acao`), `compacto` (só as amostras; as ações seguem na API) e `mini` (uma amostra, a do alvo ativo; alterne com `alternarAlvo()`). Só CSS: API, eventos e estado não mudam.
+
 ## 2.27.0 — 2026-11-27
 
 > No app: `npm install @thibezer/ui-components-kit@2.27.0`.

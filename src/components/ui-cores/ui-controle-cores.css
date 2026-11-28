@@ -203,6 +203,119 @@
   border: 1.5px solid #ffffff;
 }
 
+/* Layouts para espaços estreitos (atributo `layout`; padrão "lado") */
+
+/* abaixo: ações em linha sob as amostras, com a mesma largura do par */
+:host([layout='abaixo']) .pilha {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+:host([layout='abaixo']) .acoes {
+  flex-direction: row;
+  width: var(--_pilha);
+  height: var(--ui-controle-cores-acao, 22px);
+}
+
+:host([layout='abaixo']) .acao svg {
+  width: 14px;
+  height: 14px;
+}
+
+:host([layout='abaixo']) .icone-padrao {
+  width: 13px;
+  height: 13px;
+}
+
+/* compacto: só as amostras; as ações seguem disponíveis pela API (inverter(), semCor(), restaurarPadrao()) */
+:host([layout='compacto']) .acoes {
+  display: none;
+}
+
+/* auto: ocupa a largura do contêiner (a barra de ferramentas) e nunca transborda.
+   A amostra encolhe para caber e o layout vai de "lado" para "abaixo" e some conforme a largura. */
+:host([layout='auto']) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+:host([layout='auto']) .pilha {
+  --_a: min(var(--ui-controle-cores-amostra, 26px), 60cqw);
+  --_pilha: calc(var(--_a) * 5 / 3);
+  justify-content: center;
+  /* lado a lado só quando a pilha, o espaço e a coluna de ações cabem */
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+:host([layout='auto']) .acoes {
+  flex-direction: row;
+  width: var(--_pilha);
+  height: var(--ui-controle-cores-acao, 22px);
+}
+
+:host([layout='auto']) .acao {
+  min-width: 0;
+}
+
+:host([layout='auto']) .acao svg {
+  max-width: 100%;
+}
+
+@container (min-width: 66px) {
+  :host([layout='auto']) .pilha {
+    /* a coluna de ações (16px) e o espaço (6px) saem da largura disponível */
+    --_a: min(var(--ui-controle-cores-amostra, 26px), calc((100cqw - 22px) * 3 / 5));
+    flex-direction: row;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  :host([layout='auto']) .acoes {
+    flex-direction: column;
+    width: 16px;
+    height: auto;
+  }
+}
+
+@container (max-width: 39px) {
+  :host([layout='auto']) .acoes {
+    display: none;
+  }
+}
+
+/* mínimo: uma única amostra (a do alvo ativo) na largura de uma amostra, sem ações */
+:host([layout='mini']) {
+  --_pilha: var(--_a);
+}
+
+:host([layout='mini']) .acoes {
+  display: none;
+}
+
+:host([layout='mini']) .amostra {
+  top: 0;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+:host([layout='mini']) .amostra--ativa {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+:host([layout='mini']) .amostra--ativa:hover {
+  transform: none;
+}
+
 :host([desabilitado]) .pilha {
   opacity: 0.5;
 }
