@@ -21,6 +21,18 @@ O projeto impõe um **Grafo Acíclico Direcionado (DAG)** estrito. Um módulo na
 
 ---
 
+## 1.1 Módulos PRIVADOS (`privado/`) — NUNCA vazar
+
+Componentes de uso pessoal (ex.: `privado/controle_pessoas`, o login; e o mapa mental) vivem **somente** em `privado/` na raiz do checkout principal (`D:\Programação\UI_Componentes\privado\`). Regras para qualquer agente:
+
+- **Nunca** colocar código privado em `src/`, `tests/`, `docs/` ou em qualquer entrypoint (`src/index.ts`, `register.ts`, etc.). O pacote publica só `dist/` (`files` do `package.json`), então nada em `src/` pode referenciar `privado/`.
+- **Nunca** remover `privado/` do `.gitignore`, usar `git add -f` em `privado/`, nem commitar/dar push de qualquer caminho `privado/`. Antes de todo commit: `git status` e conferir que nada de `privado/` está staged.
+- **Nunca** citar conteúdo privado em CHANGELOG, README público, docs ou mensagens de commit.
+- `privado/` é ignorado pelo git: **não existe em worktrees**. Criar/editar sempre no checkout principal, não no worktree.
+- Cada módulo privado tem `package.json` com `"private": true` e seus próprios testes (`node:test`, fora do Vitest da biblioteca). Pode consumir os `ui-*` pelo `dist/`; o kit nunca importa o privado.
+
+---
+
 ## 2. Regras de Ouro Inegociáveis (Golden Rules)
 
 ### Regra #0: Never Crash & Degradação Graciosa (Prioridade Máxima)
