@@ -14,6 +14,9 @@ import { FormAssociatedElement } from '../../core/form-associated-element';
 import { validarRestricoesCampoTexto, aplicarValidadeInternals } from '../../core/form-validacao';
 import { submeterImplicitamente } from '../../core/form-submissao';
 
+/**
+ * @attr {'linha'|'sublinhado'|'underline'} variante - Só a linha inferior, sem preenchimento nem borda lateral.
+ */
 export class UICampoTexto extends FormAssociatedElement {
   static get observedAttributes() {
     return ATRIBUTOS_OBSERVADOS_CAMPO_TEXTO;

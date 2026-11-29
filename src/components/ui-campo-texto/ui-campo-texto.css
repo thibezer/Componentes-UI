@@ -251,3 +251,64 @@
   --ui-fundo-elevado: var(--ui-gradiente-elevado);
   --ui-fundo-card: var(--ui-gradiente-card);
 }
+
+/* ==========================================
+   Variante linha inferior (sem preenchimento)
+   `variante="linha"` (aliases: `sublinhado`, `underline`)
+   ========================================== */
+:host([variante="linha"]) .ui-campo-texto__wrapper,
+:host([variante="sublinhado"]) .ui-campo-texto__wrapper,
+:host([variante="underline"]) .ui-campo-texto__wrapper {
+  background: transparent !important;
+  border: none;
+  border-bottom: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
+  border-radius: 0;
+  padding-left: 0;
+  padding-right: 0;
+  box-shadow: none;
+}
+
+:host([variante="linha"]) .ui-campo-texto__wrapper--foco,
+:host([variante="sublinhado"]) .ui-campo-texto__wrapper--foco,
+:host([variante="underline"]) .ui-campo-texto__wrapper--foco {
+  border-bottom-color: var(--ui-cor-primaria, #00E08A);
+  /* Realce de foco: linha de 2px sem alterar a altura do campo */
+  box-shadow: 0 1px 0 0 var(--ui-cor-primaria, #00E08A);
+}
+
+:host([variante="linha"]) .ui-campo-texto__wrapper--erro,
+:host([variante="sublinhado"]) .ui-campo-texto__wrapper--erro,
+:host([variante="underline"]) .ui-campo-texto__wrapper--erro {
+  border-bottom-color: var(--ui-cor-texto-erro, #ff5555) !important;
+  box-shadow: 0 1px 0 0 var(--ui-cor-texto-erro, #ff5555) !important;
+}
+
+:host([variante="linha"]) .ui-campo-texto__wrapper--disabled,
+:host([variante="sublinhado"]) .ui-campo-texto__wrapper--disabled,
+:host([variante="underline"]) .ui-campo-texto__wrapper--disabled {
+  background: transparent !important;
+}
+
+/* Rótulo flutuante sem "recorte" de fundo: o campo não tem borda superior */
+:host([variante="linha"][label-flutuante]) .ui-campo-texto__label,
+:host([variante="sublinhado"][label-flutuante]) .ui-campo-texto__label,
+:host([variante="underline"][label-flutuante]) .ui-campo-texto__label,
+:host([variante="linha"][label-flutuante]) .ui-campo-texto__label--ativa,
+:host([variante="sublinhado"][label-flutuante]) .ui-campo-texto__label--ativa,
+:host([variante="underline"][label-flutuante]) .ui-campo-texto__label--ativa {
+  background: transparent;
+  left: 0 !important;
+  padding-left: 0;
+}
+
+:host([variante="linha"][label-flutuante]) .ui-campo-texto__label--ativa,
+:host([variante="sublinhado"][label-flutuante]) .ui-campo-texto__label--ativa,
+:host([variante="underline"][label-flutuante]) .ui-campo-texto__label--ativa {
+  top: -12px;
+}
+
+:host([variante="linha"][label-flutuante][tem-icone-esquerda]) .ui-campo-texto__label:not(.ui-campo-texto__label--ativa),
+:host([variante="sublinhado"][label-flutuante][tem-icone-esquerda]) .ui-campo-texto__label:not(.ui-campo-texto__label--ativa),
+:host([variante="underline"][label-flutuante][tem-icone-esquerda]) .ui-campo-texto__label:not(.ui-campo-texto__label--ativa) {
+  left: 22px !important;
+}

@@ -194,3 +194,37 @@
   --ui-fundo-elevado: var(--ui-gradiente-elevado);
   --ui-fundo-card: var(--ui-gradiente-card);
 }
+
+/* ==========================================
+   Variante linha inferior (sem preenchimento)
+   `variante="linha"` (aliases: `sublinhado`, `underline`)
+   ========================================== */
+:host([variante="linha"]) .ui-area-texto__wrapper,
+:host([variante="sublinhado"]) .ui-area-texto__wrapper,
+:host([variante="underline"]) .ui-area-texto__wrapper {
+  background: transparent !important;
+  border: none;
+  border-bottom: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:host([variante="linha"]) .ui-area-texto__wrapper:focus-within,
+:host([variante="sublinhado"]) .ui-area-texto__wrapper:focus-within,
+:host([variante="underline"]) .ui-area-texto__wrapper:focus-within {
+  border-bottom-color: var(--ui-cor-primaria, #00E08A);
+  box-shadow: 0 1px 0 0 var(--ui-cor-primaria, #00E08A);
+}
+
+:host([variante="linha"]) .ui-area-texto__wrapper--erro,
+:host([variante="sublinhado"]) .ui-area-texto__wrapper--erro,
+:host([variante="underline"]) .ui-area-texto__wrapper--erro {
+  border-bottom-color: var(--ui-cor-texto-erro, #ff5555) !important;
+  box-shadow: 0 1px 0 0 var(--ui-cor-texto-erro, #ff5555) !important;
+}
+
+:host([variante="linha"]) .ui-area-texto__wrapper--disabled,
+:host([variante="sublinhado"]) .ui-area-texto__wrapper--disabled,
+:host([variante="underline"]) .ui-area-texto__wrapper--disabled {
+  background: transparent !important;
+}

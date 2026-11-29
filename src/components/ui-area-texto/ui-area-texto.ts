@@ -67,6 +67,9 @@ const LINHAS_MAX_AUTO = 200;
  * @csspart ajuda - Texto de ajuda ou erro.
  * @csspart contador - Contador de caracteres.
  */
+/**
+ * @attr {'linha'|'sublinhado'|'underline'} variante - Só a linha inferior, sem preenchimento nem borda lateral.
+ */
 export class UIAreaTexto extends FormAssociatedElement {
   static get observedAttributes() {
     return ATRIBUTOS_OBSERVADOS_AREA_TEXTO;
