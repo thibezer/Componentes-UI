@@ -1,5 +1,6 @@
 import { ListenerBag } from '../../core/listener-bag';
-import type { DensidadeTabela, ModoSelecaoTabela, TabelaColuna, TabelaFetcher, UISortDetail, UIColumnResizeDetail, UIRowScrollOptions, UISelecaoAlteradaDetail, UISelecaoRemovidaDetail, UIFetchErroDetail } from './tipos';
+import type { DensidadeTabela, ModoSelecaoTabela, ModoTabela, TabelaColuna, TabelaEntradaDeclarativa, TabelaFetcher, UISortDetail, UIColumnResizeDetail, UIRowScrollOptions, UISelecaoAlteradaDetail, UISelecaoRemovidaDetail, UIFetchErroDetail } from './tipos';
+import { lerEntradaDeclarativa, parseJsonSeguro } from './tabela-declarativa';
 import { TabelaRemotaController } from './tabela-remota';
 import { TabelaSelecaoController } from './tabela-selecao';
 import { TabelaOrquestradorDados } from './tabela-orquestrador-dados';
@@ -10,6 +11,7 @@ import {
   atualizarIndicadoresRolagem,
   executarOrquestracaoHeader,
   executarOrquestracaoCorpo,
+  executarOrquestracaoRodape,
   orquestrarEstruturaInicial,
   recalcularOffsetsFixosDOM,
   ContextoOrquestradorRender
@@ -21,17 +23,19 @@ import { RolagemLinhas } from './tabela-rolagem';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 
-export type { DensidadeTabela, ModoSelecaoTabela, TabelaColuna, TabelaFetcher, UISortDetail, UIColumnResizeDetail, UIRowScrollOptions, UISelecaoAlteradaDetail, UISelecaoRemovidaDetail, UIFetchErroDetail };
+export type { DensidadeTabela, ModoSelecaoTabela, ModoTabela, TabelaColuna, TabelaEntradaDeclarativa, TabelaFetcher, UISortDetail, UIColumnResizeDetail, UIRowScrollOptions, UISelecaoAlteradaDetail, UISelecaoRemovidaDetail, UIFetchErroDetail };
 
 export class UITabela extends SafeHTMLElement {
   static get observedAttributes() {
-    return ['texto-vazio', 'empty-text', 'max-height', 'densidade', 'density', 'altura-linha', 'row-height', 'virtualizar', 'virtualize', 'src', 'carregando', 'loading', 'chave-id', 'id-key', 'aria-label', 'ordenacao-remota', 'selecao', 'texto-erro', 'texto-sem-resultados', 'texto-carregando', ...ATRIBUTOS_DEGRADE];
+    return ['texto-vazio', 'empty-text', 'max-height', 'densidade', 'density', 'altura-linha', 'row-height', 'virtualizar', 'virtualize', 'src', 'carregando', 'loading', 'chave-id', 'id-key', 'aria-label', 'ordenacao-remota', 'selecao', 'texto-erro', 'texto-sem-resultados', 'texto-carregando', 'modo', 'sem-cabecalho', 'colunas', 'dados', 'rodape', ...ATRIBUTOS_DEGRADE];
   }
 
   private shadow: ShadowRoot;
   private _colunas: TabelaColuna[] = [];
+  private _dadosRodape: Record<string, any>[] = [];
   private _textoVazio: string = 'Nenhum registro encontrado';
   private _virtualizar: boolean = true;
+  private _imprimindo: boolean = false;
   private _isResizing: boolean = false;
   private _carregando: boolean = false;
   private _src: string | null = null;
@@ -42,6 +46,7 @@ export class UITabela extends SafeHTMLElement {
   private _tableElement: HTMLTableElement | null = null;
   private _theadElement: HTMLTableSectionElement | null = null;
   private _tbodyElement: HTMLTableSectionElement | null = null;
+  private _tfootElement: HTMLTableSectionElement | null = null;
   private _colgroupElement: HTMLTableColElement | null = null;
   private _emptyElement: HTMLDivElement | null = null;
   private _loadingElement: HTMLDivElement | null = null;
@@ -56,6 +61,7 @@ export class UITabela extends SafeHTMLElement {
   private _headerListeners = new ListenerBag();
   private _corpoListeners = new ListenerBag();
   private _erroListeners = new ListenerBag();
+  private _windowListeners = new ListenerBag();
   /** Linha com o foco móvel (navegação por teclado); null = primeira linha visível. */
   private _indiceAtivo: number | null = null;
   /** Altura real das linhas medida no DOM; null = usa a estimativa da densidade. */
@@ -112,7 +118,9 @@ export class UITabela extends SafeHTMLElement {
     this.selecaoController.setModo(this.selecao);
     if (this.alturaLinha) this.style.setProperty('--ui-tabela-altura-linha', `${this.alturaLinha}px`);
     if (!this.hasAttribute('densidade') && !this.hasAttribute('density')) this.setAttribute('densidade', 'normal');
+    this.aplicarEntradaDeclarativa();
     this.renderTotal();
+    this.registrarEventosImpressao();
     if (this._src) this.remotaController.carregar(this._src);
   }
 
@@ -121,6 +129,25 @@ export class UITabela extends SafeHTMLElement {
   attributeChangedCallback(name: string, _oldVal: string | null, newVal: string | null) {
     if (ehAtributoDegrade(name)) {
       aplicarDegradeNoElemento(this, this._containerElement);
+      return;
+    }
+    if (name === 'colunas') {
+      const parsed = parseJsonSeguro<TabelaColuna[]>(newVal);
+      if (Array.isArray(parsed)) this.colunas = parsed;
+      return;
+    }
+    if (name === 'dados') {
+      const parsed = parseJsonSeguro<Record<string, any>[]>(newVal);
+      if (Array.isArray(parsed)) this.dados = parsed;
+      return;
+    }
+    if (name === 'rodape') {
+      const parsed = parseJsonSeguro<Record<string, any>[]>(newVal);
+      if (Array.isArray(parsed)) this.rodape = parsed;
+      return;
+    }
+    if (name === 'sem-cabecalho') {
+      this.sincronizarCabecalhoVisivel();
       return;
     }
     if (name === 'selecao') {
@@ -259,7 +286,72 @@ export class UITabela extends SafeHTMLElement {
     this._headerListeners.cleanup();
     this._corpoListeners.cleanup();
     this._erroListeners.cleanup();
+    this._windowListeners.cleanup();
   }
+
+  private ehModoDocumento(): boolean {
+    return this.getAttribute('modo') === 'documento';
+  }
+
+  private deveVirtualizar(): boolean {
+    return this._virtualizar && !this.ehModoDocumento() && !this._imprimindo;
+  }
+
+  private sincronizarCabecalhoVisivel(): void {
+    if (!this._theadElement) return;
+    const oculto = this.semCabecalho;
+    this._theadElement.hidden = oculto;
+    if (oculto) this._theadElement.setAttribute('aria-hidden', 'true');
+    else this._theadElement.removeAttribute('aria-hidden');
+  }
+
+  private registrarEventosImpressao(): void {
+    if (typeof window === 'undefined' || this._windowListeners.size > 0) return;
+    this._windowListeners.add(window, 'beforeprint', () => {
+      if (!this._virtualizar || this.ehModoDocumento()) return;
+      this._imprimindo = true;
+      this.renderBody('completo');
+    });
+    this._windowListeners.add(window, 'afterprint', () => {
+      if (!this._imprimindo) return;
+      this._imprimindo = false;
+      this.renderBody('completo');
+    });
+  }
+
+  /** Carrega colunas, dados e rodapé declarativos de `<script type="application/json">` filhos ou atributos. */
+  public aplicarEntradaDeclarativa(): void {
+    const entrada = lerEntradaDeclarativa(this);
+    if (entrada.colunas && this._colunas.length === 0) {
+      this._colunas = entrada.colunas.filter((c) => c != null).map((c) => ({ ...c }));
+      this.dadosController.setColunas(this._colunas);
+      this.dadosController.setColunasFiltro(this._colunas.filter((c) => !c.oculta).map((c) => c.id));
+    }
+    if (entrada.dados && this.dadosController.getDadosOriginais().length === 0) {
+      this.dadosController.setDadosOriginais(entrada.dados);
+      this.atualizarContextoSelecao();
+    }
+    if (entrada.rodape && this._dadosRodape.length === 0) {
+      this._dadosRodape = entrada.rodape.filter((r) => r != null);
+    }
+  }
+
+  get modo(): ModoTabela { return this.ehModoDocumento() ? 'documento' : 'app'; }
+  set modo(val: ModoTabela) {
+    if (val === 'documento') this.setAttribute('modo', 'documento');
+    else this.removeAttribute('modo');
+  }
+
+  get semCabecalho(): boolean { return this.hasAttribute('sem-cabecalho'); }
+  set semCabecalho(val: boolean) { this.toggleAttribute('sem-cabecalho', Boolean(val)); }
+
+  get rodape(): Record<string, any>[] { return this._dadosRodape; }
+  set rodape(val: Record<string, any>[]) {
+    this._dadosRodape = Array.isArray(val) ? val.filter((r) => r != null) : [];
+    this.renderFooter();
+  }
+  get dadosRodape(): Record<string, any>[] { return this.rodape; }
+  set dadosRodape(val: Record<string, any>[]) { this.rodape = val; }
 
   get colunas(): TabelaColuna[] { return this._colunas; }
   set colunas(val: TabelaColuna[]) {
@@ -425,6 +517,7 @@ export class UITabela extends SafeHTMLElement {
       this._colgroupElement = dom.colgroupElement;
       this._theadElement = dom.theadElement;
       this._tbodyElement = dom.tbodyElement;
+      this._tfootElement = dom.tfootElement;
       this._emptyElement = dom.emptyElement;
       this._loadingElement = dom.loadingElement;
       this._erroElement = dom.erroElement;
@@ -439,14 +532,16 @@ export class UITabela extends SafeHTMLElement {
       }
     }
     aplicarDegradeNoElemento(this, this._containerElement);
+    this.sincronizarCabecalhoVisivel();
     this.renderHeader();
     this.renderBody();
+    this.renderFooter();
 
     if (this._containerElement && this._containerListeners.size === 0) {
       let ticking = false;
       this._containerListeners.add(this._containerElement, 'scroll', () => {
         atualizarIndicadoresRolagem(this, this._containerElement);
-        if (this._virtualizar && !ticking) {
+        if (this.deveVirtualizar() && !ticking) {
           ticking = true;
           window.requestAnimationFrame(() => {
             try { this.renderBody('rolagem'); } finally { ticking = false; }
@@ -479,6 +574,7 @@ export class UITabela extends SafeHTMLElement {
 
   /** Event delegation de clique nas linhas do corpo: evita um listener por `<tr>`. */
   private handleCliqueCorpo = (e: MouseEvent) => {
+    if (this.ehModoDocumento()) return;
     const tbody = this._tbodyElement;
     if (!tbody) return;
     const alvo = e.target as Element | null;
@@ -521,6 +617,7 @@ export class UITabela extends SafeHTMLElement {
    * Enter/Espaço selecionam a linha (mesmo caminho do clique, emite `ui-linha-clique`).
    */
   private handleTecladoCorpo = (e: KeyboardEvent) => {
+    if (this.ehModoDocumento()) return;
     const tr = e.target as HTMLElement;
     // Teclas dentro de controles da célula (input, botão) pertencem ao controle
     if (tr.parentElement !== this._tbodyElement || !tr.hasAttribute('data-index')) return;
@@ -544,14 +641,17 @@ export class UITabela extends SafeHTMLElement {
       theadElement: this._theadElement,
       colgroupElement: this._colgroupElement,
       tbodyElement: this._tbodyElement,
+      tfootElement: this._tfootElement,
       tableElement: this._tableElement,
       emptyElement: this._emptyElement,
       containerElement: this._containerElement,
       colunas: this._colunas,
+      dadosRodape: this._dadosRodape,
+      modoDocumento: this.ehModoDocumento(),
       dadosController: this.dadosController,
       selecaoController: this.selecaoController,
       chaveId: this.chaveId,
-      virtualizar: this._virtualizar,
+      virtualizar: this.deveVirtualizar(),
       rowHeight: this.getRowHeight(),
       indiceAtivo: this._indiceAtivo,
       textoVazio: this._textoVazio,
@@ -576,6 +676,10 @@ export class UITabela extends SafeHTMLElement {
     this.anunciarResultado();
     this.medirAlturaLinha();
     atualizarIndicadoresRolagem(this, this._containerElement);
+  }
+
+  public renderFooter() {
+    executarOrquestracaoRodape(this.obterContextoRenderizador());
   }
 
   /**
@@ -610,3 +714,4 @@ export * from './tabela-interacao';
 export * from './tabela-dom';
 export * from './tabela-renderizador';
 export * from './tabela-atributos-sync';
+export * from './tabela-declarativa';

@@ -6,6 +6,14 @@ export type DensidadeTabela = 'compacta' | 'normal' | 'relaxada';
 
 export type ModoSelecaoTabela = 'unica' | 'multipla';
 
+export type ModoTabela = 'app' | 'documento';
+
+export interface TabelaEntradaDeclarativa<T = Record<string, any>> {
+  colunas?: TabelaColuna<T>[];
+  dados?: T[];
+  rodape?: Record<string, any>[];
+}
+
 export interface TabelaColuna<T = any> {
   id: string;
   rotulo: string;
@@ -22,6 +30,11 @@ export interface TabelaColuna<T = any> {
   redimensionavel?: boolean;
   /** Classes CSS extras aplicadas no `<th>` e nas `<td>` desta coluna. */
   classe?: string;
+  /**
+   * Permite quebra de linha no texto da célula (`white-space: normal`).
+   * No modo `documento` e na impressão, a quebra é ativada por padrão; defina `false` para mantê-la em linha única.
+   */
+  quebrarLinha?: boolean;
   tooltip?: string;
   /** Tipo do dado, usado só na ordenação local: `data` aceita Date, ISO e dd/mm/aaaa. Padrão: inferido pelo valor. */
   tipo?: 'texto' | 'numero' | 'data' | 'booleano';

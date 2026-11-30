@@ -6,6 +6,7 @@ export interface EstruturaDOMElementos {
   tableElement: HTMLTableElement;
   theadElement: HTMLTableSectionElement;
   tbodyElement: HTMLTableSectionElement;
+  tfootElement: HTMLTableSectionElement;
   colgroupElement: HTMLTableColElement;
   emptyElement: HTMLDivElement;
   loadingElement: HTMLDivElement;
@@ -179,10 +180,14 @@ export function montarEstruturaDOM(
   theadElement.setAttribute('part', 'cabecalho');
   const tbodyElement = document.createElement('tbody');
   tbodyElement.setAttribute('part', 'corpo');
+  const tfootElement = document.createElement('tfoot');
+  tfootElement.setAttribute('part', 'rodape');
+  tfootElement.hidden = true;
 
   tableElement.appendChild(colgroupElement);
   tableElement.appendChild(theadElement);
   tableElement.appendChild(tbodyElement);
+  tableElement.appendChild(tfootElement);
 
   // Erro de carregamento remoto (oculto até um ui-fetch-erro)
   const erroDiv = document.createElement('div');
@@ -241,6 +246,7 @@ export function montarEstruturaDOM(
     tableElement,
     theadElement,
     tbodyElement,
+    tfootElement,
     colgroupElement,
     emptyElement: emptyDiv,
     loadingElement: loadingDiv,

@@ -84,7 +84,7 @@ function criarEspacador(posicao: 'topo' | 'base', altura: number, colSpan: numbe
 }
 
 function criarCelula(
-  ctx: ContextoCorpoTabela,
+  ctx: Pick<ContextoCorpoTabela, 'formatWidth' | 'getAlignmentClass' | 'getTextAlign' | 'indiceOriginal'>,
   coluna: TabelaColuna,
   item: Record<string, any>,
   rowIndex: number,
@@ -93,6 +93,8 @@ function criarCelula(
   const td = document.createElement('td');
   const alignClass = ctx.getAlignmentClass(coluna.alinhamento);
   td.className = alignClass;
+  if (coluna.quebrarLinha === true) td.classList.add('ui-tabela__celula--quebrar');
+  else if (coluna.quebrarLinha === false) td.classList.add('ui-tabela__celula--sem-quebra');
   aplicarClasseColuna(td, coluna.classe);
   td.setAttribute('part', 'celula');
   td.style.textAlign = ctx.getTextAlign(coluna.alinhamento);
@@ -101,14 +103,16 @@ function criarCelula(
   if (coluna.larguraMaxima !== undefined) {
     const maxWStr = ctx.formatWidth(coluna.larguraMaxima);
     td.style.maxWidth = maxWStr;
-    td.style.overflow = 'hidden';
-    td.style.textOverflow = 'ellipsis';
-    td.style.whiteSpace = 'nowrap';
+    if (coluna.quebrarLinha !== true) {
+      td.style.overflow = 'hidden';
+      td.style.textOverflow = 'ellipsis';
+      td.style.whiteSpace = 'nowrap';
+    }
   }
 
   const cellContent = document.createElement('div');
   cellContent.className = 'ui-tabela__cell-content';
-  if (coluna.larguraMaxima !== undefined) {
+  if (coluna.larguraMaxima !== undefined && coluna.quebrarLinha !== true) {
     cellContent.classList.add('ui-tabela__cell-truncate');
   }
 
@@ -375,4 +379,42 @@ export function renderizarCorpoTabela(ctx: ContextoCorpoTabela): void {
   } else if (focoCelula && !(focado && focado.isConnected)) {
     restaurarFocoCelula(tbody, focoCelula);
   }
+}
+
+export interface ContextoRodapeTabela {
+  tfootElement: HTMLTableSectionElement | null;
+  dadosRodape: Record<string, any>[];
+  colunas: TabelaColuna[];
+  formatWidth: (largura?: string | number) => string;
+  getAlignmentClass: (alinhamento?: string) => string;
+  getTextAlign: (alinhamento?: string) => string;
+}
+
+/** Renderiza as linhas de rodapé (`<tfoot>`) usando os mesmos alinhamentos e renderizadores das colunas. */
+export function renderizarRodapeTabela(ctx: ContextoRodapeTabela): void {
+  const tfoot = ctx.tfootElement;
+  if (!tfoot) return;
+
+  tfoot.innerHTML = '';
+  const colunasVisiveis = obterColunasVisiveis(ctx.colunas);
+  if (!Array.isArray(ctx.dadosRodape) || ctx.dadosRodape.length === 0 || colunasVisiveis.length === 0) {
+    tfoot.hidden = true;
+    return;
+  }
+
+  tfoot.hidden = false;
+  const offsetsFixos = calcularOffsetsColunasFixas(colunasVisiveis);
+  const frag = document.createDocumentFragment();
+
+  ctx.dadosRodape.forEach((item, idx) => {
+    const tr = document.createElement('tr');
+    tr.className = 'ui-tabela__tr-rodape';
+    tr.setAttribute('part', 'linha-rodape');
+    colunasVisiveis.forEach((col, colIndex) => {
+      tr.appendChild(criarCelula(ctx, col, item ?? {}, idx, offsetsFixos[colIndex]));
+    });
+    frag.appendChild(tr);
+  });
+
+  tfoot.appendChild(frag);
 }

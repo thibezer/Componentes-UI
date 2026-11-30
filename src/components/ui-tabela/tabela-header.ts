@@ -20,6 +20,7 @@ export interface ContextoHeaderTabela {
   colunaOrdenada: string | null;
   direcaoOrdenacao: 'asc' | 'desc' | 'original';
   headerListeners: ListenerBag;
+  modoDocumento?: boolean;
   formatWidth: (largura?: string | number) => string;
   getAlignmentClass: (alinhamento?: string) => string;
   getTextAlign: (alinhamento?: string) => string;
@@ -66,6 +67,8 @@ export function renderizarHeaderTabela(ctx: ContextoHeaderTabela): void {
     const th = document.createElement('th');
     const alignClass = ctx.getAlignmentClass(coluna.alinhamento);
     th.className = alignClass;
+    if (coluna.quebrarLinha === true) th.classList.add('ui-tabela__celula--quebrar');
+    else if (coluna.quebrarLinha === false) th.classList.add('ui-tabela__celula--sem-quebra');
     aplicarClasseColuna(th, coluna.classe);
     th.setAttribute('part', 'celula-cabecalho');
     th.scope = 'col';
@@ -82,19 +85,23 @@ export function renderizarHeaderTabela(ctx: ContextoHeaderTabela): void {
     if (coluna.larguraMaxima !== undefined) {
       const maxWStr = ctx.formatWidth(coluna.larguraMaxima);
       th.style.maxWidth = maxWStr;
-      th.style.overflow = 'hidden';
-      th.style.textOverflow = 'ellipsis';
-      th.style.whiteSpace = 'nowrap';
+      if (coluna.quebrarLinha !== true && !ctx.modoDocumento) {
+        th.style.overflow = 'hidden';
+        th.style.textOverflow = 'ellipsis';
+        th.style.whiteSpace = 'nowrap';
+      }
     }
 
     if (coluna.tooltip) {
       th.title = coluna.tooltip;
     }
 
-    const isSorted = Boolean(coluna.ordenavel) && ctx.colunaOrdenada === coluna.id && ctx.direcaoOrdenacao !== 'original';
+    const ehDoc = Boolean(ctx.modoDocumento);
+    const ordenavel = Boolean(coluna.ordenavel) && !ehDoc;
+    const isSorted = ordenavel && ctx.colunaOrdenada === coluna.id && ctx.direcaoOrdenacao !== 'original';
     const isDesc = isSorted && ctx.direcaoOrdenacao === 'desc';
 
-    if (coluna.ordenavel) {
+    if (ordenavel) {
       th.classList.add('ui-tabela__th--ordenavel');
       // O clique no <button> interno (mouse ou Enter/Espaço) sobe até o <th>
       const clickListener = () => ctx.onHeaderClick(coluna);
@@ -102,7 +109,7 @@ export function renderizarHeaderTabela(ctx: ContextoHeaderTabela): void {
       th.setAttribute('aria-sort', isSorted ? (isDesc ? 'descending' : 'ascending') : 'none');
     }
 
-    const redimensionavel = coluna.redimensionavel !== false;
+    const redimensionavel = !ehDoc && coluna.redimensionavel !== false;
     if (redimensionavel) {
       const contextMenuListener = (e: Event) => ctx.onHeaderContextMenu(e as MouseEvent, coluna, index, th);
       ctx.headerListeners.add(th, 'contextmenu', contextMenuListener);
@@ -116,7 +123,7 @@ export function renderizarHeaderTabela(ctx: ContextoHeaderTabela): void {
     headerText.textContent = coluna.rotulo; // Evita XSS
     headerContent.appendChild(headerText);
 
-    if (coluna.ordenavel) {
+    if (ordenavel) {
       const sortIconContainer = document.createElement('span');
       sortIconContainer.className = 'ui-tabela__sort-icon';
       const estado = !isSorted ? 'ui-tabela__sort-arrow--inativo' : (isDesc ? 'ui-tabela__sort-arrow--desc' : 'ui-tabela__sort-arrow--asc');
@@ -127,7 +134,7 @@ export function renderizarHeaderTabela(ctx: ContextoHeaderTabela): void {
       headerContent.appendChild(sortIconContainer);
     }
 
-    if (coluna.ordenavel) {
+    if (ordenavel) {
       // Botão nativo: focável por Tab e acionável com Enter/Espaço
       const botaoOrdenar = document.createElement('button');
       botaoOrdenar.type = 'button';

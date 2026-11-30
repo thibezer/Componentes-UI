@@ -632,3 +632,259 @@
   --ui-tabela-cabecalho-fundo: var(--ui-gradiente-elevado);
   --ui-tabela-dialogo-fundo: var(--ui-gradiente-elevado);
 }
+
+/* Rodapé (tfoot) */
+.ui-tabela tfoot td {
+  padding: var(--ui-tabela-padding-normal, 10px 16px);
+  background: var(--ui-tabela-rodape-fundo, var(--ui-tabela-cabecalho-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1a1a1e))));
+  color: var(--ui-cor-texto, #e1e1e6);
+  font-weight: 600;
+  border-top: 2px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
+  border-bottom: none;
+}
+
+:host([densidade="compacta"]) tfoot td,
+:host([density="compact"]) tfoot td {
+  padding: var(--ui-tabela-padding-compacta, 4px 8px);
+}
+
+:host([densidade="relaxada"]) tfoot td,
+:host([density="relaxed"]) tfoot td {
+  padding: var(--ui-tabela-padding-relaxada, 16px 20px);
+}
+
+/* Sem cabeçalho (útil para tabelas chave-valor) */
+:host([sem-cabecalho]) .ui-tabela thead {
+  display: none;
+}
+
+/* Quebra de texto por coluna */
+.ui-tabela th.ui-tabela__celula--quebrar,
+.ui-tabela td.ui-tabela__celula--quebrar {
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.ui-tabela td.ui-tabela__celula--quebrar .ui-tabela__cell-content {
+  white-space: normal;
+  max-width: 100%;
+}
+
+.ui-tabela th.ui-tabela__celula--sem-quebra,
+.ui-tabela td.ui-tabela__celula--sem-quebra {
+  white-space: nowrap;
+}
+
+/* ====================================================
+   Modo Documento (folha clara na tela e pronta para A4)
+   ==================================================== */
+:host([modo="documento"]) {
+  color: var(--ui-doc-cor-texto, #0f172a);
+}
+
+:host([modo="documento"])::before,
+:host([modo="documento"])::after {
+  display: none;
+}
+
+:host([modo="documento"]) .ui-tabela-container {
+  max-height: none;
+  overflow: visible;
+  border: 1px solid var(--ui-doc-cor-borda, #cbd5e1);
+  border-radius: 0;
+  background: var(--ui-doc-fundo, #ffffff);
+}
+
+:host([modo="documento"]) .ui-tabela {
+  border-collapse: collapse;
+  font-size: var(--ui-tabela-fonte-tamanho, 12px);
+  color: var(--ui-doc-cor-texto, #0f172a);
+}
+
+:host([modo="documento"]) .ui-tabela thead {
+  background: var(--ui-doc-cabecalho-fundo, #f8fafc);
+}
+
+:host([modo="documento"]) .ui-tabela th {
+  position: static;
+  background: var(--ui-doc-cabecalho-fundo, #f8fafc);
+  color: var(--ui-doc-cor-texto, #0f172a);
+  font-size: var(--ui-tabela-th-fonte-tamanho, 11.5px);
+  border-bottom: 1.5px solid var(--ui-doc-cor-borda-forte, #94a3b8);
+  padding: var(--ui-tabela-padding-compacta, 5px 8px);
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  user-select: text;
+}
+
+:host([modo="documento"]) .ui-tabela td {
+  color: var(--ui-doc-cor-texto, #0f172a);
+  border-bottom: 1px solid var(--ui-doc-cor-borda, #e2e8f0);
+  padding: var(--ui-tabela-padding-compacta, 5px 8px);
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  user-select: text;
+}
+
+:host([modo="documento"]) .ui-tabela th.ui-tabela__celula--sem-quebra,
+:host([modo="documento"]) .ui-tabela td.ui-tabela__celula--sem-quebra {
+  white-space: nowrap;
+}
+
+:host([modo="documento"]) .ui-tabela__cell-truncate {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+:host([modo="documento"]) .ui-tabela tfoot td {
+  background: var(--ui-doc-rodape-fundo, #f8fafc);
+  color: var(--ui-doc-cor-texto, #0f172a);
+  border-top: 1.5px solid var(--ui-doc-cor-borda-forte, #94a3b8);
+  border-bottom: 1px solid var(--ui-doc-cor-borda, #e2e8f0);
+}
+
+:host([modo="documento"]) .ui-tabela__resizer,
+:host([modo="documento"]) .ui-tabela__sort-icon,
+:host([modo="documento"]) .ui-tabela__sort-arrow {
+  display: none;
+}
+
+:host([modo="documento"]) .ui-tabela th.ui-tabela__th--ordenavel,
+:host([modo="documento"]) .ui-tabela__ordenar,
+:host([modo="documento"]) .ui-tabela tbody tr[data-index] {
+  cursor: default;
+}
+
+:host([modo="documento"]) .ui-tabela tbody tr.ui-tabela__tr--par {
+  background: var(--ui-doc-zebra, #f8fafc);
+}
+
+:host([modo="documento"]) .ui-tabela tbody tr[data-index]:hover,
+:host([modo="documento"]) .ui-tabela tbody tr[data-index]:active,
+:host([modo="documento"]) .ui-tabela tbody tr.ui-tabela__tr--selecionada,
+:host([modo="documento"]) .ui-tabela tbody tr[data-selecionada="true"] {
+  background: transparent;
+}
+
+:host([modo="documento"]) .ui-tabela tbody tr.ui-tabela__tr--selecionada td:first-child,
+:host([modo="documento"]) .ui-tabela tbody tr[data-selecionada="true"] td:first-child {
+  box-shadow: none;
+}
+
+:host([modo="documento"]) .ui-tabela th.ui-tabela__celula--fixa-esquerda,
+:host([modo="documento"]) .ui-tabela th.ui-tabela__celula--fixa-direita,
+:host([modo="documento"]) .ui-tabela td.ui-tabela__celula--fixa-esquerda,
+:host([modo="documento"]) .ui-tabela td.ui-tabela__celula--fixa-direita {
+  position: static;
+  left: auto;
+  right: auto;
+  background: transparent;
+}
+
+/* ====================================================
+   Impressão (@media print dentro do Shadow DOM)
+   ==================================================== */
+@media print {
+  :host {
+    color: #0f172a !important;
+    background: transparent !important;
+  }
+
+  :host::before,
+  :host::after {
+    display: none !important;
+  }
+
+  .ui-tabela-container {
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    border-color: #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+
+  .ui-tabela {
+    border-collapse: collapse !important;
+    color: #0f172a !important;
+  }
+
+  .ui-tabela thead {
+    display: table-header-group;
+    background: #f8fafc !important;
+  }
+
+  .ui-tabela tfoot {
+    display: table-row-group;
+    background: #f8fafc !important;
+  }
+
+  .ui-tabela tbody tr,
+  .ui-tabela tfoot tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: transparent !important;
+  }
+
+  .ui-tabela tbody tr.ui-tabela__tr--par {
+    background: #f8fafc !important;
+  }
+
+  .ui-tabela th {
+    position: static !important;
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-bottom: 1.5px solid #94a3b8 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+
+  .ui-tabela td {
+    color: #0f172a !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .ui-tabela tfoot td {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-top: 1.5px solid #94a3b8 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+
+  .ui-tabela th.ui-tabela__celula--sem-quebra,
+  .ui-tabela td.ui-tabela__celula--sem-quebra {
+    white-space: nowrap !important;
+  }
+
+  .ui-tabela__cell-truncate {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  .ui-tabela th.ui-tabela__celula--fixa-esquerda,
+  .ui-tabela th.ui-tabela__celula--fixa-direita,
+  .ui-tabela td.ui-tabela__celula--fixa-esquerda,
+  .ui-tabela td.ui-tabela__celula--fixa-direita {
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+  }
+
+  .ui-tabela__resizer,
+  .ui-tabela__sort-icon,
+  .ui-tabela__sort-arrow,
+  .ui-tabela__loading,
+  .ui-tabela__erro {
+    display: none !important;
+  }
+}

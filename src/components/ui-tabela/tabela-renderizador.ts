@@ -1,6 +1,6 @@
 import { TabelaColuna } from './tipos';
 import { renderizarHeaderTabela } from './tabela-header';
-import { renderizarCorpoTabela, type ModoRenderCorpo } from './tabela-corpo';
+import { renderizarCorpoTabela, renderizarRodapeTabela, type ModoRenderCorpo } from './tabela-corpo';
 import { ListenerBag } from '../../core/listener-bag';
 import {
   aplicarEstiloColunaFixa,
@@ -26,10 +26,13 @@ export interface ContextoOrquestradorRender {
   theadElement: HTMLTableSectionElement | null;
   colgroupElement: HTMLTableColElement | null;
   tbodyElement: HTMLTableSectionElement | null;
+  tfootElement: HTMLTableSectionElement | null;
   tableElement: HTMLTableElement | null;
   emptyElement: HTMLDivElement | null;
   containerElement: HTMLDivElement | null;
   colunas: TabelaColuna[];
+  dadosRodape: Record<string, any>[];
+  modoDocumento?: boolean;
   dadosController: TabelaOrquestradorDados;
   selecaoController: TabelaSelecaoController;
   headerListeners: ListenerBag;
@@ -54,6 +57,7 @@ export function executarOrquestracaoHeader(ctx: ContextoOrquestradorRender): voi
     colunaOrdenada: ctx.dadosController.getColunaOrdenada(),
     direcaoOrdenacao: ctx.dadosController.getDirecaoOrdenacao(),
     headerListeners: ctx.headerListeners,
+    modoDocumento: ctx.modoDocumento,
     formatWidth,
     getAlignmentClass,
     getTextAlign,
@@ -127,6 +131,17 @@ export function executarOrquestracaoCorpo(ctx: ContextoOrquestradorRender): void
         })
       );
     },
+    formatWidth,
+    getAlignmentClass,
+    getTextAlign
+  });
+}
+
+export function executarOrquestracaoRodape(ctx: ContextoOrquestradorRender): void {
+  renderizarRodapeTabela({
+    tfootElement: ctx.tfootElement,
+    dadosRodape: ctx.dadosRodape,
+    colunas: ctx.colunas,
     formatWidth,
     getAlignmentClass,
     getTextAlign

@@ -72,7 +72,8 @@ export function tratarMudancaAtributoTabela(
   // `altura-linha`/`row-height` já disparam `aplicarAlturaLinha() -> renderBody()` no host
   if (name === 'altura-linha' || name === 'row-height') return;
   // Rótulo, seleção e textos de estado não mudam as linhas: o host os aplica sem recriar o corpo
-  if (name === 'aria-label' || name === 'texto-erro' || name === 'texto-carregando' || name === 'selecao') return;
+  if (name === 'aria-label' || name === 'texto-erro' || name === 'texto-carregando' || name === 'selecao' || name === 'sem-cabecalho') return;
+  if (name === 'colunas' || name === 'dados' || name === 'rodape') return;
   if (name === 'texto-sem-resultados' || name === 'densidade' || name === 'density') {
     ctx.onRenderBody();
     return;
