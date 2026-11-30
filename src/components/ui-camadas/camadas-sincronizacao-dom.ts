@@ -63,20 +63,24 @@ export function sincronizarSelecaoDOM(host: CamadasHostCompleto, shadow: ShadowR
   shadow.querySelectorAll('.ui-layer-group').forEach((group) => {
     const lid = group.getAttribute('data-layer-id') ?? '';
     const m = metricas.get(lid);
-    const circle = group.querySelector('.ui-layer-row .ui-target-circle');
-    if (!circle) return;
-    if (!m || m.total === 0) {
-      circle.classList.remove('selected', 'partial');
-      return;
-    }
-    const allSel = m.selecionadas === m.total;
-    const someSel = m.selecionadas > 0 && !allSel;
-    circle.classList.toggle('selected', allSel);
-    circle.classList.toggle('partial', someSel);
+    aplicarContagemTarget(group.querySelector('.ui-layer-row .ui-target-circle'), m?.total ?? 0, m?.selecionadas ?? 0);
   });
 
   // 3. Atualizar rodapé de ações
   sincronizarRodapeDOM(host, shadow);
+}
+
+/** Estado do círculo de seleção de uma camada a partir das contagens já calculadas. */
+export function aplicarContagemTarget(circle: Element | null, total: number, selecionadas: number): void {
+  if (!circle) return;
+  if (total === 0) {
+    circle.classList.remove('selected', 'partial');
+    return;
+  }
+  const allSel = selecionadas === total;
+  const someSel = selecionadas > 0 && !allSel;
+  circle.classList.toggle('selected', allSel);
+  circle.classList.toggle('partial', someSel);
 }
 
 /** Estado do círculo de seleção de uma camada: tudo selecionado, parte, ou nada (camada sem feições). */
@@ -85,15 +89,15 @@ export function aplicarEstadoTarget(
   feats: readonly FeicaoItem[],
   selecionadas: ReadonlySet<string>
 ): void {
-  if (!circle) return;
-  if (feats.length === 0) {
-    circle.classList.remove('selected', 'partial');
+  if (!circle || feats.length === 0) {
+    aplicarContagemTarget(circle, 0, 0);
     return;
   }
-  const allSel = feats.every((f) => selecionadas.has(f.id));
-  const someSel = !allSel && feats.some((f) => selecionadas.has(f.id));
-  circle.classList.toggle('selected', allSel);
-  circle.classList.toggle('partial', someSel);
+  let count = 0;
+  for (let i = 0; i < feats.length; i++) {
+    if (selecionadas.has(feats[i].id)) count++;
+  }
+  aplicarContagemTarget(circle, feats.length, count);
 }
 
 /** Contador, rótulo e modo (resumo × ações em massa) do rodapé, conforme a seleção atual. */

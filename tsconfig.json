@@ -27,6 +27,7 @@
   "exclude": [
     "node_modules",
     "dist",
-    "tests/tipos"
+    "tests/tipos",
+    "privado"
   ]
 }

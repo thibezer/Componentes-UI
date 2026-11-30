@@ -16,7 +16,6 @@ import type {
   SituacaoCamadaAfetada
 } from './tipos';
 import {
-  calcularEstadoHerdado,
   construirHierarquiaCamadas,
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
@@ -30,8 +29,9 @@ import {
   textosAvisoTruncamento,
   tituloContagem
 } from './camadas-linha-feicao';
-import { aplicarEstadoTarget, sincronizarRodapeDOM } from './camadas-sincronizacao-dom';
+import { aplicarContagemTarget, sincronizarRodapeDOM } from './camadas-sincronizacao-dom';
 import { escapeHtml } from './camadas-utils';
+import { calcularEstadoHerdado } from './camadas-hierarquia';
 
 /** O que a atualização incremental lê do painel. */
 export interface HostIncremental {
@@ -170,7 +170,7 @@ interface ContextoAplicacao {
   porCamada: Map<string, FeicaoItem[]>;
   nodos: Map<string, CamadaNodoHierarquico>;
   grupos: Map<string, Element>;
-  herdado: ReturnType<typeof calcularEstadoHerdado>;
+  herdado: ReturnType<typeof calcularEstadoHerdado> | null;
   ligar: LigarElementos;
 }
 
@@ -213,10 +213,11 @@ function reconciliarLinhas(ctx: ContextoAplicacao, camadaId: string): boolean {
   }
 
   // 2. Linhas que faltam são montadas de uma vez e ligadas ainda fora do DOM
-  const ctxLinha = criarContextoLinhaFeicao(camada, nodo.depth, ctx.herdado.get(camadaId));
   const faltantes = visiveis.filter((f) => !atuais.has(f.id));
   let novas: Element[] = [];
   if (faltantes.length > 0) {
+    if (!ctx.herdado) ctx.herdado = calcularEstadoHerdado(host.camadas);
+    const ctxLinha = criarContextoLinhaFeicao(camada, nodo.depth, ctx.herdado.get(camadaId));
     const html = faltantes
       .map((f) =>
         renderizarLinhaFeicao(f, ctxLinha, host.selectedFeatureIds.has(f.id), host.editingFeatureId === f.id)
@@ -304,16 +305,29 @@ function atualizarAvisoELinhaVazia(
   return true;
 }
 
-/** Coleta as feições do ramo da camada usando a árvore e o índice `porCamada`, sem varrer `host.feicoes`. */
-function coletarFeicoesDoRamo(
+/** Conta feições e selecionadas no ramo da camada em O(subcamadas) quando não há seleção, sem alocar arrays. */
+function contarRamo(
   nodo: CamadaNodoHierarquico,
   porCamada: ReadonlyMap<string, FeicaoItem[]>,
-  saida: FeicaoItem[] = []
-): FeicaoItem[] {
+  selecionadas: ReadonlySet<string>
+): { total: number; sel: number } {
+  let total = 0;
+  let sel = 0;
   const proprias = porCamada.get(nodo.camada.id);
-  if (proprias && proprias.length > 0) saida.push(...proprias);
-  for (const sub of nodo.subcamadas) coletarFeicoesDoRamo(sub, porCamada, saida);
-  return saida;
+  if (proprias) {
+    total += proprias.length;
+    if (selecionadas.size > 0) {
+      for (let i = 0; i < proprias.length; i++) {
+        if (selecionadas.has(proprias[i].id)) sel++;
+      }
+    }
+  }
+  for (const sub of nodo.subcamadas) {
+    const r = contarRamo(sub, porCamada, selecionadas);
+    total += r.total;
+    sel += r.sel;
+  }
+  return { total, sel };
 }
 
 /** Chip de contagem e círculo de seleção da linha da camada (a própria e as ancestrais). */
@@ -325,23 +339,23 @@ function atualizarResumoCamada(ctx: ContextoAplicacao, camadaId: string): boolea
   if (!grupo || !nodo || !linha || !nome) return false;
 
   const { host } = ctx;
-  const escopo = coletarFeicoesDoRamo(nodo, ctx.porCamada);
+  const { total, sel } = contarRamo(nodo, ctx.porCamada, host.selectedFeatureIds);
   const proprias = (ctx.porCamada.get(camadaId) ?? []).length;
   const subcamadas = nodo.subcamadas.length;
   const ehGrupo = Boolean(nodo.camada.isGroup || subcamadas > 0);
 
   const chip = nome.querySelector('.ui-count-chip');
   if (chip) {
-    if (escopo.length === 0 && ehGrupo) {
+    if (total === 0 && ehGrupo) {
       removerComEspaco(chip);
     } else {
-      const texto = String(escopo.length);
-      const titulo = tituloContagem(escopo.length, proprias, subcamadas);
+      const texto = String(total);
+      const titulo = tituloContagem(total, proprias, subcamadas);
       if (chip.textContent !== texto) chip.textContent = texto;
       if (chip.getAttribute('title') !== titulo) chip.setAttribute('title', titulo);
     }
   } else {
-    const html = renderizarChipContagem(escopo.length, proprias, subcamadas, ehGrupo);
+    const html = renderizarChipContagem(total, proprias, subcamadas, ehGrupo);
     if (html) {
       const { elementos } = paraElementos(html);
       if (elementos.length !== 1) return false;
@@ -349,7 +363,7 @@ function atualizarResumoCamada(ctx: ContextoAplicacao, camadaId: string): boolea
     }
   }
 
-  aplicarEstadoTarget(linha.querySelector('.ui-target-circle'), escopo, host.selectedFeatureIds);
+  aplicarContagemTarget(linha.querySelector('.ui-target-circle'), total, sel);
   return true;
 }
 
@@ -394,7 +408,7 @@ export function tentarAtualizacaoIncremental(
     porCamada,
     nodos,
     grupos,
-    herdado: calcularEstadoHerdado(host.camadas),
+    herdado: null,
     ligar
   };
   for (const id of afetadas) {

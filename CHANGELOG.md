@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.28.1 — 2026-11-30
+
+> No app: `npm install @thibezer/ui-components-kit@2.28.1`.
+
+### `<ui-camadas>`: correções estruturais, performance $O(L+F)$ e robustez
+
+- **Lista plana e seleção em ordem mista:** `tentarAtualizacaoIncremental` passa a recuar para o render completo quando `camadas` está vazio (modo lista plana), e `obterIdsVisiveisFeicoes` passa a respeitar `ordemFilhosPorPai` via `mesclarFilhosOrdenados` (corrigindo `Shift+Click` e `Ctrl+A` com subcamadas e feições intercaladas).
+- **Performance e consistência de busca:** indexação de escopo em $O(L + F)$ (`indexarMetricasEscopo` e `obterFeicoesVisiveisNoEscopo`) no renderizador da árvore, em `sincronizarSelecaoDOM`, na atualização incremental e no seletor de cor do drawer, unificando a contagem e a seleção de grupos durante busca ativa.
+- **Drag & Drop, rodapé, persistência e métricas:** `pointercancel` no arraste por toque cancela o gesto sem efetivar drop; ações em massa do rodapé sincronizam `ordemFilhosPorPai` e persistem estado; `normalizarEstadoPersistido` filtra chaves reservadas (`__proto__`, `constructor`, `prototype`) e usa `Infinity` na ordenação; `formatarMetricaFeicoes` / `calcularComprimentoLinha` passam a suportar `geometryType` `MultiPolygon` e `MultiLineString` unitário.
+- **Contratos, tokens e acessibilidade:** `abaAtiva` / `AbaPainelCamadas` marcadas como `@deprecated` (com remoção de `'aba-ativa'` de `observedAttributes`), `ListenerBag` isolado para o resizer, persistência de `mapa-base-ativo` via atributo, proteção de timers após desconexão, `type="button"` nos botões internos e uso do token `--ui-camadas-slider-thumb` no CSS.
+
+### `<ui-tabela>`: modo documento e impressão
+
+- Suporte a modo documento, `@media print`, rodapé `tfoot`, quebra de linha e entrada JSON.
+
+### `<ui-campo-texto>` e `<ui-area-texto>`: variante linha
+
+- Adicionada variante de linha inferior sem preenchimento (`variante="linha" | "sublinhado" | "underline"`).
+
+### Build e tipos de frameworks
+
+- **`custom-elements-manifest.config.mjs` e `tsconfig.json`:** mesclagem de `@attr` JSDoc com constantes `observedAttributes` (restaurando as props de `<ui-campo-texto>` em `tipos-elementos.d.ts` / React / Vue) e exclusão de `privado/` na checagem de tipos do pacote.
+
 ## 2.28.0 — 2026-11-28
 
 > No app: `npm install @thibezer/ui-components-kit@2.28.0`.

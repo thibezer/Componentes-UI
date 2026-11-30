@@ -73,17 +73,24 @@ function convencoesDoKit() {
       const variaveis = new Map(modulos.flatMap((m) => (m.declarations ?? []).filter((d) => d.kind === 'variable').map((d) => [d.name, d])));
       const subclassesDe = (nome) => classes.filter(({ d }) => d.superclass?.name === nome);
 
-      // 1. observedAttributes -> constante de outro módulo
+      // 1. observedAttributes -> constante de outro módulo (mescla com eventuais @attr do JSDoc)
       for (const { d, m } of classes) {
-        if (d.attributes?.length) continue;
         const fonte = fs.readFileSync(m.path, 'utf-8');
         const constante = fonte.match(/static get observedAttributes\(\)\s*\{\s*return\s+([A-Z_][A-Z0-9_]*)\s*;?\s*\}/)?.[1];
         const valor = constante && variaveis.get(constante)?.default;
         if (!valor) continue;
-        const atributos = literais(valor).map((name) => ({ name }));
-        d.attributes = atributos;
+        const existentes = new Set((d.attributes ?? []).map((a) => a.name));
+        const extras = literais(valor)
+          .filter((name) => !existentes.has(name))
+          .map((name) => ({ name }));
+        if (extras.length === 0) continue;
+        d.attributes = [...(d.attributes ?? []), ...extras];
         for (const { d: sub } of subclassesDe(d.name)) {
-          if (!sub.attributes?.length) sub.attributes = atributos.map((a) => ({ ...a, inheritedFrom: { name: d.name, module: m.path } }));
+          const subExistentes = new Set((sub.attributes ?? []).map((a) => a.name));
+          const subExtras = d.attributes
+            .filter((a) => !subExistentes.has(a.name))
+            .map((a) => ({ ...a, inheritedFrom: { name: d.name, module: m.path } }));
+          if (subExtras.length) sub.attributes = [...(sub.attributes ?? []), ...subExtras];
         }
       }
 
