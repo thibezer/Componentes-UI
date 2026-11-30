@@ -70,6 +70,7 @@ export interface MapaBaseItem {
   icone?: string;
 }
 
+/** @deprecated Tipo mantido apenas para compatibilidade de contrato com `UICamadasOpcoes.abaAtiva`. */
 export type AbaPainelCamadas = 'camadas' | 'inspecao' | 'equipe';
 
 export interface UICamadasOpcoes {
@@ -78,6 +79,7 @@ export interface UICamadasOpcoes {
   mapasBase?: MapaBaseItem[];
   mapaBaseAtivo?: string;
   camadaAtivaId?: string;
+  /** @deprecated Sem efeito visual na versão atual do painel. */
   abaAtiva?: AbaPainelCamadas;
   colapsavel?: boolean;
   colapsado?: boolean;

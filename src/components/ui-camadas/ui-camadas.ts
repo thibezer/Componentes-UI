@@ -54,7 +54,6 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
       'titulo',
       'mapa-base-ativo',
       'camada-ativa',
-      'aba-ativa',
       'colapsavel',
       'colapsado',
       'flutuante',
@@ -367,9 +366,11 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     }
   }
 
+  /** @deprecated Propriedade mantida apenas para compatibilidade; o painel exibe diretamente a árvore de camadas. */
   public get abaAtiva(): AbaPainelCamadas {
     return (this.getAttribute('aba-ativa') as AbaPainelCamadas) || 'camadas';
   }
+  /** @deprecated Propriedade mantida apenas para compatibilidade; o painel exibe diretamente a árvore de camadas. */
   public set abaAtiva(aba: AbaPainelCamadas) {
     this.setAttribute('aba-ativa', aba);
   }
