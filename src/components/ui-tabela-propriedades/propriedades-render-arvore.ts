@@ -1,17 +1,17 @@
-import { ItemPropriedade, CategoriaPropriedades, TEXTOS_PADRAO, TextosPropriedades } from './tipos';
+import { ItemPropriedade, CategoriaPropriedades, TEXTOS_PADRAO, TextosPropriedades, ValorPropriedade } from './tipos';
 import { criarEditorValor, ContextoEditorPropriedade } from './propriedades-editores';
-import { isValorMisto, valorInicialDaPropriedade, valoresIguais } from './propriedades-valor-misto';
+import { ehChavePropriedadeSegura, isValorMisto, valorInicialDaPropriedade, valoresIguais } from './propriedades-valor-misto';
 import { alternarPart } from '../../core/parts';
 import { obterCasasDecimais, aplicarLimitesNumericos } from './editores-basicos';
 
 export interface ContextoLinhaPropriedade {
-  valoresAtuais: Record<string, any>;
+  valoresAtuais: Record<string, ValorPropriedade>;
   /** Valores do último carregar/aplicar: a linha é marcada como modificada quando difere deles. */
-  valoresOriginais: Record<string, any>;
+  valoresOriginais: Record<string, ValorPropriedade>;
   /** @deprecated Não é mais usado: o destaque compara cada valor com o original. */
   isDirty?: boolean;
   editorCtx: ContextoEditorPropriedade;
-  onAtualizarCampoVisual: (propId: string, novoValor: any) => void;
+  onAtualizarCampoVisual: (propId: string, novoValor: ValorPropriedade) => void;
   /** Restaura o valor original da propriedade (botão ↺ das linhas modificadas). */
   onRedefinir?: (propId: string) => void;
 }
@@ -35,7 +35,7 @@ export function renderizarCategoriasETree(opcoes: OpcoesRenderArvore): void {
   listaContainer.innerHTML = '';
 
   const categoriasValidas = (Array.isArray(categorias) ? categorias : []).filter(
-    (c): c is CategoriaPropriedades => Boolean(c && typeof c === 'object')
+    (c): c is CategoriaPropriedades => Boolean(c && typeof c === 'object' && ehChavePropriedadeSegura(c.id))
   );
 
   if (categoriasValidas.length === 0) {
@@ -56,12 +56,14 @@ export function renderizarCategoriasETree(opcoes: OpcoesRenderArvore): void {
     const categoriaCasou = Boolean(termo) && tituloCat.includes(termo);
 
     const propriedadesFiltradas = (Array.isArray(cat.propriedades) ? cat.propriedades : []).filter(prop => {
-      if (!prop || typeof prop !== 'object' || prop.id === undefined || prop.id === null) return false;
+      if (!prop || typeof prop !== 'object' || !ehChavePropriedadeSegura(prop.id)) return false;
       if (!termo || categoriaCasou) return true;
 
       const rotulo = String(prop.rotulo ?? '').toLowerCase();
       const id = String(prop.id).toLowerCase();
-      const valorBruto = linhaCtx.valoresAtuais[prop.id];
+      const valorBruto = Object.prototype.hasOwnProperty.call(linhaCtx.valoresAtuais, prop.id)
+        ? linhaCtx.valoresAtuais[prop.id]
+        : undefined;
       // O estado misto é um símbolo interno: não deve casar com a busca
       const valorStr = isValorMisto(valorBruto) ? '' : String(valorBruto ?? '').toLowerCase();
       return rotulo.includes(termo) || id.includes(termo) || valorStr.includes(termo);
@@ -195,8 +197,12 @@ export function criarLinhaPropriedade(
   linha.setAttribute('data-prop-id', String(prop.id));
   linha.setAttribute('part', 'linha');
 
-  const valorAtual = ctx.valoresAtuais[prop.id] !== undefined ? ctx.valoresAtuais[prop.id] : valorInicialDaPropriedade(prop);
-  const valorOriginal = prop.id in ctx.valoresOriginais ? ctx.valoresOriginais[prop.id] : valorInicialDaPropriedade(prop);
+  const valorAtual = Object.prototype.hasOwnProperty.call(ctx.valoresAtuais, prop.id)
+    ? ctx.valoresAtuais[prop.id]
+    : valorInicialDaPropriedade(prop);
+  const valorOriginal = Object.prototype.hasOwnProperty.call(ctx.valoresOriginais, prop.id)
+    ? ctx.valoresOriginais[prop.id]
+    : valorInicialDaPropriedade(prop);
 
   const modificada = !valoresIguais(valorAtual, valorOriginal);
   const mista = isValorMisto(valorAtual);
@@ -322,17 +328,22 @@ function configurarScrubberNumerico(
         else if (moveEvent.ctrlKey || moveEvent.metaKey) fator = 10;
 
         const casas = obterCasasDecimais(prop);
-        const sensibilidade = (typeof prop.passo === 'number' && prop.passo > 0)
-          ? prop.passo * 0.01
+        const passoExplicito = (typeof prop.passo === 'number' && prop.passo > 0)
+          ? prop.passo
           : (typeof prop.step === 'number' && prop.step > 0)
-            ? prop.step * 0.01
-            : Math.pow(10, -Math.min(casas !== undefined ? casas : 2, 2));
+            ? prop.step
+            : null;
+        const sensibilidade = passoExplicito !== null
+          ? passoExplicito * 0.01
+          : Math.pow(10, -Math.min(casas !== undefined ? casas : 2, 2));
 
         let novo = valorInicial + (deltaX * sensibilidade * fator);
         novo = aplicarLimitesNumericos(novo, prop);
 
         if (casas !== undefined) {
           novo = Number(novo.toFixed(casas));
+        } else if (passoExplicito !== null) {
+          novo = Number(novo.toPrecision(12));
         } else {
           novo = Math.round(novo * 100) / 100;
         }

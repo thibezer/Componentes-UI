@@ -1,4 +1,4 @@
-import { CategoriaPropriedades } from './tipos';
+import { CategoriaPropriedades, ValorPropriedade } from './tipos';
 import { alternarPart } from '../../core/parts';
 import { abertoPadraoDaCategoria, idDaCategoria, sincronizarCampoAberto } from './propriedades-persistencia';
 
@@ -21,12 +21,23 @@ export function buscarLinhaPropriedade(raiz: ParentNode | null | undefined, prop
     .find(el => el.getAttribute('data-prop-id') === alvo) ?? null;
 }
 
+/** Indexa todas as linhas de propriedade em uma única varredura DOM para atualizações em lote O(N). */
+export function indexarLinhasPropriedades(raiz: ParentNode | null | undefined): Map<string, HTMLElement> {
+  const mapa = new Map<string, HTMLElement>();
+  if (!raiz) return mapa;
+  raiz.querySelectorAll<HTMLElement>('[data-prop-id]').forEach(el => {
+    const id = el.getAttribute('data-prop-id');
+    if (id !== null) mapa.set(id, el);
+  });
+  return mapa;
+}
+
 /* ---------- Atualização de editores sem recriar a linha ---------- */
 
-const atualizadores = new WeakMap<Element, (valor: any) => void>();
+const atualizadores = new WeakMap<Element, (valor: ValorPropriedade) => void>();
 
 /** Cada editor registra como refletir um novo valor (usado por `definirValor` e pelo scrubber). */
-export function registrarAtualizadorEditor(editor: Element, atualizar: (valor: any) => void): void {
+export function registrarAtualizadorEditor(editor: Element, atualizar: (valor: ValorPropriedade) => void): void {
   atualizadores.set(editor, atualizar);
 }
 
@@ -34,8 +45,13 @@ export function registrarAtualizadorEditor(editor: Element, atualizar: (valor: a
  * Atualiza o editor na tela para o novo valor, qualquer que seja o tipo (texto, número, seleção,
  * booleano, cores, linha). Não recria a linha: preserva foco e arrastos em andamento.
  */
-export function atualizarCampoVisual(shadow: ShadowRoot, propId: string, novoValor: any): void {
-  const linha = buscarLinhaPropriedade(shadow, propId);
+export function atualizarCampoVisual(
+  shadow: ShadowRoot,
+  propId: string,
+  novoValor: ValorPropriedade,
+  linhaResolvida?: HTMLElement | null
+): void {
+  const linha = linhaResolvida !== undefined ? linhaResolvida : buscarLinhaPropriedade(shadow, propId);
   const editor = linha?.querySelector('.ui-prop__col-valor')?.firstElementChild;
   if (editor) atualizadores.get(editor)?.(novoValor);
 }
@@ -48,9 +64,9 @@ export function atualizarCampoVisual(shadow: ShadowRoot, propId: string, novoVal
  */
 export function sincronizarSelect(
   select: HTMLSelectElement,
-  valor: any,
-  corresponde: (opcao: string, valor: any) => boolean = (o, v) => o === String(v),
-  rotuloExterno: (valor: any) => string = (v) => (v == null || v === '' ? '—' : String(v))
+  valor: ValorPropriedade,
+  corresponde: (opcao: string, valor: ValorPropriedade) => boolean = (o, v) => o === String(v),
+  rotuloExterno: (valor: ValorPropriedade) => string = (v) => (v == null || v === '' ? '—' : String(v))
 ): void {
   select.querySelector('option[data-externa]')?.remove();
   const opcao = Array.from(select.options).find(o => !o.hasAttribute('data-acao') && corresponde(o.value, valor));

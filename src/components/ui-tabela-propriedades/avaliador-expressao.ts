@@ -12,6 +12,10 @@
  */
 const RAD = Math.PI / 180;
 const MAX_PROFUNDIDADE = 64;
+const MAX_COMPRIMENTO_EXPRESSAO = 1024;
+const REGEX_FUNCAO = /([a-zA-Z_]\w*)\s*\(/y;
+const REGEX_CONSTANTE = /(pi|π|e)\b/iy;
+const REGEX_NUMERO = /(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+|,[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 
 /** Remove o ruído de ponto flutuante da trigonometria (ex.: cos(90) = 6e-17 → 0). */
 function arredondarTrig(v: number): number {
@@ -54,7 +58,7 @@ export function avaliarExpressaoMatematica(expr: string): number | null {
   if (s.startsWith('=')) {
     s = s.slice(1).trim();
   }
-  if (!s) return null;
+  if (!s || s.length > MAX_COMPRIMENTO_EXPRESSAO) return null;
 
   // Substitui vírgulas decimais entre números por ponto (ex: "10,5 + 2,5" -> "10.5 + 2.5")
   s = s.replace(/(\d),(\d)/g, '$1.$2');
@@ -210,7 +214,8 @@ export function avaliarExpressaoMatematica(expr: string): number | null {
     }
 
     // Funções matemáticas
-    const funcMatch = s.slice(pos).match(/^([a-zA-Z_]\w*)\s*\(/);
+    REGEX_FUNCAO.lastIndex = pos;
+    const funcMatch = REGEX_FUNCAO.exec(s);
     if (funcMatch) {
       const nomeFn = funcMatch[1].toLowerCase();
       const fnUnaria = FUNCOES_UNARIAS[nomeFn];
@@ -218,7 +223,7 @@ export function avaliarExpressaoMatematica(expr: string): number | null {
       if (!fnUnaria && !fnVariadica) {
         throw new Error('Função desconhecida: ' + funcMatch[1]);
       }
-      pos += funcMatch[0].length;
+      pos = REGEX_FUNCAO.lastIndex;
       const args: number[] = [parseExpression()];
       // Argumentos separados por ';' ou por espaço (max(1 2) = max(1; 2)). A vírgula entre dígitos
       // é sempre decimal (max(1,2) = max(1.2)).
@@ -251,9 +256,10 @@ export function avaliarExpressaoMatematica(expr: string): number | null {
     }
 
     // Constantes conhecidas (pi, π, e)
-    const constMatch = s.slice(pos).match(/^(pi|π|e)\b/i);
+    REGEX_CONSTANTE.lastIndex = pos;
+    const constMatch = REGEX_CONSTANTE.exec(s);
     if (constMatch) {
-      pos += constMatch[0].length;
+      pos = REGEX_CONSTANTE.lastIndex;
       const token = constMatch[1].toLowerCase();
       let val = token === 'e' ? Math.E : Math.PI;
       eatSpaces();
@@ -266,9 +272,10 @@ export function avaliarExpressaoMatematica(expr: string): number | null {
     }
 
     // Número literal (incluindo notação científica como 1e-5, 2.5e3, ou vírgula inicial ,5)
-    const numMatch = s.slice(pos).match(/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+|,[0-9]+)(?:[eE][+-]?[0-9]+)?/);
+    REGEX_NUMERO.lastIndex = pos;
+    const numMatch = REGEX_NUMERO.exec(s);
     if (numMatch) {
-      pos += numMatch[0].length;
+      pos = REGEX_NUMERO.lastIndex;
       let num = parseFloat(numMatch[0].replace(',', '.'));
       eatSpaces();
       if (peek() === '%') {

@@ -1,4 +1,4 @@
-import { ItemPropriedade, ContextoEditorPropriedade, TEXTOS_PADRAO, TextosPropriedades } from './tipos';
+import { ItemPropriedade, ContextoEditorPropriedade, TEXTOS_PADRAO, TextosPropriedades, ValorPropriedade } from './tipos';
 import { avaliarExpressaoMatematica } from './avaliador-expressao';
 import { anexarAutocompleteFuncoes } from './editores-autocomplete';
 import { marcarSelectMisto, registrarAtualizadorEditor, sincronizarSelect } from './propriedades-dom-utils';
@@ -56,7 +56,7 @@ function aplicarMistoNoInput(input: HTMLInputElement, prop: ItemPropriedade, mis
 }
 
 export function criarEditorReadonly(
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   obterTextoMisto?: () => string,
   prop?: ItemPropriedade,
   obterTexto?: (chave: keyof TextosPropriedades) => string
@@ -64,7 +64,7 @@ export function criarEditorReadonly(
   const span = document.createElement('span');
   const casas = prop ? obterCasasDecimais(prop) : undefined;
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     if (isValorMisto(valor)) {
       span.className = 'ui-prop__valor-readonly ui-prop__editor--misto';
       span.textContent = obterTextoMisto ? textoMistoDe({ obterTextoMisto }) : TEXTO_MISTO_PADRAO;
@@ -105,7 +105,7 @@ export function criarEditorReadonly(
 export function criarEditorBooleano(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const container = document.createElement('label');
@@ -121,7 +121,7 @@ export function criarEditorBooleano(
   const rotulo = document.createElement('span');
   rotulo.className = 'ui-prop__booleano-rotulo';
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
     const marcado = !misto && Boolean(valor);
     container.classList.toggle('ui-prop__editor--misto', misto);
@@ -156,7 +156,7 @@ export function criarEditorBooleano(
     if (e.key === ' ') {
       e.preventDefault();
       alternar();
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(container);
       else ctx.focarProximoEditor(container);
@@ -169,7 +169,7 @@ export function criarEditorBooleano(
 export function criarEditorSelecao(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const select = document.createElement('select');
@@ -184,7 +184,7 @@ export function criarEditorSelecao(
     select.appendChild(opt);
   });
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     select.classList.toggle('ui-prop__editor--misto', isValorMisto(valor));
     if (isValorMisto(valor)) marcarSelectMisto(select, textoMistoDe(ctx));
     else sincronizarSelect(select, valor);
@@ -200,7 +200,7 @@ export function criarEditorSelecao(
   });
 
   select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
       if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
       else ctx.focarProximoEditor(select);
     }
@@ -233,7 +233,7 @@ export function criarEditorAcao(
 export function criarEditorNumero(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const input = document.createElement('input');
@@ -247,7 +247,7 @@ export function criarEditorNumero(
 
   const casas = obterCasasDecimais(prop);
 
-  const formatarValor = (val: any) => {
+  const formatarValor = (val: ValorPropriedade) => {
     if (val === undefined || val === null || val === '' || isValorMisto(val)) return '';
     const n = Number(val);
     if (isNaN(n)) return String(val);
@@ -257,7 +257,7 @@ export function criarEditorNumero(
     return String(n);
   };
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     input.value = formatarValor(valor);
     aplicarMistoNoInput(input, prop, isValorMisto(valor), textoMistoDe(ctx));
   };
@@ -341,6 +341,7 @@ export function criarEditorNumero(
     if (guia.tratarTecla(e)) return;
     if (e.key === 'Enter') {
       commitNumero();
+      if (e.ctrlKey || e.metaKey) return;
       if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(input);
       else ctx.focarProximoEditor(input);
     } else if (e.key === 'Escape') {
@@ -367,7 +368,7 @@ export function criarEditorNumero(
       if (casas !== undefined) {
         novo = Number(novo.toFixed(casas));
       } else {
-        novo = Math.round(novo * 10000) / 10000;
+        novo = Number(novo.toPrecision(15));
       }
 
       ctx.registrarAlteracao(categoriaId, prop.id, novo);
@@ -381,7 +382,7 @@ export function criarEditorNumero(
 export function criarEditorTexto(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const input = document.createElement('input');
@@ -389,7 +390,7 @@ export function criarEditorTexto(
   input.className = 'ui-prop__editor-input';
   input.setAttribute('aria-label', String(prop.rotulo ?? prop.id));
   if (prop.placeholder) input.placeholder = prop.placeholder;
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
     input.value = misto || valor == null ? '' : String(valor);
     aplicarMistoNoInput(input, prop, misto, textoMistoDe(ctx));
@@ -402,8 +403,9 @@ export function criarEditorTexto(
   });
 
   const commitTexto = () => {
-    // Campo vazio a partir de "Varia" não apaga o texto de todos os objetos
-    if (input.value === '' && isValorMisto(ctx.obterValorAtual(prop.id))) return;
+    const vAtual = ctx.obterValorAtual(prop.id);
+    // Campo vazio a partir de null/undefined ou "Varia" não altera o valor original nem suja o painel
+    if (input.value === '' && (vAtual == null || isValorMisto(vAtual))) return;
     ctx.registrarAlteracao(categoriaId, prop.id, input.value);
     atualizar(ctx.obterValorAtual(prop.id));
   };
@@ -413,6 +415,7 @@ export function criarEditorTexto(
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       commitTexto();
+      if (e.ctrlKey || e.metaKey) return;
       if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(input);
       else ctx.focarProximoEditor(input);
     } else if (e.key === 'Escape') {

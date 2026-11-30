@@ -2,6 +2,9 @@
  * Contratos, tipos e interfaces para a Paleta Técnica de Propriedades (<ui-tabela-propriedades>).
  */
 
+/** Valor genérico de uma propriedade técnica (texto, número, booleano, cor, símbolo misto, etc.). */
+export type ValorPropriedade = unknown;
+
 export type TipoPropriedade =
   | 'texto'
   | 'numero'
@@ -26,7 +29,7 @@ export interface ItemPropriedade {
   rotulo: string;
   tipo: TipoPropriedade;
   /** Valor atual; `VALOR_MISTO` quando difere entre os objetos selecionados (exibe "Varia"). */
-  valor: any;
+  valor: ValorPropriedade;
   /** Atalho para `valor: VALOR_MISTO`: a propriedade difere entre os objetos selecionados. */
   misto?: boolean;
   unidade?: string;
@@ -69,22 +72,22 @@ export interface SeletorTipoItem {
 
 export interface UIAplicarDetail {
   /** Todos os valores atuais. */
-  valores: Record<string, any>;
+  valores: Record<string, ValorPropriedade>;
   /** Só as propriedades que mudaram desde o último carregar/aplicar. */
-  alterados: Record<string, any>;
+  alterados: Record<string, ValorPropriedade>;
 }
 
 export interface UIPropertyChangeDetail {
   id: string;
   categoriaId: string;
-  valor: any;
-  valorAnterior: any;
-  todosValores: Record<string, any>;
+  valor: ValorPropriedade;
+  valorAnterior: ValorPropriedade;
+  todosValores: Record<string, ValorPropriedade>;
 }
 
 export interface ContextoEditorPropriedade {
-  obterValorAtual: (propId: string) => any;
-  registrarAlteracao: (categoriaId: string, propId: string, novoValor: any) => void;
+  obterValorAtual: (propId: string) => ValorPropriedade;
+  registrarAlteracao: (categoriaId: string, propId: string, novoValor: ValorPropriedade) => void;
   focarProximoEditor: (elementoAtual: HTMLElement) => void;
   focarEditorAnterior?: (elementoAtual: HTMLElement) => void;
   despacharEventoAcao: (prop: ItemPropriedade, categoriaId: string) => void;

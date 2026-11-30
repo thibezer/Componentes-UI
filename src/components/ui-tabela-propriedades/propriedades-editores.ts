@@ -4,7 +4,7 @@
  * cor-cad, selecao, cor, acao, numero (com avaliação de expressões) e texto.
  */
 
-import { ItemPropriedade, ContextoEditorPropriedade } from './tipos';
+import { ItemPropriedade, ContextoEditorPropriedade, ValorPropriedade } from './tipos';
 import {
   criarEditorReadonly,
   criarEditorBooleano,
@@ -27,7 +27,7 @@ export type { ContextoEditorPropriedade } from './tipos';
 export function criarEditorValor(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   let editor: HTMLElement;

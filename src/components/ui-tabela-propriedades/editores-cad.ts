@@ -1,8 +1,8 @@
-import { ItemPropriedade, OpcaoPropriedade, ContextoEditorPropriedade, TEXTOS_PADRAO } from './tipos';
+import { ItemPropriedade, OpcaoPropriedade, ContextoEditorPropriedade, TEXTOS_PADRAO, ValorPropriedade } from './tipos';
 import { marcarSelectMisto, registrarAtualizadorEditor, sincronizarSelect } from './propriedades-dom-utils';
 import { isValorMisto, textoMistoDe } from './propriedades-valor-misto';
 
-const mesmoTextoSemCaixa = (opcao: string, valor: any) => opcao.toLowerCase() === String(valor ?? '').toLowerCase();
+const mesmoTextoSemCaixa = (opcao: string, valor: ValorPropriedade) => opcao.toLowerCase() === String(valor ?? '').toLowerCase();
 
 function preencherOpcoes(select: HTMLSelectElement, opcoes: OpcaoPropriedade[]): void {
   (Array.isArray(opcoes) ? opcoes : []).forEach(op => {
@@ -20,7 +20,7 @@ function preencherOpcoes(select: HTMLSelectElement, opcoes: OpcaoPropriedade[]):
 export function criarEditorLinetype(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const container = document.createElement('div');
@@ -67,7 +67,7 @@ export function criarEditorLinetype(
   ];
   preencherOpcoes(select, opcoesEfetivas);
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
     container.classList.toggle('ui-prop__editor--misto', misto);
     if (misto) {
@@ -75,7 +75,7 @@ export function criarEditorLinetype(
       marcarSelectMisto(select, textoMistoDe(ctx));
       return;
     }
-    aplicarEstiloLinha(valor);
+    aplicarEstiloLinha(String(valor ?? ''));
     sincronizarSelect(select, valor, mesmoTextoSemCaixa);
   };
   atualizar(valorAtual);
@@ -88,7 +88,7 @@ export function criarEditorLinetype(
   });
 
   select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
       if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
       else ctx.focarProximoEditor(select);
     }
@@ -105,7 +105,7 @@ export function criarEditorLinetype(
 export function criarEditorLineweight(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const container = document.createElement('div');
@@ -157,10 +157,10 @@ export function criarEditorLineweight(
   ];
   preencherOpcoes(select, opcoesEfetivas);
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
     container.classList.toggle('ui-prop__editor--misto', misto);
-    lineSvg.setAttribute('stroke-width', String(calcularStroke(misto ? '' : valor)));
+    lineSvg.setAttribute('stroke-width', String(calcularStroke(misto ? '' : String(valor ?? ''))));
     if (misto) marcarSelectMisto(select, textoMistoDe(ctx));
     else sincronizarSelect(select, valor, mesmoTextoSemCaixa);
   };
@@ -174,7 +174,7 @@ export function criarEditorLineweight(
   });
 
   select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
       if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
       else ctx.focarProximoEditor(select);
     }
@@ -200,13 +200,13 @@ const CORES_ACI: { nome: string; indice: number; hex: string }[] = [
 const HEX_VALIDO = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /** Normaliza o valor de cor CAD: índice ACI (1–7, número ou texto) vira o nome; demais em minúsculas. */
-function normalizarCorCad(valor: any): string {
+function normalizarCorCad(valor: ValorPropriedade): string {
   const v = String(valor ?? '').trim().toLowerCase();
   const aci = CORES_ACI.find(c => String(c.indice) === v || c.nome.toLowerCase() === v);
   return aci ? aci.nome.toLowerCase() : v;
 }
 
-function hexDaCorCad(valor: any): string {
+function hexDaCorCad(valor: ValorPropriedade): string {
   const v = normalizarCorCad(valor);
   const aci = CORES_ACI.find(c => c.nome.toLowerCase() === v);
   if (aci) return aci.hex;
@@ -225,7 +225,7 @@ function hexLongo(hex: string): string {
 export function criarEditorCorCad(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const container = document.createElement('div');
@@ -256,7 +256,7 @@ export function criarEditorCorCad(
   picker.tabIndex = -1;
   picker.setAttribute('aria-hidden', 'true');
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
     container.classList.toggle('ui-prop__editor--misto', misto);
     amostra.classList.toggle('ui-prop__cor-amostra--misto', misto);
@@ -301,7 +301,7 @@ export function criarEditorCorCad(
   });
 
   select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
       if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
       else ctx.focarProximoEditor(select);
     }
@@ -338,7 +338,7 @@ function hexDeCorCss(valor: string): string | null {
 export function criarEditorCorSwatch(
   categoriaId: string,
   prop: ItemPropriedade,
-  valorAtual: any,
+  valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
   const container = document.createElement('div');
@@ -358,7 +358,7 @@ export function criarEditorCorSwatch(
   picker.tabIndex = -1;
   picker.setAttribute('aria-hidden', 'true');
 
-  const atualizar = (valor: any) => {
+  const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
     container.classList.toggle('ui-prop__editor--misto', misto);
     amostra.classList.toggle('ui-prop__cor-amostra--misto', misto);
@@ -370,10 +370,13 @@ export function criarEditorCorSwatch(
       container.setAttribute('aria-label', `${prop.rotulo ?? prop.id}: ${rotuloMisto}`);
       return;
     }
-    const hex = typeof valor === 'string'
-      ? (HEX_VALIDO.test(valor) ? hexLongo(valor) : (valor.trim() ? hexDeCorCss(valor.trim()) : null))
+    const strValor = typeof valor === 'string' ? valor.trim() : '';
+    const hex = strValor
+      ? (HEX_VALIDO.test(strValor) ? hexLongo(strValor) : hexDeCorCss(strValor))
       : null;
-    amostra.style.backgroundColor = valor || '#ffffff';
+    // Limpa antes para que valores não-CSS (ex.: "ByLayer") não mantenham a cor anterior da amostra
+    amostra.style.backgroundColor = '';
+    amostra.style.backgroundColor = strValor ? strValor : '#ffffff';
     texto.textContent = prop.textoAmostra || String(valor || 'ByLayer');
     picker.value = hex ?? '#ffffff';
     container.setAttribute('aria-label', `${prop.rotulo ?? prop.id}: ${valor || 'ByLayer'}`);

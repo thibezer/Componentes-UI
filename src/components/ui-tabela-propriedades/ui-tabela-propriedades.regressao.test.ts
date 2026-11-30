@@ -748,3 +748,198 @@ describe('ui-tabela-propriedades — revisão do painel', () => {
     expect(bloco).not.toMatch(/(box-shadow|border-radius|z-index)[^;]*!important/);
   });
 });
+
+describe('ui-tabela-propriedades — auditoria e robustez', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    localStorage.clear();
+  });
+
+  it('editor de texto com valor null ou undefined não suja o painel ao focar/sair nem no Escape', () => {
+    const painel = criarPainel([{
+      id: 'g',
+      titulo: 'Geral',
+      propriedades: [
+        { id: 'obs', rotulo: 'Obs', tipo: 'texto', valor: null },
+        { id: 'nota', rotulo: 'Nota', tipo: 'texto', valor: undefined }
+      ]
+    }]);
+    const spyAlterada = vi.fn();
+    painel.addEventListener('ui-propriedade-alterada', spyAlterada);
+
+    const inputObs = linha(painel, 'obs').querySelector('input') as HTMLInputElement;
+    inputObs.dispatchEvent(new FocusEvent('focus'));
+    inputObs.dispatchEvent(new FocusEvent('blur'));
+    expect(painel.obterValor('obs')).toBeNull();
+    expect(painel.isDirty).toBe(false);
+
+    inputObs.value = 'rascunho';
+    inputObs.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(painel.obterValor('obs')).toBeNull();
+    expect(painel.isDirty).toBe(false);
+
+    const inputNota = linha(painel, 'nota').querySelector('input') as HTMLInputElement;
+    inputNota.dispatchEvent(new FocusEvent('focus'));
+    inputNota.dispatchEvent(new FocusEvent('blur'));
+    expect(painel.obterValor('nota')).toBeUndefined();
+    expect(painel.isDirty).toBe(false);
+    expect(spyAlterada).not.toHaveBeenCalled();
+  });
+
+  it('desconectar o painel durante arrasto flutuante ou de splitter limpa listeners e classes de arrasto', () => {
+    const painel = criarPainel(categoriasBase());
+    painel.setAttribute('flutuante', '');
+    painel.style.left = '100px';
+    painel.style.top = '100px';
+
+    const header = painel.shadowRoot!.getElementById('header') as HTMLElement;
+    const splitter = painel.shadowRoot!.getElementById('splitter') as HTMLElement;
+
+    header.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 10, clientY: 10, pointerId: 1, bubbles: true }));
+    expect(painel.classList.contains('arrastando')).toBe(true);
+
+    splitter.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 100, pointerId: 2, bubbles: true }));
+    expect(splitter.classList.contains('ui-prop__splitter--ativo')).toBe(true);
+
+    painel.remove();
+    expect(painel.classList.contains('arrastando')).toBe(false);
+    expect(splitter.classList.contains('ui-prop__splitter--ativo')).toBe(false);
+
+    // Reconectar e disparar pointermove sem novo pointerdown não pode mover nem redimensionar
+    document.body.appendChild(painel);
+    const leftAntes = painel.style.left;
+    const larguraAntes = painel.larguraRotuloPorcentagem;
+    header.dispatchEvent(new PointerEvent('pointermove', { clientX: 250, clientY: 250, pointerId: 1 }));
+    splitter.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, pointerId: 2 }));
+    expect(painel.style.left).toBe(leftAntes);
+    expect(painel.larguraRotuloPorcentagem).toBe(larguraAntes);
+  });
+
+  it('bloqueia chaves de protótipo na renderização e preserva valores undefined ao re-renderizar', () => {
+    const painel = criarPainel([{
+      id: 'g',
+      titulo: 'Geral',
+      propriedades: [
+        { id: '__proto__', rotulo: 'Proto', tipo: 'texto', valor: 'x' },
+        { id: 'constructor', rotulo: 'Ctor', tipo: 'texto', valor: 'y' },
+        { id: 'largura', rotulo: 'Largura', tipo: 'numero', valor: 10 }
+      ]
+    }]);
+
+    expect(linha(painel, '__proto__')).toBeNull();
+    expect(linha(painel, 'constructor')).toBeNull();
+    expect(({} as Record<string, unknown>).hack).toBeUndefined();
+
+    painel.valores = { largura: undefined };
+    painel.termoBusca = 'larg';
+    expect(painel.obterValor('largura')).toBeUndefined();
+    expect(painel.isDirty).toBe(false);
+    expect(linha(painel, 'largura').classList.contains('ui-prop__linha--modificada')).toBe(false);
+  });
+
+  it('editor de cor padrão limpa cor anterior da amostra ao mudar para valor não-CSS', () => {
+    const painel = criarPainel([{
+      id: 'estilo',
+      titulo: 'Estilo',
+      propriedades: [{ id: 'cor', rotulo: 'Cor', tipo: 'cor', valor: '#ff0000' }]
+    }]);
+    const amostra = linha(painel, 'cor').querySelector('.ui-prop__cor-amostra') as HTMLElement;
+    expect(amostra.style.backgroundColor).not.toBe('');
+
+    painel.definirValor('cor', 'ByLayer');
+    expect(amostra.style.backgroundColor).toBe('');
+  });
+
+  it('Ctrl+Enter aplica no modo manual com valor pendente e sem aceitar autocomplete incompleto; Shift+Tab não aceita sugestão', () => {
+    const painel = criarPainel(categoriasBase());
+    painel.setAttribute('modo-aplicar', 'manual');
+
+    const spyAplicar = vi.fn();
+    painel.addEventListener('ui-aplicar', spyAplicar);
+
+    const inputNum = linha(painel, 'largura').querySelector('input') as HTMLInputElement;
+    const inputAlt = linha(painel, 'altura').querySelector('input') as HTMLInputElement;
+
+    // 1. Digita "m" para abrir autocomplete e pressiona Shift+Tab -> não aceita "max("
+    inputNum.focus();
+    inputNum.value = 'm';
+    inputNum.setSelectionRange(1, 1);
+    inputNum.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(painel.shadowRoot!.querySelector('.ui-prop__ac')).toBeTruthy();
+
+    inputNum.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    expect(inputNum.value).toBe('m');
+
+    // 2. Ctrl+Enter com autocomplete aberto fecha lista sem inserir "max(" e mantém valor anterior ao reverter inválido
+    inputNum.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(painel.shadowRoot!.querySelector('.ui-prop__ac')).toBeNull();
+    expect(inputNum.value).toBe('10');
+
+    // 3. Digita 75 e pressiona Ctrl+Enter -> confirma 75, emite ui-aplicar e não move foco para o próximo campo
+    inputNum.focus();
+    inputNum.value = '75';
+    inputNum.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(spyAplicar).toHaveBeenCalledTimes(1);
+    expect(spyAplicar.mock.calls[0][0].detail.alterados).toEqual({ largura: 75 });
+    expect(painel.shadowRoot!.activeElement).not.toBe(inputAlt);
+  });
+
+  it('preserva passos numéricos finos no teclado e scrubber e permite arrastar splitter em contêiner estreito', () => {
+    const painel = criarPainel([{
+      id: 'precisao',
+      titulo: 'Precisão',
+      propriedades: [
+        { id: 'fino', rotulo: 'Fino', tipo: 'numero', valor: 0, passo: 0.00001 },
+        { id: 'scrub', rotulo: 'Scrub', tipo: 'numero', valor: 0, passo: 0.01 }
+      ]
+    }]);
+
+    const inputFino = linha(painel, 'fino').querySelector('input') as HTMLInputElement;
+    inputFino.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    expect(painel.obterValor('fino')).toBeCloseTo(0.00001, 8);
+
+    const rotuloScrub = linha(painel, 'scrub').querySelector('.ui-prop__col-rotulo') as HTMLElement;
+    rotuloScrub.setPointerCapture = () => {};
+    rotuloScrub.hasPointerCapture = () => false;
+    rotuloScrub.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 100, pointerId: 1 }));
+    rotuloScrub.dispatchEvent(new PointerEvent('pointermove', { clientX: 120, pointerId: 1 }));
+    rotuloScrub.dispatchEvent(new PointerEvent('pointerup', { clientX: 120, pointerId: 1 }));
+    expect(painel.obterValor('scrub')).toBeCloseTo(0.002, 6);
+
+    const corpo = painel.shadowRoot!.getElementById('corpo') as HTMLElement;
+    const splitter = painel.shadowRoot!.getElementById('splitter') as HTMLElement;
+    corpo.getBoundingClientRect = () => ({ left: 0, top: 0, right: 160, bottom: 300, width: 160, height: 300, x: 0, y: 0, toJSON: () => ({}) });
+    splitter.setPointerCapture = () => {};
+    splitter.hasPointerCapture = () => false;
+    splitter.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 72, pointerId: 3 }));
+    splitter.dispatchEvent(new PointerEvent('pointermove', { clientX: 40, pointerId: 3 }));
+    splitter.dispatchEvent(new PointerEvent('pointerup', { clientX: 40, pointerId: 3 }));
+    expect(painel.larguraRotuloPorcentagem).toBeCloseTo(25, 1);
+  });
+
+  it('avaliarExpressaoMatematica rejeita strings excessivamente longas com segurança', () => {
+    const gigante = '1+'.repeat(2000) + '1';
+    expect(avaliarExpressaoMatematica(gigante)).toBeNull();
+  });
+
+  it('termoBusca programático exibe botão limpar, id dinâmico atualiza storage-key e card Revit aceita teclado', () => {
+    const painel = criarPainel(categoriasBase());
+    painel.setAttribute('filtro', '');
+    painel.termoBusca = 'larg';
+    const btnLimpar = painel.shadowRoot!.getElementById('btn-limpar-filtro') as HTMLButtonElement;
+    expect(btnLimpar.style.display).toBe('inline-flex');
+
+    painel.id = 'painel-dinamico';
+    expect(painel.obterChaveStorageAtual()).toBe('ui_tabela_propriedades_estado_painel-dinamico');
+
+    painel.setAttribute('estilo-visual', 'revit');
+    painel.tipos = [{ id: 't1', rotulo: 'Parede', subtipo: '20cm' }];
+    const spyEditar = vi.fn();
+    painel.addEventListener('ui-editar-tipo-clique', spyEditar);
+    const card = painel.shadowRoot!.querySelector('.ui-prop__tipo-revit-card') as HTMLElement;
+    expect(card.getAttribute('role')).toBe('button');
+    expect(card.tabIndex).toBe(0);
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(spyEditar).toHaveBeenCalledTimes(1);
+  });
+});

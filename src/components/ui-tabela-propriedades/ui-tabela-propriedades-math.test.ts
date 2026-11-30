@@ -94,14 +94,14 @@ describe('UITabelaPropriedades - Funções de Cálculo Matemático Inline & Spli
     const rotuloEsp = linhaEsp.querySelector('.ui-prop__col-rotulo--scrub') as HTMLElement;
     expect(rotuloEsp).toBeTruthy();
 
-    const valorAntes = tabela.obterValor('espessura');
+    const valorAntes = Number(tabela.obterValor('espessura'));
 
     // Simula arraste para a direita (deltaX = +30px)
     rotuloEsp.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, button: 0, bubbles: true }));
     rotuloEsp.dispatchEvent(new PointerEvent('pointermove', { clientX: 130, bubbles: true }));
     rotuloEsp.dispatchEvent(new PointerEvent('pointerup', { clientX: 130, bubbles: true }));
 
-    const valorDepois = tabela.obterValor('espessura');
+    const valorDepois = Number(tabela.obterValor('espessura'));
     expect(valorDepois).toBeGreaterThan(valorAntes);
   });
 

@@ -165,7 +165,18 @@ export function anexarAutocompleteFuncoes(input: HTMLInputElement): ControleAuto
           destacar(ativo - 1);
           return true;
         case 'Enter':
+          if (e.ctrlKey || e.metaKey) {
+            fechar();
+            return false;
+          }
+          e.preventDefault();
+          aceitar(ativo);
+          return true;
         case 'Tab':
+          if (e.shiftKey) {
+            fechar();
+            return false;
+          }
           e.preventDefault();
           aceitar(ativo);
           return true;

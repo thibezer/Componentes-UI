@@ -3,7 +3,17 @@
  * Funções puras, sem DOM.
  */
 
-import type { ContextoEditorPropriedade, ItemPropriedade } from './tipos';
+import type { ContextoEditorPropriedade, ItemPropriedade, ValorPropriedade } from './tipos';
+
+/** Chaves reservadas de protótipo que nunca podem ser aceitas como id de categoria ou propriedade. */
+export const CHAVES_PROIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Verifica se um id bruto é não-vazio e seguro contra poluição de protótipo. */
+export function ehChavePropriedadeSegura(id: unknown): id is string | number {
+  if (id === undefined || id === null) return false;
+  const texto = String(id);
+  return texto.length > 0 && !CHAVES_PROIBIDAS.has(texto);
+}
 
 /**
  * Valor de uma propriedade que difere entre os objetos selecionados. `Symbol.for` mantém a
@@ -28,21 +38,21 @@ export function textoMistoDe(ctx: Pick<ContextoEditorPropriedade, 'obterTextoMis
 }
 
 /** Igualdade de valores de propriedade: estrita, com null/undefined equivalentes e NaN igual a NaN. */
-export function valoresIguais(a: any, b: any): boolean {
+export function valoresIguais(a: unknown, b: unknown): boolean {
   if (a == null && b == null) return true;
   // `===` trata 0 e -0 como iguais; `Object.is` cobre NaN === NaN
   return a === b || Object.is(a, b);
 }
 
 /** Valor inicial de um item: `misto: true` tem precedência sobre `valor`. */
-export function valorInicialDaPropriedade(prop: ItemPropriedade): any {
+export function valorInicialDaPropriedade(prop: ItemPropriedade): ValorPropriedade {
   return prop.misto ? VALOR_MISTO : prop.valor;
 }
 
 /**
  * Valor comum a todos os itens, ou `VALOR_MISTO` se algum diferir. Lista vazia → `undefined`.
  */
-export function valorComum(valores: readonly unknown[]): any {
+export function valorComum(valores: readonly unknown[]): ValorPropriedade {
   if (!Array.isArray(valores) || valores.length === 0) return undefined;
   const primeiro = valores[0];
   for (let i = 1; i < valores.length; i++) {
@@ -56,17 +66,21 @@ export function valorComum(valores: readonly unknown[]): any {
  * `VALOR_MISTO`. Chave ausente em algum objeto conta como valor diferente.
  * Uso: `painel.valores = combinarValores(formas.map(f => f.propriedades))`.
  */
-export function combinarValores(registros: readonly unknown[]): Record<string, any> {
+export function combinarValores(registros: readonly unknown[]): Record<string, ValorPropriedade> {
   if (!Array.isArray(registros)) return {};
   const validos = registros.filter(
     (r): r is Record<string, unknown> => r !== null && typeof r === 'object' && !Array.isArray(r)
   );
   const chaves = new Set<string>();
-  validos.forEach(r => Object.keys(r).forEach(k => chaves.add(k)));
+  validos.forEach(r => Object.keys(r).forEach(k => {
+    if (!CHAVES_PROIBIDAS.has(k)) chaves.add(k);
+  }));
 
-  const resultado: Record<string, any> = {};
+  const resultado: Record<string, ValorPropriedade> = {};
   chaves.forEach(chave => {
-    resultado[chave] = valorComum(validos.map(r => (chave in r ? r[chave] : undefined)));
+    resultado[chave] = valorComum(
+      validos.map(r => (Object.prototype.hasOwnProperty.call(r, chave) ? r[chave] : undefined))
+    );
   });
   return resultado;
 }

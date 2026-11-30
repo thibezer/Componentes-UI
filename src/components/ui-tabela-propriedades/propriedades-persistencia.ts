@@ -10,9 +10,9 @@ import type {
   EstadoPersistidoPropriedades,
   UICategoriasEstadoDetail
 } from './tipos';
+import { CHAVES_PROIBIDAS } from './propriedades-valor-misto';
 
 const PREFIXO_STORAGE = 'ui_tabela_propriedades_estado_';
-const CHAVES_PROIBIDAS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export interface ContextoLembrancaPropriedades {
   persistir: boolean;

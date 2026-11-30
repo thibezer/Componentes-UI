@@ -117,7 +117,8 @@ export function conectarArrastoFlutuante(
   host: HTMLElement,
   shadow: ShadowRoot,
   listeners: ListenerBag
-): void {
+): () => void {
+  const dragBag = new ListenerBag();
   const headerEl = shadow.getElementById('header');
   if (headerEl) {
     let dragId: number | null = null;
@@ -150,9 +151,7 @@ export function conectarArrastoFlutuante(
       try {
         headerEl.releasePointerCapture(e.pointerId);
       } catch (_err) {}
-      headerEl.removeEventListener('pointermove', onPointerMove);
-      headerEl.removeEventListener('pointerup', onPointerUp);
-      headerEl.removeEventListener('pointercancel', onPointerUp);
+      dragBag.cleanup();
       dragId = null;
       host.classList.remove('arrastando');
 
@@ -183,9 +182,9 @@ export function conectarArrastoFlutuante(
         headerEl.setPointerCapture(e.pointerId);
       } catch (_err) {}
 
-      headerEl.addEventListener('pointermove', onPointerMove);
-      headerEl.addEventListener('pointerup', onPointerUp);
-      headerEl.addEventListener('pointercancel', onPointerUp);
+      dragBag.add(headerEl, 'pointermove', onPointerMove);
+      dragBag.add(headerEl, 'pointerup', onPointerUp);
+      dragBag.add(headerEl, 'pointercancel', onPointerUp);
     });
   }
 
@@ -210,9 +209,7 @@ export function conectarArrastoFlutuante(
       try {
         resizerCanto.releasePointerCapture(e.pointerId);
       } catch (_err) {}
-      resizerCanto.removeEventListener('pointermove', onResizeMove);
-      resizerCanto.removeEventListener('pointerup', onResizeUp);
-      resizerCanto.removeEventListener('pointercancel', onResizeUp);
+      dragBag.cleanup();
       resizeId = null;
 
       host.dispatchEvent(new CustomEvent('ui-redimensionar', {
@@ -239,9 +236,14 @@ export function conectarArrastoFlutuante(
         resizerCanto.setPointerCapture(e.pointerId);
       } catch (_err) {}
 
-      resizerCanto.addEventListener('pointermove', onResizeMove);
-      resizerCanto.addEventListener('pointerup', onResizeUp);
-      resizerCanto.addEventListener('pointercancel', onResizeUp);
+      dragBag.add(resizerCanto, 'pointermove', onResizeMove);
+      dragBag.add(resizerCanto, 'pointerup', onResizeUp);
+      dragBag.add(resizerCanto, 'pointercancel', onResizeUp);
     });
   }
+
+  return () => {
+    dragBag.cleanup();
+    host.classList.remove('arrastando');
+  };
 }

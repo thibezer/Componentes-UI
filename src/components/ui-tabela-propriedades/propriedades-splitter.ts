@@ -18,10 +18,13 @@ export interface ContextoSplitterPropriedades {
 export interface ControladorSplitterPropriedades {
   init: () => void;
   definirLarguraRotulo: (porcentagem: number) => number;
+  cleanup: () => void;
 }
 
 export function criarControladorSplitter(ctx: ContextoSplitterPropriedades): ControladorSplitterPropriedades {
   let larguraRotuloPorcentagem: number = 45;
+  const dragBag = new ListenerBag();
+  let resetarEstadoArrasto = () => {};
 
   function definirLarguraRotulo(porcentagem: number): number {
     if (!Number.isFinite(porcentagem)) return larguraRotuloPorcentagem;
@@ -46,12 +49,22 @@ export function criarControladorSplitter(ctx: ContextoSplitterPropriedades): Con
     );
   }
 
+  function cleanup(): void {
+    dragBag.cleanup();
+    resetarEstadoArrasto();
+    ctx.splitterListeners.cleanup();
+    ctx.splitterElement?.classList.remove('ui-prop__splitter--ativo');
+  }
+
   function init(): void {
     if (!ctx.splitterElement || !ctx.corpoElement) return;
 
-    ctx.splitterListeners.cleanup();
+    cleanup();
 
     let isDragging = false;
+    resetarEstadoArrasto = () => {
+      isDragging = false;
+    };
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
@@ -71,9 +84,9 @@ export function criarControladorSplitter(ctx: ContextoSplitterPropriedades): Con
         if (totalLargura <= 0) return;
         const offset = moveEvent.clientX - corpoRect.left;
 
-        // Limite mínimo em pixels: rótulo mínimo 80px e valor restante mínimo 130px
-        const minRotuloPx = 80;
-        const minValorPx = 130;
+        // Em painéis >= 210px garante 80px/130px; em contêineres estreitos escala proporcionalmente
+        const minRotuloPx = totalLargura < 210 ? totalLargura * 0.2 : 80;
+        const minValorPx = totalLargura < 210 ? totalLargura * 0.35 : 130;
         const offsetLimitado = Math.max(minRotuloPx, Math.min(totalLargura - minValorPx, offset));
 
         let pct = (offsetLimitado / totalLargura) * 100;
@@ -91,16 +104,13 @@ export function criarControladorSplitter(ctx: ContextoSplitterPropriedades): Con
           }
         } catch (_err) {}
 
-        ctx.splitterElement!.removeEventListener('pointermove', onPointerMove);
-        ctx.splitterElement!.removeEventListener('pointerup', onPointerUp);
-        ctx.splitterElement!.removeEventListener('pointercancel', onPointerUp);
-
+        dragBag.cleanup();
         notificarResize(larguraRotuloPorcentagem);
       };
 
-      ctx.splitterElement!.addEventListener('pointermove', onPointerMove);
-      ctx.splitterElement!.addEventListener('pointerup', onPointerUp);
-      ctx.splitterElement!.addEventListener('pointercancel', onPointerUp);
+      dragBag.add(ctx.splitterElement!, 'pointermove', onPointerMove);
+      dragBag.add(ctx.splitterElement!, 'pointerup', onPointerUp);
+      dragBag.add(ctx.splitterElement!, 'pointercancel', onPointerUp);
     };
 
     ctx.splitterListeners.add(ctx.splitterElement, 'pointerdown', onPointerDown);
@@ -132,6 +142,7 @@ export function criarControladorSplitter(ctx: ContextoSplitterPropriedades): Con
 
   return {
     init,
-    definirLarguraRotulo
+    definirLarguraRotulo,
+    cleanup
   };
 }

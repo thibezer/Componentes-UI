@@ -11,7 +11,8 @@ import {
   DefinirEstadoCategoriasOpcoes,
   UICategoriasEstadoDetail,
   TextosPropriedades,
-  TEXTOS_PADRAO
+  TEXTOS_PADRAO,
+  ValorPropriedade
 } from './tipos';
 import { renderizarSeletorTipos } from './propriedades-seletor-tipo';
 import { criarControladorSplitter, ControladorSplitterPropriedades } from './propriedades-splitter';
@@ -22,7 +23,7 @@ import {
   conectarArrastoFlutuante,
   sincronizarFlutuanteExterno
 } from './propriedades-flutuante';
-import { proximaDensidade } from './propriedades-densidade';
+import { proximaDensidade, DensidadePropriedades } from './propriedades-densidade';
 import { GerenciadorValoresPropriedades } from './propriedades-gerenciador-valores';
 import {
   conectarPainelControles,
@@ -77,6 +78,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
       'texto-misto',
       'persistir',
       'storage-key',
+      'id',
       ...ATRIBUTOS_DEGRADE
     ];
   }
@@ -84,6 +86,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
   private shadow: ShadowRoot;
   private listeners = new ListenerBag();
   private splitterListeners = new ListenerBag();
+  private limparArrastoFlutuante?: () => void;
   private controladorSplitter!: ControladorSplitterPropriedades;
   private gerenciadorValores: GerenciadorValoresPropriedades;
   private _conectado = false;
@@ -130,7 +133,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
         this.btnAplicarElement.disabled = !dirty;
         this.btnDesfazerElement.disabled = !dirty;
       },
-      onAtualizarCampoVisual: (propId, val) => atualizarCampoVisual(this.shadow, propId, val),
+      onAtualizarCampoVisual: (propId, val, linha) => atualizarCampoVisual(this.shadow, propId, val, linha),
       onRenderCategorias: () => this.renderCategorias(),
       isModoManual: () => this.getAttribute('modo-aplicar') === 'manual'
     });
@@ -148,6 +151,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
 
   connectedCallback() {
     this.listeners.cleanup();
+    this.limparArrastoFlutuante?.();
     this._conectado = true;
     this.atualizarRegistroChavePadrao();
 
@@ -175,7 +179,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
     });
 
     if (this.hasAttribute('flutuante')) sincronizarFlutuanteExterno(this);
-    conectarArrastoFlutuante(this, this.shadow, this.listeners);
+    this.limparArrastoFlutuante = conectarArrastoFlutuante(this, this.shadow, this.listeners);
     this.controladorSplitter.init();
     aplicarDegradeNoElemento(this, this.shadow.getElementById('container'));
     this.syncState();
@@ -185,7 +189,9 @@ export class UITabelaPropriedades extends SafeHTMLElement {
     this._conectado = false;
     this.atualizarRegistroChavePadrao();
     this.listeners.cleanup();
-    this.splitterListeners.cleanup();
+    this.limparArrastoFlutuante?.();
+    this.limparArrastoFlutuante = undefined;
+    this.controladorSplitter.cleanup();
     this.shadow.querySelectorAll('.ui-prop__ac').forEach(el => el.remove());
   }
 
@@ -250,6 +256,14 @@ export class UITabelaPropriedades extends SafeHTMLElement {
           this.atualizarVisaoCategorias();
         }
         return;
+      case 'id':
+        this.atualizarRegistroChavePadrao();
+        if (this._conectado && this.persistir && this.lembranca.sincronizarSeChaveMudou()) {
+          this.lembranca.restaurarOrigensEmCategorias(this._categorias);
+          this.lembranca.aplicarEmCategorias(this._categorias);
+          this.atualizarVisaoCategorias();
+        }
+        return;
       default:
         sincronizarPainelControles(this.shadow, this);
     }
@@ -301,6 +315,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
     this._termoBusca = (val || '').trim().toLowerCase();
     const input = this.shadow.getElementById('filtro-input') as HTMLInputElement | null;
     if (input) input.value = val || '';
+    sincronizarPainelControles(this.shadow, this);
     this.renderCategorias();
   }
 
@@ -428,11 +443,11 @@ export class UITabelaPropriedades extends SafeHTMLElement {
     this.renderSeletorTipos();
   }
 
-  get valores(): Record<string, any> {
+  get valores(): Record<string, ValorPropriedade> {
     return this.gerenciadorValores.getValores();
   }
 
-  set valores(novosValores: Record<string, any>) {
+  set valores(novosValores: Record<string, ValorPropriedade>) {
     this.gerenciadorValores.setValores(novosValores);
     // Só os campos que mudaram são atualizados (foco e arrasto em andamento são preservados).
     // Com busca ativa, o valor pode mudar quais linhas aparecem: redesenha.
@@ -447,11 +462,11 @@ export class UITabelaPropriedades extends SafeHTMLElement {
     return this.gerenciadorValores.isDirty;
   }
 
-  public obterValor(propId: string): any {
+  public obterValor(propId: string): ValorPropriedade {
     return this.gerenciadorValores.obterValor(propId);
   }
 
-  public definirValor(propId: string, novoValor: any, emitirEvento: boolean = true): void {
+  public definirValor(propId: string, novoValor: ValorPropriedade, emitirEvento: boolean = true): void {
     this.gerenciadorValores.definirValor(propId, novoValor, emitirEvento);
   }
 
@@ -564,11 +579,13 @@ export class UITabelaPropriedades extends SafeHTMLElement {
     this.limparEstadoCategorias();
   }
 
-  get densidade(): 'padrao' | 'compacta' | 'ultracompacta' | 'relaxada' {
-    return (this.getAttribute('densidade') as any) || 'padrao';
+  get densidade(): DensidadePropriedades {
+    const attr = this.getAttribute('densidade');
+    if (attr === 'compacta' || attr === 'ultracompacta' || attr === 'relaxada') return attr;
+    return 'padrao';
   }
 
-  set densidade(val: 'padrao' | 'compacta' | 'ultracompacta' | 'relaxada') {
+  set densidade(val: DensidadePropriedades) {
     if (!val || val === 'padrao') {
       this.removeAttribute('densidade');
     } else {
@@ -761,7 +778,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
         onRedefinir: (propId) => this.redefinirValor(propId),
         editorCtx: {
           obterValorAtual: (id: string) => this.gerenciadorValores.obterValor(id),
-          registrarAlteracao: (catId: string, id: string, val: any) => {
+          registrarAlteracao: (catId: string, id: string, val: ValorPropriedade) => {
             this.gerenciadorValores.registrarAlteracao(catId, id, val);
           },
           focarProximoEditor: (el: HTMLElement) => focarProximoEditor(this.shadow, el),

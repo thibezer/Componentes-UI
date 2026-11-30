@@ -44,7 +44,16 @@ export function renderizarSeletorTipos(ctx: ContextoSeletorTipo): void {
     const card = document.createElement('div');
     card.className = 'ui-prop__tipo-revit-card';
     card.title = 'Editar tipo de família';
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.setAttribute('aria-label', `${texto('editarTipo')}: ${tipoAtual.rotulo ?? tipoAtual.id}`);
     card.addEventListener('click', () => ctx.onEditarTipo(tipoAtual));
+    card.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        ctx.onEditarTipo(tipoAtual);
+      }
+    });
 
     const miniatura = document.createElement('div');
     miniatura.className = 'ui-prop__tipo-miniatura';
