@@ -18,7 +18,6 @@ import type {
 import {
   calcularEstadoHerdado,
   construirHierarquiaCamadas,
-  obterFeicoesDoEscopoCamada,
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
 import { LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
@@ -100,8 +99,8 @@ function filhoDireto(pai: Element, classe: string): Element | null {
 }
 
 /**
- * Grupos (`.ui-layer-group`) por id. No container de uma camada as subcamadas vêm antes das feições, então a
- * varredura para na primeira linha que não é grupo: o custo é o número de camadas, não o de linhas.
+ * Grupos (`.ui-layer-group`) por id. Percorre apenas os filhos que são grupos e entra recursivamente
+ * em seus containers (tolerando ordenação mista entre subcamadas e feições).
  */
 function mapearGrupos(arvore: Element): Map<string, Element> {
   const grupos = new Map<string, Element>();
@@ -305,6 +304,18 @@ function atualizarAvisoELinhaVazia(
   return true;
 }
 
+/** Coleta as feições do ramo da camada usando a árvore e o índice `porCamada`, sem varrer `host.feicoes`. */
+function coletarFeicoesDoRamo(
+  nodo: CamadaNodoHierarquico,
+  porCamada: ReadonlyMap<string, FeicaoItem[]>,
+  saida: FeicaoItem[] = []
+): FeicaoItem[] {
+  const proprias = porCamada.get(nodo.camada.id);
+  if (proprias && proprias.length > 0) saida.push(...proprias);
+  for (const sub of nodo.subcamadas) coletarFeicoesDoRamo(sub, porCamada, saida);
+  return saida;
+}
+
 /** Chip de contagem e círculo de seleção da linha da camada (a própria e as ancestrais). */
 function atualizarResumoCamada(ctx: ContextoAplicacao, camadaId: string): boolean {
   const grupo = ctx.grupos.get(camadaId);
@@ -314,7 +325,7 @@ function atualizarResumoCamada(ctx: ContextoAplicacao, camadaId: string): boolea
   if (!grupo || !nodo || !linha || !nome) return false;
 
   const { host } = ctx;
-  const escopo = obterFeicoesDoEscopoCamada(host.camadas, host.feicoes, camadaId);
+  const escopo = coletarFeicoesDoRamo(nodo, ctx.porCamada);
   const proprias = (ctx.porCamada.get(camadaId) ?? []).length;
   const subcamadas = nodo.subcamadas.length;
   const ehGrupo = Boolean(nodo.camada.isGroup || subcamadas > 0);
@@ -352,6 +363,9 @@ export function tentarAtualizacaoIncremental(
   mudanca: MudancaFeicoes,
   ligar: LigarElementos
 ): boolean {
+  // Lista plana (sem camadas): feições ficam na raiz da árvore; cai no render completo
+  if (host.camadas.length === 0) return false;
+
   const arvore = shadow.getElementById('ui-layer-tree-mount');
   const nodos = indexarHierarquia(construirHierarquiaCamadas(host.camadas));
   const grupos = arvore ? mapearGrupos(arvore) : new Map<string, Element>();

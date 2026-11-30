@@ -29,7 +29,7 @@
 - **Drawer de Configurações**: Ajuste contínuo de opacidade, seletor de cor HEX/nativo, definição de camada pai (`parentId`), botão de adicionar subcamada e exclusão com confirmação em 2 passos.
 - **Cálculo Geodésico Automático (WGS84)**: Cálculo de área em hectares/m² com desconto de furos/ilhas interiores (*donut polygons*) e comprimento em metros/km com base esférica precisa.
 - **Adaptadores de Compatibilidade**: Utilitários prontos (`converterCanvasLayerParaCamadaItem`, `converterCamadaItemParaCanvasLayer`, `converterFeicaoParaItem`) para interoperabilidade direta com o `<ui-canvas-cad>` e motores cartográficos.
-- **Seletor de Mapas Base 100% Offline**: Previews vetoriais autônomos sem requisições a servidores externos de imagens.
+- **Seletor de Mapas Base com Fallback Offline**: Miniaturas com fallback automático para a grade vetorial CAD quando offline ou quando uma imagem falha ao carregar.
 
 ---
 

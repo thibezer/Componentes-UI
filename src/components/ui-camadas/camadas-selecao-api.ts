@@ -13,6 +13,7 @@ export interface HostSelecao {
   feicoes: FeicaoItem[];
   expandedLayers: Set<string>;
   expandedFeatureLimits?: ReadonlyMap<string, number>;
+  ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>;
   selectedFeatureIds: Set<string>;
   lastClickedFeatureId: string | null;
   searchQuery: string;
@@ -34,7 +35,8 @@ export function selecionarFeicaoNoHost(
     host.expandedLayers,
     host.searchQuery,
     undefined,
-    host.expandedFeatureLimits
+    host.expandedFeatureLimits,
+    host.ordemFilhosPorPai
   );
   // Feição existente mas fora da tela (camada recolhida, além do limite de linhas): a seleção
   // programática vale mesmo assim; o clique em intervalo continua ignorando o que ninguém vê

@@ -57,7 +57,10 @@ function conectarBusca(host: CamadasHostCompleto, shadow: ShadowRoot): void {
   };
 
   if (inputSearch) {
-    const renderizarBuscaDebounced = debounce(() => host.solicitarRenderizacao(), 75);
+    const renderizarBuscaDebounced = debounce(() => {
+      if (!inputSearch.isConnected) return;
+      host.solicitarRenderizacao();
+    }, 75);
 
     inputSearch.addEventListener('input', (e) => {
       host.searchQuery = (e.target as HTMLInputElement).value;

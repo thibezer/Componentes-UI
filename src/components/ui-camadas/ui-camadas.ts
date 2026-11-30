@@ -133,7 +133,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
           <span class="ui-camadas-resizer-grip"></span>
         </div>
       </div>
-      <button class="ui-camadas-toggle-flutuante" id="btn-expandir-flutuante" part="botao-expandir" title="Expandir Painel de Camadas" aria-label="Expandir Painel de Camadas">
+      <button type="button" class="ui-camadas-toggle-flutuante" id="btn-expandir-flutuante" part="botao-expandir" title="Expandir Painel de Camadas" aria-label="Expandir Painel de Camadas">
         ${ICONES.camadas}
       </button>
     `;
@@ -146,7 +146,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     this.resizerController = criarControladorRedimensionamentoAltura({
       hostElement: this,
       resizerElement: resizerEl,
-      listeners: this.listeners,
+      listeners: new ListenerBag(),
       getMinAltura: () => {
         const minAttr = this.getAttribute('min-altura');
         return minAttr ? parseFloat(minAttr) || 140 : 140;
@@ -250,6 +250,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
       this.salvarLembrancaEstado();
     } else if (name === 'mapa-base-ativo') {
       if (newVal) this.marcarMapaBaseAtivoNoDOM(newVal);
+      this.salvarLembrancaEstado();
     } else if (
       name === 'titulo' ||
       name === 'mostrar-mapas-base' ||
@@ -331,8 +332,6 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   public selecionarMapaBase(id: string, emitirEvento = false): void {
     if (!id || this.mapaBaseAtivo === id) return;
     this.mapaBaseAtivo = id;
-    this.marcarMapaBaseAtivoNoDOM(id);
-    this.salvarLembrancaEstado();
     if (emitirEvento) {
       this.dispararEvento('ui-mapa-base-alterado', { mapaBaseId: id });
     }

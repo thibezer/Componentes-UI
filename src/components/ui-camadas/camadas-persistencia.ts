@@ -56,6 +56,10 @@ function ehObjeto(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
+function ehChaveSegura(chave: string): boolean {
+  return chave !== '__proto__' && chave !== 'constructor' && chave !== 'prototype';
+}
+
 function listaDeIds(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
 }
@@ -84,6 +88,7 @@ export function normalizarEstadoPersistido(bruto: unknown): EstadoPersistidoCama
   const overrides: Record<string, CamadaOverridePersistido> = {};
   if (ehObjeto(bruto.camadasOverrides)) {
     for (const [id, ov] of Object.entries(bruto.camadasOverrides)) {
+      if (!ehChaveSegura(id)) continue;
       const props = normalizarProps(ov);
       if (!props) continue;
       const origem = normalizarProps((ov as Record<string, unknown>).origem);
@@ -103,6 +108,7 @@ export function normalizarEstadoPersistido(bruto: unknown): EstadoPersistidoCama
       if (!ehObjeto(bruto.ordemFilhosPorPai)) return undefined;
       const mapa: Record<string, string[]> = {};
       for (const [k, v] of Object.entries(bruto.ordemFilhosPorPai)) {
+        if (!ehChaveSegura(k)) continue;
         const ids = listaDeIds(v);
         if (ids.length > 0) mapa[k] = ids;
       }
@@ -247,8 +253,8 @@ export function reidratarCamadasComOverrides(
     const ordemMap = new Map<string, number>();
     estadoPersistido!.ordemCamadasIds.forEach((id, idx) => ordemMap.set(id, idx));
     camadas.sort((a, b) => {
-      const posA = ordemMap.has(a.id) ? ordemMap.get(a.id)! : 9999;
-      const posB = ordemMap.has(b.id) ? ordemMap.get(b.id)! : 9999;
+      const posA = ordemMap.has(a.id) ? ordemMap.get(a.id)! : Infinity;
+      const posB = ordemMap.has(b.id) ? ordemMap.get(b.id)! : Infinity;
       return posA - posB;
     });
   }

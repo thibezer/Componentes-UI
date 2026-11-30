@@ -5,6 +5,8 @@ import type { CamadaItem, FeicaoItem } from './tipos';
 import { sanitizarCorCss, corParaHex, buscarPorAtributo } from './camadas-utils';
 import { substituirMiniaturaQuebrada } from './camadas-render';
 import { obterIdsVisiveisFeicoes, filtrarFeicoesPorBusca, filtrarCamadasPorBusca } from './camadas-selecao';
+import { normalizarEstadoPersistido, reidratarCamadasComOverrides } from './camadas-persistencia';
+import { formatarMetricaFeicoes } from './camadas-metricas';
 
 const QUADRADO: [number, number][] = [
   [-23.5, -46.6],
@@ -2234,5 +2236,191 @@ describe('UICamadas - auditoria de melhorias, bugs e UX', () => {
     // Atributo explícito sobrescreve
     el.setAttribute('borda-canvas', 'nenhuma');
     expect(container.getAttribute('data-borda-canvas')).toBe('nenhuma');
+  });
+
+  it('modo lista plana (sem camadas): definirFeicoes atualiza as linhas no DOM', () => {
+    const el = criarPainel([], [{ id: 'f1', name: 'Ponto 1', layerId: '' }]);
+    expect(sr(el).querySelectorAll('[data-feat-row]').length).toBe(1);
+
+    el.definirFeicoes([
+      { id: 'f1', name: 'Ponto 1', layerId: '' },
+      { id: 'f2', name: 'Ponto 2', layerId: '' }
+    ]);
+    expect(Array.from(sr(el).querySelectorAll('[data-feat-row]')).map((n) => n.getAttribute('data-feat-row'))).toEqual([
+      'f1',
+      'f2'
+    ]);
+
+    el.definirFeicoes([]);
+    expect(sr(el).querySelectorAll('[data-feat-row]').length).toBe(0);
+  });
+
+  it('Shift+Click e Ctrl+A respeitam ordenação mista (ordemFilhosPorPai) entre subcamada e feições', () => {
+    const camadas: CamadaItem[] = [
+      { id: 'pai', name: 'Pai', isGroup: true },
+      { id: 'sub', name: 'Sub', parentId: 'pai' }
+    ];
+    const feicoes: FeicaoItem[] = [
+      { id: 'f1', name: 'F1', layerId: 'pai' },
+      { id: 'f2', name: 'F2', layerId: 'pai' },
+      { id: 'fs', name: 'FS', layerId: 'sub' }
+    ];
+    const el = criarPainel(camadas, feicoes);
+    el.ordemFilhosPorPai.set('pai', ['F:f1', 'L:sub', 'F:f2']);
+    el.solicitarRenderizacao();
+
+    // Ordem visual: f1 -> sub -> fs -> f2. Shift+Click de f1 até fs não deve incluir f2!
+    el.selecionarFeicao('f1', false, false);
+    el.selecionarFeicao('fs', false, true);
+    expect(Array.from(el.selectedFeatureIds).sort()).toEqual(['f1', 'fs']);
+
+    // Ctrl+A deve retornar na ordem exata da tela
+    const linhaF1 = q(el, '[data-feat-row="f1"]');
+    linhaF1.focus();
+    linhaF1.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, composed: true }));
+    expect(Array.from(el.selectedFeatureIds)).toEqual(['f1', 'fs', 'f2']);
+  });
+
+  it('busca ativa em grupo: chip de contagem e target incluem feições visíveis das subcamadas e camadas que casam pelo nome', () => {
+    const camadas: CamadaItem[] = [
+      { id: 'grp', name: 'Infraestrutura', isGroup: true },
+      { id: 'sub', name: 'Drenagem', parentId: 'grp' }
+    ];
+    const feicoes: FeicaoItem[] = [
+      { id: 'f1', name: 'Bueiro A', layerId: 'sub' },
+      { id: 'f2', name: 'Poste B', layerId: 'sub' }
+    ];
+    const el = criarPainel(camadas, feicoes);
+
+    // Busca por "Drenagem" casa o nome da subcamada: ambas as feições aparecem visíveis
+    el.searchQuery = 'Drenagem';
+    el.solicitarRenderizacao();
+
+    const chipGrp = q(el, '[data-layer-row="grp"] .ui-count-chip');
+    expect(chipGrp?.textContent).toBe('2');
+
+    // Clicar no target do grupo deve selecionar todas as feições visíveis do ramo (f1 e f2)
+    q(el, '[data-layer-row="grp"] [data-layer-target="grp"]').click();
+    expect(Array.from(el.selectedFeatureIds).sort()).toEqual(['f1', 'f2']);
+  });
+
+  it('pointercancel durante arraste por toque cancela sem mover a camada', () => {
+    const el = criarPainel(camadasPadrao(), []);
+    const handleC1 = q(el, '[data-layer-row="c1"] .ui-col-drag');
+    const rowC0 = q(el, '[data-layer-row="c0"]');
+    vi.spyOn(rowC0, 'getBoundingClientRect').mockReturnValue({
+      top: 100, height: 25, bottom: 125, left: 0, right: 200, width: 200, x: 0, y: 100, toJSON: () => ({})
+    });
+    Object.defineProperty(sr(el), 'elementFromPoint', { value: () => rowC0, configurable: true });
+
+    handleC1.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 10, clientY: 140 }));
+    window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 112 }));
+    expect(rowC0.classList.contains('drop-into')).toBe(true);
+
+    window.dispatchEvent(new Event('pointercancel', { bubbles: true }));
+    expect(el.obterCamada('c1')?.parentId ?? null).toBeNull();
+    expect(rowC0.classList.contains('drop-into')).toBe(false);
+  });
+
+  it('ações em massa do rodapé (mover e excluir) mantêm ordemFilhosPorPai coerente e persistem', () => {
+    const el = document.createElement('ui-camadas') as UICamadas;
+    el.setAttribute('storage-key', 'teste-rodape-ordem');
+    document.body.appendChild(el);
+    el.definirCamadas(
+      [
+        { id: 'pai', name: 'Pai', isGroup: true },
+        { id: 'sub', name: 'Sub', parentId: 'pai' },
+        { id: 'dest', name: 'Destino' }
+      ],
+      [
+        { id: 'f1', name: 'F1', layerId: 'pai' },
+        { id: 'f2', name: 'F2', layerId: 'pai' }
+      ]
+    );
+    el.ordemFilhosPorPai.set('pai', ['F:f1', 'L:sub', 'F:f2']);
+    el.ordemFilhosPorPai.set('dest', []);
+    el.selecionarFeicao('f1');
+
+    const sel = q<HTMLSelectElement>(el, '#select-footer-move');
+    sel.value = 'dest';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(el.ordemFilhosPorPai.get('pai')).toEqual(['L:sub', 'F:f2']);
+    expect(el.ordemFilhosPorPai.get('dest')).toEqual(['F:f1']);
+
+    // Agora seleciona f2 e exclui via rodapé (2 passos)
+    el.selecionarFeicao('f2');
+    const btnDel = q(el, '#btn-footer-del');
+    btnDel.click();
+    btnDel.click();
+    expect(el.ordemFilhosPorPai.get('pai')).toEqual(['L:sub']);
+  });
+
+  it('normalizarEstadoPersistido ignora chaves de protótipo e reidratarCamadasComOverrides tolera > 10.000 camadas', () => {
+    const malicioso = JSON.parse(
+      '{"__proto__":{"polluted":true},"camadasOverrides":{"__proto__":{"name":"x"},"constructor":{"name":"y"},"c1":{"name":"OK"}},"ordemFilhosPorPai":{"__proto__":["F:1"],"c1":["F:1"]}}'
+    );
+    const norm = normalizarEstadoPersistido(malicioso);
+    expect(norm).not.toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(norm!.camadasOverrides!, '__proto__')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(norm!.camadasOverrides!, 'constructor')).toBe(false);
+    expect(norm!.camadasOverrides!.c1?.name).toBe('OK');
+    expect(Object.prototype.hasOwnProperty.call(norm!.ordemFilhosPorPai!, '__proto__')).toBe(false);
+
+    // Com > 10.000 camadas, camada nova não salva deve ir para o fim, não para a posição 9999
+    const muitas: CamadaItem[] = Array.from({ length: 10005 }, (_, i) => ({ id: `L${i}`, name: `L${i}` }));
+    const estado = normalizarEstadoPersistido({
+      versao: 1,
+      expandedLayerIds: [],
+      collapsedLayerIds: [],
+      ordemCamadasIds: muitas.slice(0, 10004).map((l) => l.id),
+      ordemOrigemIds: muitas.slice(0, 10004).map((l) => l.id)
+    });
+    reidratarCamadasComOverrides(muitas, estado, new Set());
+    expect(muitas[muitas.length - 1].id).toBe('L10004');
+  });
+
+  it('formatarMetricaFeicoes reconhece geometryType MultiPolygon e MultiLineString', () => {
+    const mp: FeicaoItem = {
+      id: 'mp',
+      name: 'MP',
+      layerId: 'c0',
+      geometryType: 'MultiPolygon',
+      coordinates: [[QUADRADO]]
+    };
+    const ml: FeicaoItem = {
+      id: 'ml',
+      name: 'ML',
+      layerId: 'c0',
+      geometryType: 'MultiLineString',
+      coordinates: [
+        [
+          [-23.5, -46.6],
+          [-23.51, -46.6]
+        ]
+      ]
+    };
+    expect(formatarMetricaFeicoes([mp])).toContain('ha');
+    expect(formatarMetricaFeicoes([ml])).toContain('km');
+  });
+
+  it('alterar mapa-base-ativo por atributo persiste lembrança e desconectar durante debounce de busca não re-renderiza', () => {
+    vi.useFakeTimers();
+    const el = document.createElement('ui-camadas') as UICamadas;
+    el.setAttribute('storage-key', 'teste-mapa-base-attr');
+    document.body.appendChild(el);
+    el.definirCamadas(camadasPadrao(), []);
+
+    el.setAttribute('mapa-base-ativo', 'osm');
+    const salvo = JSON.parse(localStorage.getItem(el.obterChaveStorageAtual()) || '{}');
+    expect(salvo.mapaBaseAtivo).toBe('osm');
+
+    const input = q<HTMLInputElement>(el, '#input-layer-search');
+    input.value = 'Camada';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    el.remove();
+    const renderSpy = vi.spyOn(el, 'solicitarRenderizacao');
+    vi.advanceTimersByTime(150);
+    expect(renderSpy).not.toHaveBeenCalled();
   });
 });

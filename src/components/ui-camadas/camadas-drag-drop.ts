@@ -154,9 +154,14 @@ export class CamadasDragDropManager {
         if (de.dataTransfer) de.dataTransfer.dropEffect = 'move';
 
         if (this.arraste.tipo === 'layer') {
-          if (this.arraste.camadaId === camadaId) return;
+          if (
+            this.arraste.camadaId === camadaId ||
+            (this.arraste.camadaId && ehDescendente(this.host.camadas, camadaId, this.arraste.camadaId))
+          ) {
+            return;
+          }
           const rect = linha.getBoundingClientRect();
-          const zona = zonaDeDropCamada((de.clientY - rect.top) / rect.height);
+          const zona = rect.height > 0 ? zonaDeDropCamada((de.clientY - rect.top) / rect.height) : 'dentro';
           linha.classList.toggle('drop-above', zona === 'acima');
           linha.classList.toggle('drop-below', zona === 'abaixo');
           // Zona central: soltar para dentro como subcamada
@@ -445,6 +450,11 @@ export class CamadasDragDropManager {
               alvo.classList.toggle('drop-below', !acima);
               alvo.classList.remove('drop-into');
             } else {
+              const alvoCamadaId = alvo.getAttribute('data-layer-id');
+              if (alvoCamadaId && ehDescendente(this.host.camadas, alvoCamadaId, camadaId)) {
+                linhaAlvo = null;
+                return;
+              }
               linhaAlvo = alvo;
               const rect = alvo.getBoundingClientRect();
               zonaAtual = rect.height > 0 ? zonaDeDropCamada((me.clientY - rect.top) / rect.height) : 'abaixo';
@@ -460,8 +470,13 @@ export class CamadasDragDropManager {
         const encerrar = (): void => {
           window.removeEventListener('pointermove', aoMover);
           window.removeEventListener('pointerup', aoSoltar);
-          window.removeEventListener('pointercancel', aoSoltar);
+          window.removeEventListener('pointercancel', cancelarGesto);
           this.cancelarToque = null;
+        };
+
+        const cancelarGesto = (): void => {
+          encerrar();
+          this.limparClassesDeArraste();
         };
 
         const aoSoltar = (): void => {
@@ -527,13 +542,10 @@ export class CamadasDragDropManager {
           this.aposReordenarCamadas();
         };
 
-        this.cancelarToque = () => {
-          encerrar();
-          this.limparClassesDeArraste();
-        };
+        this.cancelarToque = cancelarGesto;
         window.addEventListener('pointermove', aoMover, { passive: false });
         window.addEventListener('pointerup', aoSoltar);
-        window.addEventListener('pointercancel', aoSoltar);
+        window.addEventListener('pointercancel', cancelarGesto);
       });
     });
   }

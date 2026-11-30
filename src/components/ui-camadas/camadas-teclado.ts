@@ -121,7 +121,8 @@ function aoPressionarTeclaNoCorpo(
       host.expandedLayers,
       host.searchQuery,
       undefined,
-      host.expandedFeatureLimits
+      host.expandedFeatureLimits,
+      host.ordemFilhosPorPai
     );
     if (visiveis.length > 0) {
       host.selecionarFeicoes(visiveis, true);

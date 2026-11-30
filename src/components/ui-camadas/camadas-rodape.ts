@@ -77,11 +77,11 @@ export function renderizarRodapeAcoes(
 
       <!-- Criação de camadas/grupos quando não há nada selecionado -->
       <div class="ui-footer-actions-gerais" style="display: ${temSelecao ? 'none' : 'flex'};">
-        <button class="ui-footer-chip-btn" id="btn-footer-new-group" title="Criar Nova Pasta/Grupo de Camadas" aria-label="Criar Grupo de Camadas">
+        <button type="button" class="ui-footer-chip-btn" id="btn-footer-new-group" title="Criar Nova Pasta/Grupo de Camadas" aria-label="Criar Grupo de Camadas">
           ${ICONES.moverPasta}
           <span>Grupo</span>
         </button>
-        <button class="ui-footer-chip-btn primario" id="btn-footer-new-layer" title="Criar Nova Camada Vetorial" aria-label="Criar Nova Camada">
+        <button type="button" class="ui-footer-chip-btn primario" id="btn-footer-new-layer" title="Criar Nova Camada Vetorial" aria-label="Criar Nova Camada">
           ${ICONES.mais}
           <span>Camada</span>
         </button>
@@ -96,7 +96,7 @@ export function renderizarRodapeAcoes(
           </select>
         </div>
 
-        <button class="ui-footer-btn btn-danger-footer ${!temSelecao ? 'disabled' : ''}" id="btn-footer-del" title="Excluir selecionados" aria-label="Excluir selecionados" ${!temSelecao ? 'disabled' : ''}>
+        <button type="button" class="ui-footer-btn btn-danger-footer ${!temSelecao ? 'disabled' : ''}" id="btn-footer-del" title="Excluir selecionados" aria-label="Excluir selecionados" ${!temSelecao ? 'disabled' : ''}>
           ${ICONES.lixeira}
         </button>
       </div>

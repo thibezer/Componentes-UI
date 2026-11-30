@@ -8,8 +8,7 @@ import { CamadasHostCompleto } from './camadas-host';
 import { ICONES } from './camadas-icones';
 import { sanitizarCorCss, buscarPorAtributo, definirRotuloControle } from './camadas-utils';
 import { renderizarThumbGeometria } from './camadas-thumb';
-import { filtrarFeicoesPorBusca } from './camadas-selecao';
-import { obterFeicoesDoEscopoCamada } from './camadas-hierarquia';
+import { obterFeicoesVisiveisNoEscopo } from './camadas-selecao';
 import { ehDescendente } from './camadas-drop-ops';
 import { sincronizarHerancaDOM } from './camadas-sincronizacao-dom';
 import { abrirSeletorCor } from '../ui-cores/ui-seletor-cor';
@@ -165,18 +164,25 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       if (bar) bar.style.backgroundColor = corSegura;
 
       // Atualiza in-place a barra de cor da camada nas feições filhas e a miniatura das que herdam corCamada
-      const feicaoPorId = new Map(host.feicoes.map((f) => [f.id, f]));
-      group?.querySelectorAll<HTMLElement>('.ui-feat-row').forEach((featRow) => {
-        if (featRow.getAttribute('data-feat-layer') !== layerId) return;
-        const featBar = featRow.querySelector<HTMLElement>('.ui-col-colorbar');
-        if (featBar) featBar.style.backgroundColor = corSegura;
-        const feat = feicaoPorId.get(featRow.getAttribute('data-feat-row') || '');
-        if (!feat || feat.color) return;
-        const thumbBox = featRow.querySelector<HTMLElement>('.ui-thumb-box');
-        if (thumbBox) {
-          thumbBox.innerHTML = renderizarThumbGeometria(feat.type || feat.geometryType, corSegura, feat.coordinates);
+      const featRows = group?.querySelectorAll<HTMLElement>('.ui-feat-row');
+      if (featRows && featRows.length > 0) {
+        const feicaoPorId = new Map<string, (typeof host.feicoes)[number]>();
+        for (let i = 0; i < host.feicoes.length; i++) {
+          const f = host.feicoes[i];
+          if (f && f.layerId === layerId) feicaoPorId.set(f.id, f);
         }
-      });
+        featRows.forEach((featRow) => {
+          if (featRow.getAttribute('data-feat-layer') !== layerId) return;
+          const featBar = featRow.querySelector<HTMLElement>('.ui-col-colorbar');
+          if (featBar) featBar.style.backgroundColor = corSegura;
+          const feat = feicaoPorId.get(featRow.getAttribute('data-feat-row') || '');
+          if (!feat || feat.color) return;
+          const thumbBox = featRow.querySelector<HTMLElement>('.ui-thumb-box');
+          if (thumbBox) {
+            thumbBox.innerHTML = renderizarThumbGeometria(feat.type || feat.geometryType, corSegura, feat.coordinates);
+          }
+        });
+      }
     }
 
     if (persistirAgora) host.salvarLembrancaEstado();
@@ -276,7 +282,11 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
         const label = btn.querySelector('.ui-btn-label');
         if (label) label.textContent = 'Confirmar Exclusão?';
 
-        confirmTimeout = setTimeout(resetarConfirmacao, 3500);
+        confirmTimeout = setTimeout(() => {
+          confirmTimeout = null;
+          if (!btn.isConnected) return;
+          resetarConfirmacao();
+        }, 3500);
       } else {
         resetarConfirmacao();
         host.dispararEvento('ui-camada-excluida', { camadaId: layerId });
@@ -337,8 +347,7 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       const layerId = target.getAttribute('data-layer-target');
       if (!layerId) return;
 
-      const escopoFeats = obterFeicoesDoEscopoCamada(host.camadas, host.feicoes, layerId);
-      const layerFeats = filtrarFeicoesPorBusca(escopoFeats, host.searchQuery);
+      const layerFeats = obterFeicoesVisiveisNoEscopo(host.camadas, host.feicoes, layerId, host.searchQuery);
       if (layerFeats.length === 0) return;
 
       const allSelected = layerFeats.every((f) => host.selectedFeatureIds.has(f.id));

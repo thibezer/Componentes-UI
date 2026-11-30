@@ -130,10 +130,6 @@ export function criarControladorRedimensionamentoAltura(
 
       const onPointerUp = (upEvent: PointerEvent) => {
         if (!isDragging) return;
-        isDragging = false;
-
-        ctx.resizerElement!.classList.remove('ui-camadas-resizer--ativo');
-        ctx.hostElement.classList.remove('ui-camadas--redimensionando');
 
         try {
           if (ctx.resizerElement!.hasPointerCapture(upEvent.pointerId)) {
@@ -141,9 +137,7 @@ export function criarControladorRedimensionamentoAltura(
           }
         } catch (_err) {}
 
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
+        encerrarArraste();
 
         const alturaFinal = ctx.hostElement.getBoundingClientRect().height;
         const alturaArredondada = Math.round(alturaFinal);

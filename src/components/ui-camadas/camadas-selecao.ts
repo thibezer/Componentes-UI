@@ -4,7 +4,8 @@
    ==================================================== */
 
 import { CamadaItem, FeicaoItem } from './tipos';
-import { construirHierarquiaCamadas, type CamadaNodoHierarquico } from './camadas-hierarquia';
+import { construirHierarquiaCamadas, obterIdsSubarvoreCamada, type CamadaNodoHierarquico } from './camadas-hierarquia';
+import { mesclarFilhosOrdenados } from './camadas-drop-ops';
 
 export interface ResultadoSelecao {
   selecionados: Set<string>;
@@ -110,9 +111,79 @@ export function filtrarCamadasPorBusca(
   return { camadasVisiveis, feicoesPorCamada };
 }
 
+export interface MetricaEscopoCamada {
+  total: number;
+  selecionadas: number;
+}
+
+/**
+ * Calcula em O(L + F) o total de feições e quantas estão selecionadas na subárvore de cada camada.
+ * Quando há busca ativa, considera somente as feições visíveis segundo `filtrarCamadasPorBusca`.
+ */
+export function indexarMetricasEscopo(
+  hierarquia: CamadaNodoHierarquico[],
+  feicoesPorCamada: ReadonlyMap<string, FeicaoItem[]>,
+  selecionadas: ReadonlySet<string>,
+  camadasVisiveis?: ReadonlySet<string>
+): Map<string, MetricaEscopoCamada> {
+  const resultado = new Map<string, MetricaEscopoCamada>();
+
+  const visitar = (nodo: CamadaNodoHierarquico): MetricaEscopoCamada => {
+    const id = nodo.camada.id;
+    const visivel = !camadasVisiveis || camadasVisiveis.has(id);
+    const proprias = visivel ? feicoesPorCamada.get(id) ?? [] : [];
+    let total = proprias.length;
+    let sel = 0;
+    for (let i = 0; i < proprias.length; i++) {
+      if (selecionadas.has(proprias[i].id)) sel++;
+    }
+    for (const sub of nodo.subcamadas) {
+      if (camadasVisiveis && !camadasVisiveis.has(sub.camada.id)) continue;
+      const m = visitar(sub);
+      total += m.total;
+      sel += m.selecionadas;
+    }
+    const metrica = { total, selecionadas: sel };
+    resultado.set(id, metrica);
+    return metrica;
+  };
+
+  for (const raiz of hierarquia) {
+    if (!camadasVisiveis || camadasVisiveis.has(raiz.camada.id)) {
+      visitar(raiz);
+    }
+  }
+  return resultado;
+}
+
+/**
+ * Retorna as feições efetivamente visíveis dentro do escopo (camada + subcamadas) respeitando busca ativa
+ * (inclusive quando uma camada casa pelo próprio nome).
+ */
+export function obterFeicoesVisiveisNoEscopo(
+  camadas: CamadaItem[],
+  feicoes: FeicaoItem[],
+  camadaId: string,
+  termoBusca = ''
+): FeicaoItem[] {
+  if (!camadaId || !Array.isArray(feicoes) || feicoes.length === 0) return [];
+  const idsSubarvore = obterIdsSubarvoreCamada(camadas, camadaId);
+  const busca = filtrarCamadasPorBusca(camadas, feicoes, termoBusca);
+  if (!busca) {
+    return feicoes.filter((f) => Boolean(f && f.layerId && idsSubarvore.has(f.layerId)));
+  }
+  const resultado: FeicaoItem[] = [];
+  for (const id of idsSubarvore) {
+    if (!busca.camadasVisiveis.has(id)) continue;
+    const daCamada = busca.feicoesPorCamada.get(id);
+    if (daCamada && daCamada.length > 0) resultado.push(...daCamada);
+  }
+  return resultado;
+}
+
 /**
  * IDs de feições efetivamente exibidas na árvore, na ordem da tela:
- * respeita hierarquia da árvore, camadas expandidas (e seus ancestrais), o filtro de busca e o limite de linhas.
+ * respeita hierarquia da árvore, ordenação mista, camadas expandidas, filtro de busca e limite de linhas.
  */
 export function obterIdsVisiveisFeicoes(
   camadas: CamadaItem[],
@@ -120,7 +191,8 @@ export function obterIdsVisiveisFeicoes(
   camadasExpandidas: Set<string>,
   termoBusca = '',
   limitePorCamada = LIMITE_FEICOES_POR_CAMADA,
-  limitesCustomizados?: ReadonlyMap<string, number>
+  limitesCustomizados?: ReadonlyMap<string, number>,
+  ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>
 ): string[] {
   const busca = filtrarCamadasPorBusca(camadas, feicoes, termoBusca);
   const ids: string[] = [];
@@ -133,6 +205,12 @@ export function obterIdsVisiveisFeicoes(
     featsByLayer.get(lid)!.push(f);
   }
 
+  if (camadas.length === 0) {
+    const q = (termoBusca || '').trim().toLowerCase();
+    const raiz = (featsByLayer.get('') ?? []).filter((f) => !q || String(f.name ?? '').toLowerCase().includes(q));
+    return raiz.slice(0, limitePorCamada).map((f) => f.id);
+  }
+
   const hierarquia = construirHierarquiaCamadas(camadas);
 
   function visitarNodo(nodo: CamadaNodoHierarquico): void {
@@ -142,16 +220,17 @@ export function obterIdsVisiveisFeicoes(
     const expandida = busca ? true : camadasExpandidas.has(l.id);
     if (!expandida) return;
 
-    // Na renderização do DOM (camadas-arvore-renderer.ts), subcamadas vêm primeiro, depois feições
-    for (const sub of nodo.subcamadas) {
-      visitarNodo(sub);
-    }
-
     const lista = busca ? busca.feicoesPorCamada.get(l.id) || [] : featsByLayer.get(l.id) || [];
     const maxFeats = limitesCustomizados?.get(l.id) ?? limitePorCamada;
     const lf = lista.slice(0, maxFeats);
-    for (let j = 0; j < lf.length; j++) {
-      ids.push(lf[j].id);
+    const subVisiveis = busca ? nodo.subcamadas.filter((s) => busca.camadasVisiveis.has(s.camada.id)) : nodo.subcamadas;
+    const filhos = mesclarFilhosOrdenados(subVisiveis, lf, ordemFilhosPorPai?.get(l.id));
+    for (const item of filhos) {
+      if (item.tipo === 'layer') {
+        visitarNodo(item.nodo);
+      } else {
+        ids.push(item.feicao.id);
+      }
     }
   }
 

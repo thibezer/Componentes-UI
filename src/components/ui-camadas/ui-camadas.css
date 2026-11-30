@@ -914,7 +914,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--ui-camadas-slider-thumb, #ffffff);
   border: 3px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.6), 0 0 10px var(--drawer-cor-camada, rgba(0, 224, 138, 0.6));
   cursor: pointer;
@@ -929,7 +929,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--ui-camadas-slider-thumb, #ffffff);
   border: 3px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.6), 0 0 10px var(--drawer-cor-camada, rgba(0, 224, 138, 0.6));
   cursor: pointer;

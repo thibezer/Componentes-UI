@@ -6,6 +6,11 @@
 import { CamadasHostCompleto } from './camadas-host';
 import { definirRotuloControle } from './camadas-utils';
 import { idsCamadasTravadas } from './camadas-hierarquia';
+import {
+  chaveFilhoFeicao,
+  removerChaveDeOrdemFilhos,
+  sincronizarOrdemFilhosAposMoverFeicao
+} from './camadas-drop-ops';
 
 export function conectarEventosRodape(host: CamadasHostCompleto, shadow: ShadowRoot): void {
   // Mover para outra camada
@@ -28,7 +33,13 @@ export function conectarEventosRodape(host: CamadasHostCompleto, shadow: ShadowR
         return;
       }
       const origens = new Map(selFeats.map((f) => [f.id, f.layerId]));
-      selFeats.forEach((f) => (f.layerId = targetLayerId));
+      selFeats.forEach((f) => {
+        const origemId = f.layerId;
+        f.layerId = targetLayerId;
+        if (host.ordemFilhosPorPai && origemId !== targetLayerId) {
+          sincronizarOrdemFilhosAposMoverFeicao(host.ordemFilhosPorPai, f.id, origemId, targetLayerId);
+        }
+      });
       selFeats.forEach((f) => {
         if (origens.get(f.id) !== targetLayerId) {
           host.dispararEvento('ui-feicao-movida', {
@@ -45,6 +56,7 @@ export function conectarEventosRodape(host: CamadasHostCompleto, shadow: ShadowR
         feicoes: selFeats,
         valor: targetLayerId
       });
+      host.salvarLembrancaEstado();
       host.solicitarRenderizacao();
     });
   }
@@ -92,11 +104,20 @@ export function conectarEventosRodape(host: CamadasHostCompleto, shadow: ShadowR
       if (!btnFooterDel.classList.contains('confirming')) {
         btnFooterDel.classList.add('confirming');
         definirRotuloControle(btnFooterDel, `Clique novamente para excluir ${ids.length} selecionado(s)`);
-        confirmTimeout = setTimeout(resetarConfirmacao, 3500);
+        confirmTimeout = setTimeout(() => {
+          confirmTimeout = null;
+          if (!btnFooterDel.isConnected) return;
+          resetarConfirmacao();
+        }, 3500);
         return;
       }
       resetarConfirmacao();
       const idsExcluidosSet = new Set(ids);
+      if (host.ordemFilhosPorPai) {
+        excluiveis.forEach((f) => {
+          removerChaveDeOrdemFilhos(host.ordemFilhosPorPai!, f.layerId, chaveFilhoFeicao(f.id));
+        });
+      }
       host.feicoes = host.feicoes.filter((f) => !idsExcluidosSet.has(f.id));
       ids.forEach((id) => host.selectedFeatureIds.delete(id));
       if (host.lastClickedFeatureId && idsExcluidosSet.has(host.lastClickedFeatureId)) {
@@ -107,6 +128,7 @@ export function conectarEventosRodape(host: CamadasHostCompleto, shadow: ShadowR
         feicoesIds: ids,
         feicoes: excluiveis
       });
+      host.salvarLembrancaEstado();
       host.notificarMudancaSelecao();
       host.solicitarRenderizacao();
     });

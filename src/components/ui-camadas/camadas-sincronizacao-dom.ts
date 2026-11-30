@@ -7,8 +7,8 @@
 import { alternarPart } from '../../core/parts';
 import { CamadasHostCompleto } from './camadas-host';
 import type { FeicaoItem } from './tipos';
-import { obterFeicoesDoEscopoCamada, calcularEstadoHerdado } from './camadas-hierarquia';
-import { filtrarFeicoesPorBusca } from './camadas-selecao';
+import { calcularEstadoHerdado, construirHierarquiaCamadas } from './camadas-hierarquia';
+import { filtrarCamadasPorBusca, indexarMetricasEscopo } from './camadas-selecao';
 import { ICONES } from './camadas-icones';
 import { definirRotuloControle } from './camadas-utils';
 import { rotuloRodape, formatarOpcoesCamadasHierarquicas } from './camadas-rodape';
@@ -37,12 +37,42 @@ export function sincronizarSelecaoDOM(host: CamadasHostCompleto, shadow: ShadowR
     if (circle) circle.classList.toggle('selected', isSelected);
   });
 
-  // 2. Atualizar targets de camadas (selected / partial / vazio) considerando subárvore e busca ativa
+  // 2. Atualizar targets de camadas (selected / partial / vazio) em O(L + F) considerando subárvore e busca ativa
+  const busca = filtrarCamadasPorBusca(host.camadas, host.feicoes, host.searchQuery);
+  let mapaPorCamada: ReadonlyMap<string, FeicaoItem[]>;
+  if (busca) {
+    mapaPorCamada = busca.feicoesPorCamada;
+  } else {
+    const porCamada = new Map<string, FeicaoItem[]>();
+    for (let i = 0; i < host.feicoes.length; i++) {
+      const f = host.feicoes[i];
+      if (!f || !f.id) continue;
+      const lid = f.layerId || '';
+      const lista = porCamada.get(lid);
+      if (lista) lista.push(f);
+      else porCamada.set(lid, [f]);
+    }
+    mapaPorCamada = porCamada;
+  }
+  const metricas = indexarMetricasEscopo(
+    construirHierarquiaCamadas(host.camadas),
+    mapaPorCamada,
+    host.selectedFeatureIds,
+    busca?.camadasVisiveis
+  );
   shadow.querySelectorAll('.ui-layer-group').forEach((group) => {
-    const lid = group.getAttribute('data-layer-id');
-    const escopo = obterFeicoesDoEscopoCamada(host.camadas, host.feicoes, lid ?? '');
-    const feats = filtrarFeicoesPorBusca(escopo, host.searchQuery);
-    aplicarEstadoTarget(group.querySelector('.ui-layer-row .ui-target-circle'), feats, host.selectedFeatureIds);
+    const lid = group.getAttribute('data-layer-id') ?? '';
+    const m = metricas.get(lid);
+    const circle = group.querySelector('.ui-layer-row .ui-target-circle');
+    if (!circle) return;
+    if (!m || m.total === 0) {
+      circle.classList.remove('selected', 'partial');
+      return;
+    }
+    const allSel = m.selecionadas === m.total;
+    const someSel = m.selecionadas > 0 && !allSel;
+    circle.classList.toggle('selected', allSel);
+    circle.classList.toggle('partial', someSel);
   });
 
   // 3. Atualizar rodapé de ações

@@ -49,12 +49,14 @@ export function calcularDistanciaPontos(p1: [number, number], p2: [number, numbe
  * Calcula o comprimento total de uma linha de coordenadas em metros
  */
 export function calcularComprimentoLinha(coords: unknown): number {
-  if (!Array.isArray(coords) || coords.length < 2) return 0;
+  if (!Array.isArray(coords) || coords.length === 0) return 0;
 
   // Suporte a MultiLineString: [ [ [lat,lon], ... ], [ ... ] ]
   if (Array.isArray(coords[0]) && Array.isArray(coords[0][0])) {
     return coords.reduce((acc, subLine) => acc + calcularComprimentoLinha(subLine), 0);
   }
+
+  if (coords.length < 2) return 0;
 
   let total = 0;
   for (let i = 0; i < coords.length - 1; i++) {
@@ -164,9 +166,11 @@ export function calcularAreaPoligono(coords: unknown): number {
 export function formatarMetricaFeicoes(feicoes: FeicaoItem[]): string {
   if (!feicoes || feicoes.length === 0) return '';
 
-  const poligonos = feicoes.filter(
-    (f) => f.type === 'Polygon' || f.type === 'MultiPolygon' || f.geometryType === 'Polygon'
-  );
+  const tipoDe = (f: FeicaoItem) => f.type || f.geometryType;
+  const poligonos = feicoes.filter((f) => {
+    const t = tipoDe(f);
+    return t === 'Polygon' || t === 'MultiPolygon';
+  });
   if (poligonos.length > 0) {
     const areaM2 = poligonos.reduce(
       (acc, f) => acc + (calcularAreaPoligono(f.coordinates) || 0),
@@ -182,9 +186,10 @@ export function formatarMetricaFeicoes(feicoes: FeicaoItem[]): string {
     return `${Math.round(areaM2).toLocaleString('pt-BR')} m²`;
   }
 
-  const linhas = feicoes.filter(
-    (f) => f.type === 'LineString' || f.type === 'MultiLineString' || f.geometryType === 'LineString'
-  );
+  const linhas = feicoes.filter((f) => {
+    const t = tipoDe(f);
+    return t === 'LineString' || t === 'MultiLineString';
+  });
   if (linhas.length > 0) {
     const lenM = linhas.reduce(
       (acc, f) => acc + (calcularComprimentoLinha(f.coordinates) || 0),

@@ -16,12 +16,12 @@ import {
 } from './camadas-linha-feicao';
 import {
   construirHierarquiaCamadas,
-  obterFeicoesDoEscopoCamada,
   calcularEstadoHerdado,
+  obterIdsSubarvoreCamada,
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
-import { filtrarCamadasPorBusca, LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
-import { ehDescendente, mesclarFilhosOrdenados } from './camadas-drop-ops';
+import { filtrarCamadasPorBusca, indexarMetricasEscopo, LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
+import { mesclarFilhosOrdenados } from './camadas-drop-ops';
 
 export interface ParametrosRenderArvore {
   camadas: CamadaItem[];
@@ -79,6 +79,13 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
 
   // Grupo oculto ou travado: descendentes ficam esmaecidos/travados sem mudar o próprio estado
   const herdado = calcularEstadoHerdado(camadas);
+  const hierarquia = construirHierarquiaCamadas(camadas);
+  const metricasEscopo = indexarMetricasEscopo(
+    hierarquia,
+    busca ? busca.feicoesPorCamada : featsByLayer,
+    selectedFeatureIds,
+    busca?.camadasVisiveis
+  );
 
   const allVisible = camadas.every((l) => l.visible !== false);
   const allExpanded = camadas.length > 0 && camadas.every((l) => expandedLayers.has(l.id));
@@ -92,7 +99,7 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
       )}" />
       ${
         searchQuery
-          ? `<button class="ui-tree-search-clear" id="btn-clear-layer-search" title="Limpar busca" aria-label="Limpar busca">${ICONES.fechar}</button>`
+          ? `<button type="button" class="ui-tree-search-clear" id="btn-clear-layer-search" title="Limpar busca" aria-label="Limpar busca">${ICONES.fechar}</button>`
           : ''
       }
     </div>
@@ -106,12 +113,12 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
         <span class="ui-tree-count-badge">${camadas.length}</span>
       </div>
       <div class="ui-tree-actions">
-        <button id="btn-toggle-all-vis" class="ui-tree-action-btn" title="${
+        <button type="button" id="btn-toggle-all-vis" class="ui-tree-action-btn" title="${
           allVisible ? 'Ocultar Todas as Camadas' : 'Exibir Todas as Camadas'
         }" aria-label="${allVisible ? 'Ocultar Todas as Camadas' : 'Exibir Todas as Camadas'}">
           ${allVisible ? ICONES.olhoAberto : ICONES.olhoFechado}
         </button>
-        <button id="btn-toggle-all-expand" class="ui-tree-action-btn" aria-label="${
+        <button type="button" id="btn-toggle-all-expand" class="ui-tree-action-btn" aria-label="${
           allExpanded ? 'Recolher Todos os Grupos' : 'Expandir Todos os Grupos'
         }" title="${
           allExpanded ? 'Recolher Todos os Grupos' : 'Expandir Todos os Grupos'
@@ -120,7 +127,7 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
         </button>
         ${
           mostrarBotaoColapsar
-            ? `<button id="btn-colapsar" class="ui-camadas-btn-colapsar" title="Recolher painel" aria-label="Recolher painel">${ICONES.recolherPainel}</button>`
+            ? `<button type="button" id="btn-colapsar" class="ui-camadas-btn-colapsar" title="Recolher painel" aria-label="Recolher painel">${ICONES.recolherPainel}</button>`
             : ''
         }
       </div>
@@ -152,12 +159,10 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     const travadaPorAncestral = heranca?.travadaPorAncestral === true;
 
     const layerFeats = busca ? busca.feicoesPorCamada.get(layer.id) || [] : featsByLayer.get(layer.id) || [];
-    const escopoFeats = busca ? layerFeats : obterFeicoesDoEscopoCamada(camadas, feicoes, layer.id);
+    const metrica = metricasEscopo.get(layer.id) ?? { total: 0, selecionadas: 0 };
 
-    const allFeatsSelected =
-      escopoFeats.length > 0 && escopoFeats.every((f) => selectedFeatureIds.has(f.id));
-    const someFeatsSelected =
-      !allFeatsSelected && escopoFeats.some((f) => selectedFeatureIds.has(f.id));
+    const allFeatsSelected = metrica.total > 0 && metrica.selecionadas === metrica.total;
+    const someFeatsSelected = metrica.selecionadas > 0 && metrica.selecionadas < metrica.total;
 
     const maxFeats = limitesPorCamada?.get(layer.id) ?? limiteFeicoesPorCamada;
     const visibleFeats = layerFeats.slice(0, maxFeats);
@@ -175,15 +180,20 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     const currentOpacityPct = Math.round(currentOpacity * 100);
 
     // Opções de outras camadas para selecionar grupo pai no drawer (exclui a si mesma e seus descendentes)
-    const opcoesOutrosPais = camadas
-      .filter((l) => l.id !== layer.id && !ehDescendente(camadas, l.id, layer.id))
-      .map(
-        (l) =>
-          `<option value="${escapeHtml(l.id)}" ${layer.parentId === l.id ? 'selected' : ''}>${
-            l.isGroup ? '📁 ' : ''
-          }${escapeHtml(l.name)}</option>`
-      )
-      .join('');
+    const opcoesOutrosPais = isSettingsOpen
+      ? (() => {
+          const descendentes = obterIdsSubarvoreCamada(camadas, layer.id);
+          return camadas
+            .filter((l) => !descendentes.has(l.id))
+            .map(
+              (l) =>
+                `<option value="${escapeHtml(l.id)}" ${layer.parentId === l.id ? 'selected' : ''}>${
+                  l.isGroup ? '📁 ' : ''
+                }${escapeHtml(l.name)}</option>`
+            )
+            .join('');
+        })()
+      : '';
 
     const settingsDrawerHtml = isSettingsOpen
       ? `
@@ -305,13 +315,13 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
               editingLayerId === layer.id
                 ? `<input type="text" class="ui-inline-rename-input" data-inline-layer-input="${safeId}" value="${safeName}" />`
                 : `<span class="ui-name-text">${safeName}</span>
-                   ${renderizarChipContagem(escopoFeats.length, layerFeats.length, subcamadas.length, isGroup)}`
+                   ${renderizarChipContagem(metrica.total, layerFeats.length, subcamadas.length, isGroup)}`
             }
           </div>
 
           <div class="ui-col ui-col-actions">
-            <button class="ui-micro-btn" data-layer-fit="${safeId}" title="Enquadrar camada no mapa" aria-label="Enquadrar camada no mapa">${ICONES.alvoEnquadrar}</button>
-            <button class="ui-micro-btn ${isSettingsOpen ? 'active' : ''}" data-layer-settings="${safeId}" title="Ajustar cor, hierarquia, opacidade e excluir" aria-label="Configurações da camada" aria-expanded="${isSettingsOpen}">${ICONES.engrenagem}</button>
+            <button type="button" class="ui-micro-btn" data-layer-fit="${safeId}" title="Enquadrar camada no mapa" aria-label="Enquadrar camada no mapa">${ICONES.alvoEnquadrar}</button>
+            <button type="button" class="ui-micro-btn ${isSettingsOpen ? 'active' : ''}" data-layer-settings="${safeId}" title="Ajustar cor, hierarquia, opacidade e excluir" aria-label="Configurações da camada" aria-expanded="${isSettingsOpen}">${ICONES.engrenagem}</button>
           </div>
 
           <div class="ui-col ui-col-target" data-layer-target="${safeId}" role="button" tabindex="0" aria-label="Selecionar todas as feições deste grupo" title="Selecionar todas as feições deste grupo">
@@ -336,7 +346,6 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     `;
   };
 
-  const hierarquia = construirHierarquiaCamadas(camadas);
   // Lista plana: sem camadas, as feições da raiz (`layerId` vazio) aparecem direto, sem cabeçalho de camada
   const raizPlana = camadas.length === 0 ? (featsByLayer.get('') ?? []).filter((f) => !q || String(f.name ?? '').toLowerCase().includes(q)) : [];
   const ctxRaiz = criarContextoLinhaFeicao({ id: '', name: '' } as CamadaItem, 0, undefined);
