@@ -16,7 +16,7 @@ const RAIZ = path.resolve(__dirname, '..', 'src', 'gerencigeo-canvas');
 
 /** "Já é puro" (Fase 0) e os módulos novos da Fase 1 (espaço, histórico, prancha): todos em `PUROS_SEM_DOM`. */
 const NUCLEO_PURO = [
-  'feature_types.ts', 'feature_metricas.ts', 'feature_formas.ts', 'feature_algoritmos.ts', 'feature_curvas.ts',
+  'feature_types.ts', 'feature_metricas.ts', 'feature_formas.ts', 'feature_algoritmos.ts', 'dms.ts', 'feature_curvas.ts',
   'feature_edicao_ops.ts', 'feature_snap.ts', 'feature_caixa.ts', 'feature_amostra.ts', 'feature_desenho.ts',
   'feature_versoes.ts', 'feature_selecao.ts', 'feature_cluster.ts', 'feature_indice.ts', 'feature_simplificacao.ts',
   'feature_lod.ts', 'motor/tipos-linha.ts', 'motor/estilo.ts', 'motor/geometria-px.ts', 'renderers/renderizador_formas.ts',

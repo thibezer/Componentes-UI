@@ -4,44 +4,36 @@
    ==================================================== */
 
 import { FeicaoItem } from './tipos';
+import { areaMetros2, distanciaMetros } from '../../gerencigeo-canvas/feature_metricas';
+import type { LatLonPar } from '../../gerencigeo-canvas/feature_types';
 
-const RAIO_TERRA = 6378137; // Raio equatorial WGS84 em metros
+/*
+ * Medidas no elipsoide GRS80 (SIRGAS 2000 / WGS-84), as mesmas do núcleo (`feature_metricas`): antes eram feitas numa
+ * esfera de raio equatorial, com erro de +0,4% a +0,7% em área e distância.
+ *
+ * Ordem das coordenadas: `[lat, lon]` (padrão Leaflet). Um conjunto em GeoJSON `[lon, lat]` só é reconhecido quando não há
+ * ambiguidade (algum primeiro valor com |v| > 90 e todos os segundos com |v| ≤ 90); fora disso vale `[lat, lon]`.
+ */
+
+const ehPar = (p: unknown): p is [number, number] =>
+  Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+
+/** Pontos válidos em `[lat, lon]`, invertendo o conjunto todo se ele estiver, sem ambiguidade, em `[lon, lat]`. */
+function paresLatLon(coords: unknown[]): LatLonPar[] {
+  const validos: LatLonPar[] = [];
+  for (const p of coords) if (ehPar(p)) validos.push([p[0], p[1]]);
+  const lonLat = validos.some((p) => Math.abs(p[0]) > 90) && validos.every((p) => Math.abs(p[1]) <= 90);
+  return lonLat ? validos.map((p) => [p[1], p[0]]) : validos;
+}
 
 /**
- * Calcula a distância em metros entre duas coordenadas [lat, lon] ou [lon, lat]
+ * Distância geodésica em metros entre duas coordenadas `[lat, lon]` (ou `[lon, lat]` sem ambiguidade); 0 se inválidas.
  */
 export function calcularDistanciaPontos(p1: [number, number], p2: [number, number]): number {
-  if (
-    !Array.isArray(p1) ||
-    !Array.isArray(p2) ||
-    p1.length < 2 ||
-    p2.length < 2 ||
-    !Number.isFinite(p1[0]) ||
-    !Number.isFinite(p1[1]) ||
-    !Number.isFinite(p2[0]) ||
-    !Number.isFinite(p2[1])
-  ) {
-    return 0;
-  }
-  // Suporta detecção [lat, lon] padrão Leaflet ou [lon, lat] GeoJSON
-  const lat1 = (p1[0] * Math.PI) / 180;
-  const lon1 = (p1[1] * Math.PI) / 180;
-  const lat2 = (p2[0] * Math.PI) / 180;
-  const lon2 = (p2[1] * Math.PI) / 180;
-
-  const dLat = lat2 - lat1;
-  const dLon = lon2 - lon1;
-
-  const a = Math.min(
-    1,
-    Math.max(
-      0,
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
-    )
-  );
-
-  const dist = RAIO_TERRA * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  if (!ehPar(p1) || !ehPar(p2)) return 0;
+  const pts = paresLatLon([p1, p2]);
+  if (pts.length < 2 || Math.abs(pts[0][0]) > 90 || Math.abs(pts[1][0]) > 90) return 0;
+  const dist = distanciaMetros(pts[0], pts[1]);
   return Number.isFinite(dist) ? dist : 0;
 }
 
@@ -56,70 +48,25 @@ export function calcularComprimentoLinha(coords: unknown): number {
     return coords.reduce((acc, subLine) => acc + calcularComprimentoLinha(subLine), 0);
   }
 
-  if (coords.length < 2) return 0;
-
+  const pts = paresLatLon(coords);
   let total = 0;
-  for (let i = 0; i < coords.length - 1; i++) {
-    const p1 = coords[i];
-    const p2 = coords[i + 1];
-    if (Array.isArray(p1) && Array.isArray(p2) && p1.length >= 2 && p2.length >= 2) {
-      total += calcularDistanciaPontos([p1[0], p1[1]], [p2[0], p2[1]]);
-    }
+  for (let i = 1; i < pts.length; i++) {
+    const d = distanciaMetros(pts[i - 1], pts[i]);
+    if (Number.isFinite(d)) total += d;
   }
   return total;
 }
 
 /**
- * Calcula a área de um único anel fechado de coordenadas em m² usando a Fórmula de Gauss (Shoelace)
- * com projeção geodésica local na esfera WGS84.
+ * Área (m²) de um único anel, aberto ou fechado, no elipsoide. Vértices inválidos são ignorados.
  */
 export function calcularAreaAnelSimples(coords: unknown): number {
   if (!Array.isArray(coords)) return 0;
-
-  const validos: [number, number][] = [];
-  for (let i = 0; i < coords.length; i++) {
-    const p = coords[i];
-    if (Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])) {
-      validos.push([p[0], p[1]]);
-    }
-  }
-
-  // Remove ponto final duplicado de fechamento, se existir, para uma média de latitude limpa
-  if (
-    validos.length > 3 &&
-    validos[0][0] === validos[validos.length - 1][0] &&
-    validos[0][1] === validos[validos.length - 1][1]
-  ) {
-    validos.pop();
-  }
-
-  const len = validos.length;
-  if (len < 3) return 0;
-
-  let somaLat = 0;
-  for (let i = 0; i < len; i++) {
-    somaLat += validos[i][0];
-  }
-  const latMediaRad = ((somaLat / len) * Math.PI) / 180;
-  const cosLat = Math.cos(latMediaRad);
-  const radPorGrau = Math.PI / 180;
-  const lat0 = validos[0][0];
-  const lon0 = validos[0][1];
-
-  let somaGauss = 0;
-  for (let i = 0; i < len; i++) {
-    const p1 = validos[i];
-    const p2 = validos[(i + 1) % len];
-
-    const x1 = (p1[1] - lon0) * radPorGrau * RAIO_TERRA * cosLat;
-    const y1 = (p1[0] - lat0) * radPorGrau * RAIO_TERRA;
-    const x2 = (p2[1] - lon0) * radPorGrau * RAIO_TERRA * cosLat;
-    const y2 = (p2[0] - lat0) * radPorGrau * RAIO_TERRA;
-
-    somaGauss += x1 * y2 - x2 * y1;
-  }
-
-  const area = Math.abs(somaGauss) / 2;
+  const anel = paresLatLon(coords);
+  // o ponto de fechamento repetido não muda a área, mas sai para não pesar na latitude média
+  if (anel.length > 3 && anel[0][0] === anel[anel.length - 1][0] && anel[0][1] === anel[anel.length - 1][1]) anel.pop();
+  if (anel.length < 3) return 0;
+  const area = areaMetros2([anel]);
   return Number.isFinite(area) ? area : 0;
 }
 

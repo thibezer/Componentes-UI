@@ -35,7 +35,7 @@ import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { EstilosExternosShadow, type EstilosExternos } from './cad-estilos-externos';
 import { ehAtributoLinhaPadrao, lerLinhaPadrao, mesclarLinhaPadrao, opcaoDoAtributo } from './cad-linha-padrao';
-import { latLonParaUtm, formatUTM } from '../../gerencigeo-canvas/utils';
+import { lerFusoUtm, textosHudCoordenadas } from './cad-hud-coordenadas';
 
 /**
  * Viewport georreferenciada CAD/GIS com suporte a feições, snap, camadas e medição.
@@ -72,7 +72,8 @@ export class UICanvasCAD extends SafeHTMLElement {
   /** Mouse sobre o componente: junto com o foco dentro dele, decide se S e Enter valem quando há vários canvases na página. */
   private ponteiroSobre = false;
   private _chaveGrupo?: string;
-  private _zonaProjecao: number = 22;
+  /** Fuso declarado (`zona-projecao`/`fuso`/propriedade); `undefined` = o HUD usa o fuso natural do cursor. */
+  private _zonaProjecao?: number;
 
   constructor() {
     super();
@@ -157,14 +158,11 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
 
   connectedCallback() {
-    const attrZona = this.getAttribute('zona-projecao') || this.getAttribute('fuso');
-    if (attrZona) {
-      const parsed = parseInt(attrZona, 10);
-      if (!isNaN(parsed) && parsed > 0) {
-        this._zonaProjecao = parsed;
-        this.controller.zonaProjecao = parsed;
-        this.controller.context.zonaProjecao = parsed;
-      }
+    const parsed = lerFusoUtm(this.getAttribute('zona-projecao') || this.getAttribute('fuso'));
+    if (parsed !== null) {
+      this._zonaProjecao = parsed;
+      this.controller.zonaProjecao = parsed;
+      this.controller.context.zonaProjecao = parsed;
     }
     this.controller.core.definirModoPopups(this.popups);
     this.aplicarPopupSigef();
@@ -203,18 +201,15 @@ export class UICanvasCAD extends SafeHTMLElement {
       const latlng = map.containerPointToLatLng(pt);
       if (!latlng || !Number.isFinite(latlng.lat) || !Number.isFinite(latlng.lng)) return;
 
-      const utm = latLonParaUtm(latlng.lat, latlng.lng, this.zonaProjecao);
+      // sem fuso declarado, o do próprio cursor (o padrão 22 só vale para quem lê `zonaProjecao`)
+      const textos = textosHudCoordenadas(latlng.lat, latlng.lng, this._zonaProjecao);
+      if (!textos) return;
       const hudFuso = this.shadow.getElementById('cad-coord-fuso');
       const hudUtm = this.shadow.getElementById('cad-coord-utm');
       const hudGeo = this.shadow.getElementById('cad-coord-geo');
-
-      if (hudFuso && utm) hudFuso.textContent = `${utm.fuso}${utm.hemisferio}`;
-      if (hudUtm && utm) {
-        hudUtm.textContent = `E: ${formatUTM(utm.este, 2)} m | N: ${formatUTM(utm.norte, 2)} m`;
-      }
-      if (hudGeo) {
-        hudGeo.textContent = `Lat: ${latlng.lat.toFixed(6)}° Lon: ${latlng.lng.toFixed(6)}°`;
-      }
+      if (hudFuso) hudFuso.textContent = textos.fuso;
+      if (hudUtm) hudUtm.textContent = textos.utm;
+      if (hudGeo) hudGeo.textContent = textos.geo;
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(atualizar);
     else setTimeout(atualizar, 16);
@@ -514,10 +509,14 @@ export class UICanvasCAD extends SafeHTMLElement {
     this.controller.layerManager.updateContext({ chaveGrupo: val });
   }
 
+  /**
+   * Fuso UTM declarado (1 a 60; valores fora disso são ignorados). Sem declaração devolve 22 por compatibilidade, mas o HUD
+   * de coordenadas converte cada ponto no seu fuso natural.
+   */
   public get zonaProjecao(): number { return this._zonaProjecao ?? 22; }
   public set zonaProjecao(val: number) {
-    const parsed = typeof val === 'number' ? Math.floor(val) : parseInt(String(val), 10);
-    if (!isNaN(parsed) && parsed > 0) {
+    const parsed = lerFusoUtm(val);
+    if (parsed !== null) {
       this._zonaProjecao = parsed;
       const strVal = String(parsed);
       if (this.getAttribute('zona-projecao') !== strVal) this.setAttribute('zona-projecao', strVal);

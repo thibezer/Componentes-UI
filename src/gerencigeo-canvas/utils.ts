@@ -1,6 +1,7 @@
 /**
  * Utilitários auxiliares para o ecossistema de Canvas e Mapas CAD
  */
+import { dmsParaDd } from './dms';
 
 export const escapeHtml = (unsafe: string | null | undefined): string => {
   if (unsafe === null || unsafe === undefined) return '';
@@ -109,8 +110,25 @@ export interface CoordenadaGeo {
   lon: number;
 }
 
+/** Decimal com ponto ou vírgula (`-23.5`, `-23,5`, `+46`); notação de milhar ou texto extra não entram. */
+const DECIMAL_COORDENADA = /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+
+/**
+ * Número de uma coordenada: número finito, decimal em texto ou DMS (`23°45'30"S`, `23 45 30 S`). Texto que não é nada
+ * disso dá `NaN` (antes o `parseFloat` lia só o começo: `-23°45'30"` virava -23, cerca de 84 km de erro).
+ */
+function lerNumeroCoordenada(val: unknown): number {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+  if (typeof val !== 'string') return NaN;
+  const t = val.trim();
+  if (DECIMAL_COORDENADA.test(t)) return Number(t.replace(',', '.'));
+  const dms = dmsParaDd(t);
+  return dms === null ? NaN : dms;
+}
+
 /**
  * Converte e valida coordenadas geográficas (Lat/Lon) em graus decimais WGS-84.
+ * - Aceita DMS em texto (`23°45'30"S`, `46 37 59,88 O`) e recusa texto ambíguo (`-23.456,7`) em vez de truncá-lo
  * - Trata números e strings no formato brasileiro (vírgula como separador decimal: "-23,7661")
  * - Filtra valores inválidos, NaN, Null Island (0, 0)
  * - Identifica e rejeita coordenadas planas métricas (UTM/SIRGAS2000 acima de 90°/180°)
@@ -120,19 +138,10 @@ export const parseCoordenada = (rawLat: any, rawLon: any, opcoes?: { aceitarOrig
     return null;
   }
 
-  const cleanNum = (val: any): number => {
-    if (typeof val === 'number') return val;
-    if (typeof val === 'string') {
-      const sanitized = val.trim().replace(',', '.');
-      return parseFloat(sanitized);
-    }
-    return NaN;
-  };
+  const lat = lerNumeroCoordenada(rawLat);
+  const lon = lerNumeroCoordenada(rawLon);
 
-  const lat = cleanNum(rawLat);
-  const lon = cleanNum(rawLon);
-
-  if (isNaN(lat) || isNaN(lon)) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
     return null;
   }
 

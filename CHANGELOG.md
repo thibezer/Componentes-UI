@@ -1,5 +1,15 @@
 # Changelog
 
+## Não publicado
+
+### Sistemas de referência e precisão (correções)
+
+- **`<ui-canvas-cad>`, HUD de coordenadas:** sem `zona-projecao`/`fuso` declarado, cada ponto é convertido no seu **fuso UTM natural**. Antes o HUD forçava o fuso 22 (em Salvador, fuso 24, mostrava E = 1.865.510 m). `zonaProjecao` continua devolvendo 22 quando não há declaração (compatibilidade). Quem quiser um fuso fixo deve declará-lo.
+- **`zona-projecao`/`fuso`:** só aceitam inteiros de 1 a 60; valores fora disso são ignorados (antes `99` era aceito). Lógica pura em `cad-hud-coordenadas.ts` (`lerFusoUtm`, `textosHudCoordenadas`).
+- **`<ui-camadas>`, métricas:** `calcularDistanciaPontos`, `calcularComprimentoLinha`, `calcularAreaAnelSimples` e `calcularAreaPoligono` passam a usar o elipsoide GRS80 do núcleo (`feature_metricas`). Antes usavam uma esfera de raio equatorial, com erro de **+0,4% a +0,7%** (cerca de 5.000 m² a mais em 100 ha). Coordenadas em GeoJSON `[lon, lat]` são reconhecidas quando não há ambiguidade (|lon| > 90).
+- **`parseCoordenada`:** aceita DMS em texto (`23°45'30"S`, `46 37 59,88 O`) e recusa texto que não é número nem DMS. Antes o `parseFloat` lia só o começo: `-23°45'30"` virava `-23` (erro de cerca de 84 km) e `-23.456,7` virava `-23.456`.
+- **`dmsParaDd` mais estrito:** decimais só no último componente e graus até 180 (`200 0 0` e `-23.456.7` passam a dar `null`). As funções DMS foram para `gerencigeo-canvas/dms.ts`; `feature_algoritmos` continua reexportando.
+
 ## 2.28.1 — 2026-11-30
 
 > No app: `npm install @thibezer/ui-components-kit@2.28.1`.

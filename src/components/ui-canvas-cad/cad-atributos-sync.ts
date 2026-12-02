@@ -1,4 +1,5 @@
 import type { ScaleMode } from '../../gerencigeo-canvas/types';
+import { lerFusoUtm } from './cad-hud-coordenadas';
 import type { UICanvasCAD } from './ui-canvas-cad';
 import type { GerenciadorBroadcastConfig } from './cad-broadcast';
 import type { GerenciGeoMapaController } from '../../gerencigeo-canvas/mapa_controller';
@@ -34,8 +35,8 @@ export function sincronizarAtributoCAD(
   } else if (name === 'chave-grupo') {
     ctx.host.chaveGrupo = newVal || undefined;
   } else if (name === 'zona-projecao' || name === 'fuso') {
-    const parsed = parseInt(newVal, 10);
-    if (!isNaN(parsed) && parsed > 0) {
+    const parsed = lerFusoUtm(newVal);
+    if (parsed !== null) {
       ctx.atualizarZonaProjecao(parsed);
       if (name === 'fuso' && ctx.host.getAttribute('zona-projecao') !== newVal) {
         ctx.host.setAttribute('zona-projecao', newVal);

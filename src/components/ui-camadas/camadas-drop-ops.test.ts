@@ -159,11 +159,12 @@ describe('revisão: ciclos de hierarquia (falhavam antes)', () => {
 });
 
 describe('revisão: área geodésica (superestimava ~64%)', () => {
-  it('quadrado de 0,01° em −23,5° tem ≈ 1,136 km², aberto ou fechado', async () => {
+  it('quadrado de 0,01° em −23,5° tem ≈ 1,1312 km² no GRS80, aberto ou fechado', async () => {
     const { calcularAreaPoligono } = await import('./camadas-metricas');
     const sq = [[-23.5, -46.6], [-23.51, -46.6], [-23.51, -46.61], [-23.5, -46.61], [-23.5, -46.6]];
-    expect(calcularAreaPoligono(sq) / 1_136_380).toBeCloseTo(1, 2);
-    expect(calcularAreaPoligono(sq.slice(0, 4)) / 1_136_380).toBeCloseTo(1, 2);
+    // 1.136.380 m² era o valor da esfera de raio equatorial (+0,46%); no elipsoide é 1.131.181 m²
+    expect(calcularAreaPoligono(sq) / 1_131_181).toBeCloseTo(1, 5);
+    expect(calcularAreaPoligono(sq.slice(0, 4)) / 1_131_181).toBeCloseTo(1, 5);
   });
 
   it('vértice inválido é ignorado em vez de zerar ou gerar NaN', async () => {
