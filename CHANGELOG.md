@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado
+## 2.28.2 — 2026-12-02
+
+> No app: `npm install @thibezer/ui-components-kit@2.28.2`.
 
 ### Sistemas de referência e precisão (correções)
 
