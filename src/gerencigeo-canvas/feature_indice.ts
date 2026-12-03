@@ -91,6 +91,8 @@ export class IndiceEspacial {
   private delta = new Map<string, ItemIndice>();
   /** Ids que estão na árvore mas foram removidos ou substituídos. */
   private obsoletos = new Set<string>();
+  /** Envelope em cache (`undefined` = recalcular). */
+  private envelopeCache: CaixaGeo | null | undefined = undefined;
 
   /** `espaco` define o envelope do círculo (sem ele, o geográfico de sempre). */
   constructor(private readonly espaco?: Espaco) {}
@@ -121,6 +123,7 @@ export class IndiceEspacial {
     if (this.itens.has(f.id)) this.obsoletos.add(f.id);
     this.itens.set(f.id, item);
     this.delta.set(f.id, item);
+    this.envelopeCache = undefined;
     this.compactarSeNecessario();
   }
 
@@ -155,6 +158,20 @@ export class IndiceEspacial {
     return achados;
   }
 
+  /**
+   * Envelope de tudo que está indexado (`null` se vazio). Pode ser MAIOR que o real enquanto houver itens removidos na
+   * árvore (até a próxima remontagem), nunca menor: serve para saber se uma caixa cobre a camada inteira.
+   */
+  public envelope(): CaixaGeo | null {
+    if (this.envelopeCache !== undefined) return this.envelopeCache;
+    const partes: CaixaGeo[] = [];
+    if (this.raiz) partes.push(this.raiz);
+    for (const i of this.delta.values()) partes.push(i);
+    const u = partes.length > 0 ? uniao(partes) : null;
+    this.envelopeCache = u && Number.isFinite(u.minLat) && Number.isFinite(u.maxLat) && Number.isFinite(u.minLon) && Number.isFinite(u.maxLon) ? u : null;
+    return this.envelopeCache;
+  }
+
   public intersecta(caixa: CaixaGeo): boolean {
     return this.consultar(caixa).length > 0;
   }
@@ -170,6 +187,7 @@ export class IndiceEspacial {
   }
 
   private remontar(): void {
+    this.envelopeCache = undefined;
     this.raiz = montar([...this.itens.values()]);
     this.delta.clear();
     this.obsoletos.clear();

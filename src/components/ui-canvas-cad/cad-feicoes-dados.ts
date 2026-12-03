@@ -5,7 +5,7 @@
  */
 import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import type { Feicao } from '../../gerencigeo-canvas/feature_types';
-import { normalizarFeicaoEntrada } from '../../gerencigeo-canvas/feature_adapters';
+import { normalizarFeicaoEntrada, feicoesEquivalentes } from '../../gerencigeo-canvas/feature_adapters';
 import type { DeltaFeicoes } from '../../gerencigeo-canvas/renderers/feicoes_renderer';
 import {
   TIPO_CAMADA_FEICOES,
@@ -74,9 +74,16 @@ export class RepositorioFeicoes {
     }
     const recusadas: string[] = [];
     const vistos = new Map<string, Feicao>();
+    // a normalização sempre cria objetos novos: a feição igual à guardada mantém o objeto guardado, e o motor das formas
+    // só vê o que mudou de verdade (caminho incremental, caches de projeção e índice preservados)
+    const atuais = new Map<string, Feicao>();
+    for (const f of this.lista(camadaId)) if (f && typeof f.id === 'string') atuais.set(f.id, f);
     (Array.isArray(brutas) ? brutas : []).forEach((b, i) => {
       const f = normalizarFeicaoEntrada(b, camadaId, this.p.opcoesNormalizacao());
-      if (f) vistos.set(f.id, f);
+      if (f) {
+        const atual = atuais.get(f.id);
+        vistos.set(f.id, atual && feicoesEquivalentes(atual, f) ? atual : f);
+      }
       else recusadas.push(String((b as { id?: unknown } | null)?.id ?? `#${i}`));
     });
     this.p.obterLayerManager().setLayerData(camadaId, { feicoes: [...vistos.values()] });

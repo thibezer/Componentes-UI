@@ -501,6 +501,105 @@ describe('motor das formas (Fases 2–3): orçamentos do caminho canvas com 100 
   }, 30_000);
 });
 
+describe('canvas com 50 mil formas (cenário do estresse do app): simplificação por zoom e caches (folgados para CI lenta)', () => {
+  // Mesma distribuição de bench/bench_formas.ts: 50% polígonos de 14 vértices (~90 m), 25% linhas de 8 vértices,
+  // 25% pontos, 5 camadas, bloco de ~13 km. Em zoom 12 tudo está na tela.
+  const CENTRO: LatLonPar = [-23.5, -46.6];
+  const mLat = 1 / 111320;
+  const mLon = 1 / (111320 * Math.cos((23.5 * Math.PI) / 180));
+  const CAMADAS = 5;
+
+  function cenario(n: number): Feicao[][] {
+    const rnd = semente(20260101);
+    const porCamada: Feicao[][] = Array.from({ length: CAMADAS }, () => []);
+    for (let i = 0; i < n; i++) {
+      const lat = CENTRO[0] + (rnd() * 2 - 1) * 0.06;
+      const lon = CENTRO[1] + (rnd() * 2 - 1) * 0.065;
+      const tipo = i % 4;
+      let geometria: Feicao['geometria'];
+      if (tipo < 2) {
+        const anel: LatLonPar[] = [];
+        for (let v = 0; v < 14; v++) {
+          const a = (v / 14) * Math.PI * 2;
+          const r = 45 * (0.7 + rnd() * 0.3);
+          anel.push([lat + Math.sin(a) * r * mLat, lon + Math.cos(a) * r * mLon]);
+        }
+        geometria = { tipo: 'Polygon', aneis: [anel] };
+      } else if (tipo === 2) {
+        const coords: LatLonPar[] = [];
+        let la = lat;
+        let lo = lon;
+        for (let v = 0; v < 8; v++) {
+          coords.push([la, lo]);
+          la += (rnd() - 0.5) * 40 * mLat;
+          lo += (rnd() - 0.2) * 40 * mLon;
+        }
+        geometria = { tipo: 'LineString', coordenadas: coords };
+      } else geometria = { tipo: 'Point', coordenada: [lat, lon] };
+      porCamada[i % CAMADAS].push({ id: `f${i}`, camadaId: `c${i % CAMADAS}`, propriedades: {}, geometria } as Feicao);
+    }
+    return porCamada;
+  }
+
+  function vista(zoom: number, dx = 0, w = 1536, h = 960): Vista {
+    const c = projetarMercator(CENTRO[0], CENTRO[1], zoom);
+    const esq = c.x - w / 2 + dx;
+    const topo = c.y - h / 2;
+    const escala = 256 * 2 ** zoom;
+    const lon = (x: number) => (x / escala) * 360 - 180;
+    const lat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / escala))) * 180) / Math.PI;
+    return { zoom, larguraPx: w, alturaPx: h, dpr: 1, origemPx: { x: esq, y: topo }, caixa: { minLon: lon(esq), maxLon: lon(esq + w), maxLat: lat(topo), minLat: lat(topo + h) } };
+  }
+
+  const motor = new MotorFormas();
+  beforeAll(() => {
+    const dados = cenario(50_000);
+    for (let c = 0; c < CAMADAS; c++) {
+      motor.definirCamada({ id: `c${c}`, zIndex: c, opacidade: 1, visivel: true, interativo: true, estilo: { corPrimaria: '#38bdf8', espessuraLinha: 1.5 } });
+      motor.definirFeicoes(`c${c}`, dados[c]);
+    }
+  }, 60_000);
+
+  const formasPorTipo = (l: ListaDesenho): Record<string, number> => {
+    const r: Record<string, number> = {};
+    for (const c of l.camadas) for (const it of c.itens) r[it.forma] = (r[it.forma] ?? 0) + 1;
+    return r;
+  };
+  const tempo = (f: () => unknown, n = 5): number => {
+    const t = performance.now();
+    for (let k = 0; k < n; k++) f();
+    return (performance.now() - t) / n;
+  };
+
+  it('zoom 12: nenhum polígono vira caminho antisserrilhado (só marcas e retângulos); zoom 16: nenhuma forma miúda', () => {
+    const z12 = formasPorTipo(motor.listaDesenho(vista(12)));
+    // antes: ~28 mil caminhos (polígonos de 14 vértices e linhas de 8) com fill + stroke por mudança de vista
+    expect(z12.poligono ?? 0).toBe(0);
+    expect((z12.caixa ?? 0) + (z12.marca ?? 0)).toBeGreaterThan(20_000);
+    const z16 = formasPorTipo(motor.listaDesenho(vista(16)));
+    expect(z16.caixa ?? 0).toBe(0);
+    for (let c = 0; c < CAMADAS; c++) expect(motor.estatisticas(`c${c}`)!.miudas).toBe(0);
+  }, 60_000);
+
+  it('mudança de vista em zoom 12 (camada inteira na tela) e volta de zoom reaproveitam lista e geometria', () => {
+    motor.listaDesenho(vista(12)); // aquece z12
+    // pan em z12: a vista cobre o bloco todo, a lista guardada volta sem iterar
+    const pan = tempo(() => motor.listaDesenho(vista(12, 40)), 10);
+    // ir a z13 e voltar: z12 segue em cache (geometria, LOD, agrupador e lista)
+    const volta = tempo(() => { motor.listaDesenho(vista(13)); motor.listaDesenho(vista(12)); }, 3);
+    // medido isolado (Node): pan ~0,05 ms; ida e volta ~60 ms (o z13 não cobre o bloco e itera)
+    expect(pan).toBeLessThan(20);
+    expect(volta).toBeLessThan(3000);
+  }, 60_000);
+
+  it('zoom 15: troca de vista com a geometria em cache fica no orçamento', () => {
+    motor.listaDesenho(vista(15));
+    const quente = tempo(() => motor.listaDesenho(vista(15, 300)), 5);
+    // medido isolado (Node): ~10–20 ms para as 5 camadas
+    expect(quente).toBeLessThan(2000);
+  }, 60_000);
+});
+
 describe('<ui-camadas>: mutação de feição com 5.000 feições carregadas (docs/desempenho-feicoes.md)', () => {
   const QUADRADO: [number, number][] = [[-23.5, -46.6], [-23.51, -46.6], [-23.51, -46.61], [-23.5, -46.61], [-23.5, -46.6]];
   const feicao = (id: string, layerId: string): FeicaoItem => ({ id, name: `Feição ${id}`, layerId, type: 'Polygon', coordinates: QUADRADO });

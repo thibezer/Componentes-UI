@@ -28,11 +28,12 @@ export interface Vista {
 
 /**
  * Formas de desenho:
- * - pintadas no canvas: `marca` (LOD), `poligono`, `circulo`, `linha`, `ponto` (sem ícone);
+ * - pintadas no canvas: `marca` (LOD), `caixa` (polígono ou círculo miúdo: o retângulo do envelope), `poligono`, `circulo`,
+ *   `linha`, `ponto` (sem ícone);
  * - marcadores DOM (dependem de CSS e arraste, ficam no Leaflet): `icone`, `texto`, `cluster`, `rotulo`;
  * - `curva` (linha/polígono Bézier): caminho Leaflet legado dentro do mesmo renderizador (pendência explícita).
  */
-export type FormaDesenho = 'marca' | 'poligono' | 'circulo' | 'linha' | 'ponto' | 'icone' | 'texto' | 'cluster' | 'rotulo' | 'curva';
+export type FormaDesenho = 'marca' | 'caixa' | 'poligono' | 'circulo' | 'linha' | 'ponto' | 'icone' | 'texto' | 'cluster' | 'rotulo' | 'curva';
 
 export interface ItemDesenho {
   camadaId: string;
@@ -41,7 +42,8 @@ export interface ItemDesenho {
   forma: FormaDesenho;
   /**
    * Pixels de MUNDO no zoom da vista (subtraia `origem` ao pintar). Poligono/linha: um array `[x0, y0, x1, y1, ...]`
-   * por anel/parte. Círculo, ponto e marca: um array `[x, y]` com o centro. Marcadores DOM e curva: vazio.
+   * por anel/parte. Círculo, ponto e marca: um array `[x, y]` com o centro. Caixa: `[minX, minY, maxX, maxY]` do
+   * envelope. Marcadores DOM e curva: vazio.
    */
   geometriaEmPx: Float64Array[];
   /** Círculo e ponto: raio em px (círculo em metros convertido por zoom e latitude). Marca: lado (1 ou 2). */
@@ -70,6 +72,8 @@ export interface EstatisticasCamada {
   desenhadas: number;
   /** Feições pequenas pintadas como marca de 1–2 px. */
   marcasLOD: number;
+  /** Das `desenhadas`, quantas no nível miúdo (polígono como retângulo do envelope, linha simplificada sem mínimo). */
+  miudas?: number;
   clusters: number;
   /** Marcadores DOM pedidos (ícones, textos, clusters, rótulos). */
   marcadoresDom: number;

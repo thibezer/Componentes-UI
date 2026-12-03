@@ -1,5 +1,21 @@
 # Changelog
 
+## Próxima versão (sugerida 2.29.0, não publicada)
+
+### `<ui-canvas-cad>` (`renderizador="canvas"`): desempenho com dezenas de milhares de formas
+
+- **Nível "miúda":** abaixo do zoom 16, uma forma menor que `limiteMiudaPx` vira um retângulo de 1 `fillRect` (forma `'caixa'`).
+  Os valores são 6, 10 e 16 px nos perfis `alta`, `media` e `baixa`. Do zoom 16 em diante tudo é desenhado completo.
+  Novo `nivelDetalhe` em `feature_lod.ts`.
+- **Simplificação por zoom com cache:** `projetarSimplificado` faz a poda radial e o Douglas-Peucker numa passada. Os 3 últimos zooms ficam em cache:
+  projeção, nível, item pronto e agrupador. Com a vista cobrindo a camada e nada mudado, a lista de desenho é reaproveitada.
+- **Pan:** um pan dentro da margem de 10% só reposiciona o canvas, sem repintar. A passada de marcadores DOM olha só as feições
+  candidatas, e os marcadores de cluster são reaproveitados em vez de recriados.
+- **`setLayerData` incremental:** com até 30% da camada mudada, o índice espacial e as versões são atualizados só nas mudadas.
+  `definirFeicoes` reaproveita a feição guardada quando o conteúdo é igual (novo `feicoesEquivalentes`).
+- `IndiceEspacial.envelope()` e `EstatisticasCamada.miudas` (opcional).
+- Hit-test, seleção, snap e edição continuam usando a geometria original. Números em `docs/desempenho-feicoes.md`.
+
 ## 2.28.2 — 2026-12-02
 
 > No app: `npm install @thibezer/ui-components-kit@2.28.2`.

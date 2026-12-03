@@ -84,6 +84,8 @@ interface Sobreposicao {
 }
 
 const sobreposicoes = new WeakMap<L.Map, Sobreposicao>();
+/** Marcador de cluster -> chave da célula que ele mostra agora (o marcador é reaproveitado entre clusters). */
+const chavesCluster = new WeakMap<L.Marker, string>();
 
 function vistaDe(q: QuadroCanvas): Vista {
   return { caixa: q.caixa, zoom: q.zoom, larguraPx: q.larguraPx, alturaPx: q.alturaPx, dpr: q.dpr, origemPx: q.origemPx };
@@ -158,7 +160,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     const grupo = L.layerGroup();
     const motor = new MotorFormas();
     const perfil = perfilDoContexto(context);
-    motor.definirQualidade({ limiteMarcaPx: perfil.limiteMarcaPx, toleranciaPx: perfil.toleranciaPx });
+    motor.definirQualidade({ limiteMarcaPx: perfil.limiteMarcaPx, limiteMiudaPx: perfil.limiteMiudaPx, toleranciaPx: perfil.toleranciaPx });
     const regra = context.regraVersoes;
     if (regra) motor.definirRegra((f, comOficial) => regra.visivel(f, comOficial));
     motor.definirCamada(this.defMotor(layerDef));
@@ -446,14 +448,25 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     });
   }
 
+  /**
+   * Põe os marcadores DOM em dia com a lista. Os clusters que saem da vista (troca de zoom, pan) não são destruídos:
+   * vão para uma reserva e são reaproveitados pelos que entram (posição, número e tooltip trocados no lugar). Com
+   * centenas de clusters, tirar e pôr camadas no Leaflet era o maior custo da troca de zoom (~45 ms para ~300).
+   */
   private sincronizarDom(estado: Estado, camada: CamadaDesenho): void {
     const vivos = new Set<string>();
+    for (const it of camada.itens) if (FORMAS_DOM.has(it.forma)) vivos.add(`${it.forma}:${it.id}`);
+    const reserva: MarcadorDom[] = [];
+    for (const [chave, m] of estado.dom) {
+      if (vivos.has(chave) || !chave.startsWith('cluster:')) continue;
+      reserva.push(m);
+      estado.dom.delete(chave);
+    }
     for (const it of camada.itens) {
       if (!FORMAS_DOM.has(it.forma)) continue;
       const chave = `${it.forma}:${it.id}`;
-      vivos.add(chave);
       try {
-        this.colocarDom(estado, chave, it);
+        this.colocarDom(estado, chave, it, reserva);
       } catch {
         // Regra #0: um marcador que o Leaflet recusa não derruba os demais
         const m = estado.dom.get(chave);
@@ -466,9 +479,10 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       estado.grupo.removeLayer(m.layer);
       estado.dom.delete(chave);
     }
+    for (const m of reserva) estado.grupo.removeLayer(m.layer);
   }
 
-  private colocarDom(estado: Estado, chave: string, it: ItemDesenho): void {
+  private colocarDom(estado: Estado, chave: string, it: ItemDesenho, reserva: MarcadorDom[] = []): void {
     const { map, layerDef, grupo } = estado;
     const f = it.feicao ?? null;
     const atual = estado.dom.get(chave);
@@ -525,11 +539,19 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       const total = it.total ?? 0;
       const assinatura = `${it.id}:${total}:${it.restantes ?? 0}:${it.coordenada[0].toFixed(7)}:${it.coordenada[1].toFixed(7)}`;
       if (atual?.assinatura === assinatura) return;
-      if (atual) grupo.removeLayer(atual.layer);
+      // o marcador deste cluster (mudou) ou um que saiu da vista: troca posição, número e tooltip no lugar
+      const reaproveitado = atual ?? reserva.pop();
+      if (reaproveitado && this.reaproveitarCluster(reaproveitado, it, total, estiloCamada)) {
+        reaproveitado.assinatura = assinatura;
+        estado.dom.set(chave, reaproveitado);
+        return;
+      }
+      if (reaproveitado) grupo.removeLayer(reaproveitado.layer);
       const marker = L.marker(it.coordenada, { icon: iconeCluster(total, estiloCamada), pane: garantirSubPane(map, layerDef.id, 'ponto'), keyboard: false });
       marker.bindTooltip(`${total} feições agrupadas`, { direction: 'top' });
+      chavesCluster.set(marker, it.id);
       marker.on('click', () => {
-        const membros = estado.motor.membrosDoCluster(layerDef.id, it.id);
+        const membros = estado.motor.membrosDoCluster(layerDef.id, chavesCluster.get(marker) ?? it.id);
         if (membros.length > 0) map.fitBounds(L.latLngBounds(membros.map((m) => m.coordenada)), { padding: [60, 60], maxZoom: 18 });
       });
       grupo.addLayer(marker);
@@ -575,6 +597,28 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       grupo.addLayer(camada);
       estado.dom.set(chave, { layer: camada, fonte: f, selecionada: it.selecionada, assinatura: '' });
     }
+  }
+
+  /**
+   * Leva um marcador de cluster existente para outro cluster: posição, número (o texto do ícone, ou o ícone inteiro se o
+   * tamanho mudar de faixa) e tooltip. Falso se o marcador não for de cluster (o chamador cria um novo).
+   */
+  private reaproveitarCluster(m: MarcadorDom, it: ItemDesenho, total: number, estiloCamada: CanvasLayerDef['estilo']): boolean {
+    const marker = m.layer as L.Marker;
+    if (!chavesCluster.has(marker) || !it.coordenada) return false;
+    chavesCluster.set(marker, it.id);
+    marker.setLatLng(it.coordenada);
+    const icone = iconeCluster(total, estiloCamada ?? {});
+    const antes = marker.options.icon?.options.iconSize;
+    const depois = icone.options.iconSize;
+    const elemento = marker.getElement()?.firstElementChild;
+    const mesmoTamanho = Array.isArray(antes) && Array.isArray(depois) && antes[0] === depois[0];
+    if (mesmoTamanho && elemento) {
+      marker.options.icon = icone; // vale se o marcador for recriado (sair e voltar ao mapa)
+      elemento.textContent = String(total);
+    } else marker.setIcon(icone);
+    marker.setTooltipContent(`${total} feições agrupadas`);
+    return true;
   }
 
   private trocarIcone(m: MarcadorDom, f: Feicao, estiloCamada: CanvasLayerDef['estilo'], selecionada: boolean): void {

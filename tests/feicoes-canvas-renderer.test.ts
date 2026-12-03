@@ -213,6 +213,31 @@ describe('pan incremental: desloca o bitmap e pinta só as faixas expostas', () 
     } finally { rec.restaurar(); }
   });
 
+  it('pan que cabe na folga do canvas (padding 10%) não desloca, não limpa e não pinta: o canvas só é reposicionado', async () => {
+    const rec = gravarCanvas();
+    try {
+      const { g, map } = novo(15);
+      g.definirFeicoes('c', Array.from({ length: 200 }, (_, i) => quad(`q${i}`, -23.5 + (i % 14) * 0.003, -46.6 + Math.floor(i / 14) * 0.003, 150)));
+      await quadro();
+      const canvas = map.getPane('pane-c')!.querySelector('canvas')!;
+      const posicao = () => L.DomUtil.getPosition(canvas);
+      const p0 = posicao();
+      const n = rec.doCanvas(canvas).length;
+      for (const d of [[70, 0], [-70, 50], [0, -50]] as Array<[number, number]>) { // sempre dentro de 80×60 da posição inicial
+        map.panBy(d, { animate: false });
+        await quadro();
+      }
+      expect(rec.doCanvas(canvas).slice(n)).toEqual([]); // nem drawImage, nem clearRect, nem desenho
+      expect(posicao()).toEqual(p0); // o canvas fica parado no mundo (sem viewreset, a referência de camada é a mesma)
+      // ao sair da folga, volta o pan incremental (desloca e pinta a faixa)
+      map.panBy([200, 0], { animate: false });
+      await quadro();
+      const novas = rec.doCanvas(canvas).slice(n);
+      expect(novas.some(([k]) => k === 'drawImage')).toBe(true);
+      expect(novas.filter(([k]) => k === 'clip').length).toBeGreaterThan(0);
+    } finally { rec.restaurar(); }
+  });
+
   it('pan em duas direções pinta duas faixas; zoom e dados novos repintam tudo', async () => {
     const rec = gravarCanvas();
     try {
@@ -221,7 +246,7 @@ describe('pan incremental: desloca o bitmap e pinta só as faixas expostas', () 
       await quadro();
       const canvas = map.getPane('pane-c')!.querySelector('canvas')!;
       let n = rec.doCanvas(canvas).length;
-      map.panBy([80, -60], { animate: false }); // leste e norte: as duas faixas expostas têm formas (a grade cresce para NE)
+      map.panBy([120, -90], { animate: false }); // leste e norte, além da folga (80×60): as duas faixas expostas têm formas (a grade cresce para NE)
       await quadro();
       let novas = rec.doCanvas(canvas).slice(n);
       expect(novas.filter(([k]) => k === 'clip')).toHaveLength(2);
@@ -646,7 +671,7 @@ describe('canvas em branco não é tocado (cada chamada de desenho faz o navegad
       await quadro();
       expect(rec.doCanvas(canvas).slice(n).some(([k]) => k === 'fill')).toBe(true);
       n = rec.doCanvas(canvas).length;
-      map.panBy([60, 0], { animate: false }); // com conteúdo (1 item, abaixo do limite) o pan volta a tocar no canvas
+      map.panBy([120, 0], { animate: false }); // com conteúdo (1 item, abaixo do limite) o pan além da folga volta a tocar no canvas
       await quadro();
       expect(rec.doCanvas(canvas).slice(n).some(([k]) => k === 'clearRect')).toBe(true);
       expect(rec.doCanvas(canvas).slice(n).some(([k]) => k === 'fill')).toBe(true);
