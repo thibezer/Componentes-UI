@@ -22,6 +22,7 @@ import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { criarBotaoAba, criarGrupoRibbon } from './ribbon-render';
 import { acaoDaTeclaAba } from './ribbon-teclado';
+import { chavesAlteradas, soMudouEstado } from './ribbon-atualizacao';
 import {
   NIVEL_COLAPSADO,
   NIVEL_COMPLETO,
@@ -104,9 +105,16 @@ export class UIRibbon extends SafeHTMLElement {
   private gruposColapsados = new Set<string>();
   /** Grupos no nível 1 (botões pequenos só com ícone). */
   private gruposReduzidos = new Set<string>();
-  /** Larguras medidas por nível da aba ativa; `chave` invalida quando o layout pode ter mudado. */
-  private medidas: { chave: string; grupos: GrupoMedido[] } | null = null;
+  /** Larguras medidas por nível, por aba; todas valem só enquanto `chaveMedidas` não muda (compacto/revisão). */
+  private medidas = new Map<string, GrupoMedido[]>();
+  private chaveMedidas = '';
   private revisaoLayout = 0;
+  /** Espaço do painel e folga fixa na última decisão (para decidir os níveis de uma aba já medida sem ler layout). */
+  private ultimoDisponivel = 0;
+  private ultimaFixa = 1;
+  /** Trabalho de layout pendente: lido e escrito uma vez só no próximo quadro. */
+  private pendente = { responsivo: false, rolarAba: false, maisAbas: false };
+  private rafLayout: number | null = null;
   private keytipsAtivas = false;
   /** Lado do `recolher-abaixo` na última medição (`null` = ainda não medido). */
   private estreito: boolean | null = null;
@@ -171,6 +179,7 @@ export class UIRibbon extends SafeHTMLElement {
 
   disconnectedCallback() {
     this._pronto = false;
+    this.cancelarLayout();
     this.fecharMenu();
     this.fecharMenuAbas();
     this.observerResize?.disconnect();
@@ -197,9 +206,9 @@ export class UIRibbon extends SafeHTMLElement {
         if (this.abasVisiveis().length) this.renderizar();
       }
     } else if (name === 'compacto') {
-      // altera a largura dos grupos: mede de novo
+      // altera a largura dos grupos: mede de novo (no próximo quadro)
       this.invalidarMedidas();
-      this.ajustarResponsivo();
+      this.agendarLayout({ responsivo: true });
     } else if (name === 'recolher-abaixo') {
       this.estreito = null;
       this.avaliarRecolhimentoAuto();
@@ -345,6 +354,7 @@ export class UIRibbon extends SafeHTMLElement {
     this.fecharMenu();
     this.gruposColapsados.clear();
     this.gruposReduzidos.clear();
+    this.preDecidirNiveis(aba);
     this._abaAtiva = aba.id;
     if (this.getAttribute('aba-ativa') !== aba.id) this.setAttribute('aba-ativa', aba.id);
     this.renderizar();
@@ -385,13 +395,19 @@ export class UIRibbon extends SafeHTMLElement {
       console.warn(`[ui-ribbon] atualizarItem("${id}"): item não encontrado.`);
       return;
     }
-    Object.assign(item, parcial);
+    // O consumidor costuma mandar o item inteiro: só o que mudou de fato (por valor) conta
+    const alteradas = chavesAlteradas(item, parcial);
+    if (!alteradas.length) return;
+    alteradas.forEach(k => Object.assign(item, { [k]: parcial[k] }));
+    const soEstado = soMudouEstado(alteradas);
+
+    const doItem = this._abas.find(a => acharItem(a.grupos.flatMap(g => g.itens), id));
+    // rótulo/ícone/filhos podem mudar a largura dos grupos: a medida dessa aba deixa de valer
+    if (!soEstado && doItem) this.medidas.delete(doItem.id);
 
     // Item de outra aba: nada visível muda; a aba será montada com o estado novo ao ser aberta
-    const aba = this._abas.find(a => a.id === this._abaAtiva);
-    if (!aba || !acharItem(aba.grupos.flatMap(g => g.itens), id)) return;
+    if (!doItem || doItem.id !== this._abaAtiva) return;
 
-    const soEstado = Object.keys(parcial).every(k => k === 'ativo' || k === 'disabled');
     const btn = this.gruposElement.querySelector<HTMLButtonElement>(`.ui-ferr-btn[data-id="${CSS.escape(id)}"]`);
     if (soEstado) {
       // filho de menu não tem botão no painel: o estado aparece quando o menu for aberto
@@ -400,10 +416,9 @@ export class UIRibbon extends SafeHTMLElement {
         atualizarRoving(this.botoesPainel());
       }
     } else {
-      // rótulo/ícone/tamanho podem mudar a largura dos grupos: mede de novo
-      this.invalidarMedidas();
+      // mede de novo no próximo quadro (várias chamadas seguidas geram uma medida só)
       this.comFoco(() => this.renderizarPainel());
-      this.ajustarResponsivo();
+      this.agendarLayout({ responsivo: true });
     }
   }
 
@@ -459,9 +474,8 @@ export class UIRibbon extends SafeHTMLElement {
       this.renderizarAbas();
       this.renderizarPainel();
     });
-    this.ajustarResponsivo();
-    this.rolarAbaAtivaParaVisivel();
-    this.atualizarMaisAbas();
+    // nada de ler layout aqui: as leituras ficam juntas no próximo quadro
+    this.agendarLayout({ responsivo: true, rolarAba: true, maisAbas: true });
   }
 
   private renderizarAbas() {
@@ -478,10 +492,14 @@ export class UIRibbon extends SafeHTMLElement {
 
   /* ---------- Menu "mais abas" (lista transborda) ---------- */
 
-  /** Mostra o botão só quando as abas não cabem; fecha o menu se ele deixar de ser necessário. */
-  private atualizarMaisAbas() {
+  /** Leitura: as abas não cabem na lista? */
+  private listaTransborda(): boolean {
     const lista = this.abasElement;
-    const transborda = lista.scrollWidth > lista.clientWidth + 1 && this.abasVisiveis().length > 1;
+    return lista.scrollWidth > lista.clientWidth + 1 && this.abasVisiveis().length > 1;
+  }
+
+  /** Escrita: mostra o botão só quando as abas não cabem; fecha o menu se ele deixar de ser necessário. */
+  private aplicarMaisAbas(transborda: boolean) {
     this.maisAbasElement.hidden = !transborda;
     if (!transborda) this.fecharMenuAbas();
   }
@@ -535,11 +553,14 @@ export class UIRibbon extends SafeHTMLElement {
     );
   }
 
-  /** Mantém a aba ativa dentro da área visível da lista de abas (sem rolar a página, só a lista). */
-  private rolarAbaAtivaParaVisivel() {
+  /**
+   * Leitura: rolagem da lista que mantém a aba ativa visível (sem rolar a página, só a lista).
+   * `null` = nada a fazer.
+   */
+  private rolagemDaAbaAtiva(): number | null {
     const lista = this.abasElement;
     const ativa = lista.querySelector<HTMLElement>('.ui-ribbon__aba--ativa');
-    if (!ativa || !(lista.scrollWidth > lista.clientWidth)) return;
+    if (!ativa || !(lista.scrollWidth > lista.clientWidth)) return null;
     const a = ativa.getBoundingClientRect();
     const nova = rolagemParaVisivel({
       inicio: a.left - lista.getBoundingClientRect().left + lista.scrollLeft,
@@ -547,7 +568,7 @@ export class UIRibbon extends SafeHTMLElement {
       rolagem: lista.scrollLeft,
       visivel: lista.clientWidth
     });
-    if (nova !== lista.scrollLeft) lista.scrollLeft = nova;
+    return nova !== lista.scrollLeft ? nova : null;
   }
 
   private idAba(id: string): string {
@@ -579,9 +600,11 @@ export class UIRibbon extends SafeHTMLElement {
   private iniciarResizeObserver() {
     if (typeof ResizeObserver === 'undefined') return;
     this.observerResize = new ResizeObserver(() => {
+      // o navegador acabou de calcular o layout: resolve agora o que estiver pendente (e cancela o quadro agendado)
       this.avaliarRecolhimentoAuto();
-      this.ajustarResponsivo();
-      this.atualizarMaisAbas();
+      this.pendente.responsivo = true;
+      this.pendente.maisAbas = true;
+      this.executarLayout();
     });
     // painel: espaço dos grupos; host: largura total (recolher-abaixo)
     this.observerResize.observe(this.painelElement);
@@ -593,7 +616,65 @@ export class UIRibbon extends SafeHTMLElement {
 
   private invalidarMedidas() {
     this.revisaoLayout++;
-    this.medidas = null;
+    this.medidas.clear();
+  }
+
+  /* ---------- Layout agendado: uma leitura/medida por quadro ---------- */
+
+  /** Marca trabalho de layout para o próximo quadro. Chamadas seguidas no mesmo quadro geram uma execução só. */
+  private agendarLayout(o: { responsivo?: boolean; rolarAba?: boolean; maisAbas?: boolean }) {
+    if (o.responsivo) this.pendente.responsivo = true;
+    if (o.rolarAba) this.pendente.rolarAba = true;
+    if (o.maisAbas) this.pendente.maisAbas = true;
+    if (!this.isConnected) return; // connectedCallback re-renderiza e agenda de novo
+    if (typeof requestAnimationFrame !== 'function') {
+      this.executarLayout();
+      return;
+    }
+    if (this.rafLayout !== null) return;
+    this.rafLayout = requestAnimationFrame(() => {
+      this.rafLayout = null;
+      this.executarLayout();
+    });
+  }
+
+  private cancelarLayout() {
+    if (this.rafLayout !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.rafLayout);
+    this.rafLayout = null;
+    this.pendente = { responsivo: false, rolarAba: false, maisAbas: false };
+  }
+
+  /** Executa o pendente: lê todo o layout primeiro e escreve depois (a medição dos grupos, se precisar, fica no meio). */
+  private executarLayout() {
+    const p = this.pendente;
+    this.cancelarLayout();
+    if (!this.isConnected || (!p.responsivo && !p.rolarAba && !p.maisAbas)) return;
+    try {
+      // 1) leituras
+      const disponivel = p.responsivo ? this.painelElement.clientWidth : 0;
+      const fixa = p.responsivo ? this.larguraFixaGrupos() : 1;
+      const rolagem = p.rolarAba ? this.rolagemDaAbaAtiva() : null;
+      const transborda = p.maisAbas ? this.listaTransborda() : null;
+      // 2) escritas
+      if (p.responsivo) this.ajustarResponsivo(disponivel, fixa);
+      if (rolagem !== null) this.abasElement.scrollLeft = rolagem;
+      if (transborda !== null) this.aplicarMaisAbas(transborda);
+    } catch (erro) {
+      console.warn('[ui-ribbon] falha ao ajustar o layout:', erro);
+    }
+  }
+
+  /** Aba já medida e largura conhecida: já monta nos níveis certos (o quadro só confirma, sem medir de novo). */
+  private preDecidirNiveis(aba: RibbonAba) {
+    const grupos = this.chaveMedidas === this.chaveAtualMedidas() ? this.medidas.get(aba.id) : undefined;
+    if (!grupos || !(this.ultimoDisponivel > 0)) return;
+    const { niveis } = decidirNiveisGrupos(grupos, this.ultimoDisponivel, this.ultimaFixa);
+    const ids = (n: number) => [...niveis].filter(([, nivel]) => nivel === n).map(([id]) => id);
+    this.definirNiveis(ids(NIVEL_REDUZIDO), ids(NIVEL_COLAPSADO));
+  }
+
+  private chaveAtualMedidas(): string {
+    return `${this.compacto}|${this.revisaoLayout}`;
   }
 
   /** Largura fixa do contêiner dos grupos fora dos próprios grupos (padding) + 1px de tolerância de arredondamento. */
@@ -621,8 +702,13 @@ export class UIRibbon extends SafeHTMLElement {
    * Deixa o DOM no último estado medido: quem chama deve renderizar o resultado final.
    */
   private medirGrupos(aba: RibbonAba): { grupos: GrupoMedido[]; mediu: boolean } {
-    const chave = `${aba.id}|${this.compacto}|${this.revisaoLayout}`;
-    if (this.medidas?.chave === chave) return { grupos: this.medidas.grupos, mediu: false };
+    const chave = this.chaveAtualMedidas();
+    if (this.chaveMedidas !== chave) {
+      this.medidas.clear();
+      this.chaveMedidas = chave;
+    }
+    const emCache = this.medidas.get(aba.id);
+    if (emCache) return { grupos: emCache, mediu: false };
 
     const ids = aba.grupos.map(g => g.id);
     const larguras: number[][] = ids.map(() => []);
@@ -632,7 +718,7 @@ export class UIRibbon extends SafeHTMLElement {
       ids.forEach((id, i) => larguras[i].push(this.larguraDoGrupo(id)));
     }
     const grupos = aba.grupos.map((g, i) => ({ id: g.id, prioridade: g.prioridade, larguras: larguras[i] }));
-    this.medidas = { chave, grupos };
+    this.medidas.set(aba.id, grupos);
     return { grupos, mediu: true };
   }
 
@@ -641,18 +727,19 @@ export class UIRibbon extends SafeHTMLElement {
    * notificações repetidas do ResizeObserver (inclusive as causadas por esta própria renderização) não fazem laço.
    * Painel oculto (faixa recolhida) ou sem layout: não decide nada.
    */
-  private ajustarResponsivo() {
+  private ajustarResponsivo(disponivel: number, fixa: number) {
     if (!this.isConnected) return;
     const aba = this._abas.find(a => a.id === this._abaAtiva);
     if (!aba?.grupos.length) return;
-    const disponivel = this.painelElement.clientWidth;
     if (!(disponivel > 0)) return;
+    this.ultimoDisponivel = disponivel;
+    this.ultimaFixa = fixa;
 
     this.comFoco(() => {
       const reduzidosAntes = new Set(this.gruposReduzidos);
       const colapsadosAntes = new Set(this.gruposColapsados);
       const { grupos, mediu } = this.medirGrupos(aba);
-      const { niveis } = decidirNiveisGrupos(grupos, disponivel, this.larguraFixaGrupos());
+      const { niveis } = decidirNiveisGrupos(grupos, disponivel, fixa);
 
       const ids = (n: number) => [...niveis].filter(([, nivel]) => nivel === n).map(([id]) => id);
       const reduzidos = ids(NIVEL_REDUZIDO);

@@ -38,6 +38,9 @@ class ResizeObserverFalso {
   }
 }
 
+/** Espera o próximo quadro: a medida e as leituras de layout da ribbon rodam em requestAnimationFrame. */
+const proximoQuadro = () => new Promise<void>(r => requestAnimationFrame(() => r()));
+
 /** Dispara os observadores ainda conectados (como se o navegador tivesse redimensionado). */
 const redimensionar = () => observadores.filter(o => !o.desconectado).forEach(o => o.cb([], o as unknown as ResizeObserver));
 
@@ -167,7 +170,7 @@ describe('<ui-ribbon> responsivo — degradê progressivo por largura', () => {
     expect(['g1', 'g2', 'g3'].map(id => estado(r, id))).toEqual(['cheio', 'cheio', 'cheio']);
   });
 
-  it('ao trocar de aba, a nova aba é medida e ajustada à largura atual', () => {
+  it('ao trocar de aba, a nova aba é medida e ajustada à largura atual (no próximo quadro)', async () => {
     const r = montar(abas([{
       id: 'editar',
       rotulo: 'Editar',
@@ -178,6 +181,7 @@ describe('<ui-ribbon> responsivo — degradê progressivo por largura', () => {
     }]));
     larguraPainel = 300; // dois grupos de 200 não cabem
     r.selecionarAba('editar');
+    await proximoQuadro();
     expect(['e1', 'e2'].map(id => estado(r, id))).not.toEqual(['cheio', 'cheio']);
   });
 
@@ -193,7 +197,7 @@ describe('<ui-ribbon> responsivo — degradê progressivo por largura', () => {
     expect(spy.mock.calls[0][0].detail.id).toBe('c1');
   });
 
-  it('atualizarItem que muda a aparência (rótulo) refaz a medição', () => {
+  it('atualizarItem que muda a aparência (rótulo) refaz a medição (no próximo quadro)', async () => {
     const r = montar();
     larguraPainel = 500;
     redimensionar();
@@ -201,19 +205,21 @@ describe('<ui-ribbon> responsivo — degradê progressivo por largura', () => {
     larguraGrupo.cheio = 300; // o novo rótulo alargou os grupos (simulado)
     try {
       r.atualizarItem('a1', { rotulo: 'Colar tudo e manter formatação' });
+      await proximoQuadro();
       expect(estado(r, 'g1')).not.toBe('cheio');
     } finally {
       larguraGrupo.cheio = 200;
     }
   });
 
-  it('atributo compacto invalida a medição e reajusta', () => {
+  it('atributo compacto invalida a medição e reajusta (no próximo quadro)', async () => {
     const r = montar();
     larguraPainel = 500;
     redimensionar();
     larguraGrupo.cheio = 120; // modo compacto estreita os grupos (simulado)
     try {
       r.setAttribute('compacto', '');
+      await proximoQuadro();
       expect(['g1', 'g2', 'g3'].map(id => estado(r, id))).toEqual(['cheio', 'cheio', 'cheio']);
     } finally {
       larguraGrupo.cheio = 200;
@@ -329,7 +335,7 @@ describe('<ui-ribbon> recolher-abaixo — recolhimento automático em tela estre
 });
 
 describe('<ui-ribbon> abas — aba ativa sempre visível', () => {
-  it('ao selecionar uma aba fora da área visível, a lista de abas rola até ela', () => {
+  it('ao selecionar uma aba fora da área visível, a lista de abas rola até ela', async () => {
     const muitas: RibbonAba[] = Array.from({ length: 12 }, (_, i) => ({
       id: `t${i}`, rotulo: `Aba ${i}`, grupos: [{ id: `g${i}`, rotulo: 'G', itens: [{ id: `i${i}`, rotulo: 'I' }] }]
     }));
@@ -348,10 +354,12 @@ describe('<ui-ribbon> abas — aba ativa sempre visível', () => {
       return original.call(this);
     });
     r.selecionarAba('t9');
+    await proximoQuadro();
     // aba 9: início 900, fim 990; com margem 8 → 998 - 300 = 698
     expect(lista.scrollLeft).toBe(698);
     // voltar a uma aba à esquerda rola de volta
     r.selecionarAba('t0');
+    await proximoQuadro();
     expect(lista.scrollLeft).toBe(0);
   });
 });
@@ -453,5 +461,137 @@ describe('<ui-ribbon> abas — menu "mais abas" quando a lista transborda', () =
     botao(r).click();
     expect(r.shadowRoot!.querySelector('.ui-ferr-menu img')).toBeNull();
     expect(r.shadowRoot!.querySelector('.ui-ferr-menu__item')!.textContent).toContain('<img');
+  });
+});
+
+describe('<ui-ribbon> desempenho — medida juntada por quadro (regressão: 300–500 ms por seleção em página pesada)', () => {
+  type ComMedida = { medirGrupos(aba: RibbonAba): { mediu: boolean } };
+  /** Conta as medições reais (desenho dos 3 níveis + leitura de offsetWidth), ignorando as servidas do cache. */
+  const contarMedidas = () => {
+    const spy = vi.spyOn(UIRibbon.prototype as unknown as ComMedida, 'medirGrupos');
+    return () => spy.mock.results.filter(r => r.type === 'return' && (r.value as { mediu: boolean }).mediu).length;
+  };
+  const comEditar = () => abas([{
+    id: 'editar',
+    rotulo: 'Editar',
+    grupos: [
+      { id: 'e1', rotulo: 'Uno', itens: [{ id: 'e1a', rotulo: 'A', icone: 'a', filhos: [{ id: 'e1a-1', rotulo: 'Sub' }] }] },
+      { id: 'e2', rotulo: 'Duo', itens: [{ id: 'e2a', rotulo: 'B', icone: 'b' }] }
+    ]
+  }]);
+
+  it('parcial igual ao item atual (rótulo/ícone/filhos por valor) não re-renderiza nem mede de novo', async () => {
+    const r = montar(comEditar());
+    await proximoQuadro();
+    const g1 = grupo(r, 'g1');
+    const medidas = contarMedidas();
+    r.atualizarItem('a1', { id: 'a1', rotulo: 'Colar', icone: 'colar', disabled: undefined, filhos: undefined });
+    expect(grupo(r, 'g1')).toBe(g1); // painel não foi recriado
+    r.selecionarAba('editar');
+    await proximoQuadro();
+    const m0 = medidas();
+    // filhos é um array novo, mas com o mesmo valor
+    r.atualizarItem('e1a', { rotulo: 'A', icone: 'a', filhos: [{ id: 'e1a-1', rotulo: 'Sub' }] });
+    await proximoQuadro();
+    expect(medidas()).toBe(m0);
+  });
+
+  it('só disabled mudou (item completo enviado): caminho barato, sem medida nem recriar o painel', async () => {
+    const r = montar();
+    await proximoQuadro();
+    const medidas = contarMedidas();
+    const g1 = grupo(r, 'g1');
+    r.atualizarItem('a1', { rotulo: 'Colar', icone: 'colar', disabled: true });
+    await proximoQuadro();
+    expect(medidas()).toBe(0);
+    expect(grupo(r, 'g1')).toBe(g1);
+    expect(r.shadowRoot!.querySelector<HTMLButtonElement>('.ui-ferr-btn[data-id="a1"]')!.disabled).toBe(true);
+  });
+
+  it('18 atualizarItem seguidos (3 com rótulo/ícone/filhos iguais) + selecionarAba fazem no máximo uma medida', async () => {
+    const r = montar(comEditar());
+    await proximoQuadro();
+    const medidas = contarMedidas();
+    const ids = ['a1', 'a2', 'b1', 'b2', 'c1'];
+    for (let i = 0; i < 15; i++) r.atualizarItem(ids[i % ids.length], { disabled: i % 2 === 0 });
+    r.atualizarItem('a1', { disabled: false, rotulo: 'Colar', icone: 'colar' });
+    r.atualizarItem('e1a', { disabled: false, rotulo: 'A', icone: 'a', filhos: [{ id: 'e1a-1', rotulo: 'Sub' }] });
+    r.atualizarItem('e2a', { disabled: false, rotulo: 'B', icone: 'b' });
+    r.selecionarAba('editar');
+    expect(medidas()).toBe(0); // nada de medir na hora
+    await proximoQuadro();
+    expect(medidas()).toBeLessThanOrEqual(1);
+  });
+
+  it('várias mudanças reais seguidas (rótulos + compacto + troca de aba) geram uma única medida no quadro', async () => {
+    const r = montar(comEditar());
+    await proximoQuadro();
+    const medidas = contarMedidas();
+    r.atualizarItem('a1', { rotulo: 'Colar especial' });
+    r.atualizarItem('b1', { icone: 'outro' });
+    r.atualizarItem('e1a', { filhos: [{ id: 'e1a-1', rotulo: 'Sub' }, { id: 'e1a-2', rotulo: 'Outro' }] });
+    r.setAttribute('compacto', '');
+    r.selecionarAba('editar');
+    r.selecionarAba('inicio');
+    expect(medidas()).toBe(0);
+    await proximoQuadro();
+    expect(medidas()).toBe(1);
+    await proximoQuadro(); // nada pendente: não mede de novo
+    expect(medidas()).toBe(1);
+  });
+
+  it('voltar a uma aba já medida com a mesma largura reaproveita o cache e já monta nos níveis certos', async () => {
+    const r = montar(comEditar());
+    larguraPainel = 500;
+    redimensionar();
+    expect(['g1', 'g2', 'g3'].map(id => estado(r, id))).toEqual(['cheio', 'reduzido', 'reduzido']);
+    r.selecionarAba('editar');
+    await proximoQuadro();
+    const medidas = contarMedidas();
+    r.selecionarAba('inicio');
+    // antes do quadro já está no degradê certo (sem piscar cheio)
+    expect(['g1', 'g2', 'g3'].map(id => estado(r, id))).toEqual(['cheio', 'reduzido', 'reduzido']);
+    await proximoQuadro();
+    expect(medidas()).toBe(0);
+    expect(['g1', 'g2', 'g3'].map(id => estado(r, id))).toEqual(['cheio', 'reduzido', 'reduzido']);
+  });
+
+  it('item alterado em outra aba invalida só a medida daquela aba', async () => {
+    const r = montar(comEditar());
+    await proximoQuadro();
+    r.selecionarAba('editar');
+    await proximoQuadro();
+    r.selecionarAba('inicio');
+    await proximoQuadro();
+    const medidas = contarMedidas();
+    r.atualizarItem('e2a', { rotulo: 'B bem mais longo' });
+    await proximoQuadro();
+    expect(medidas()).toBe(0); // a aba ativa não mudou
+    r.selecionarAba('editar');
+    await proximoQuadro();
+    expect(medidas()).toBe(1);
+  });
+
+  it('foco preservado: botão focado continua focado após mudança real e a medida do quadro', async () => {
+    const r = montar();
+    await proximoQuadro();
+    r.shadowRoot!.querySelector<HTMLButtonElement>('.ui-ferr-btn[data-id="b1"]')!.focus();
+    r.atualizarItem('b1', { rotulo: 'Negrito forte' });
+    await proximoQuadro();
+    expect((r.shadowRoot!.activeElement as HTMLElement | null)?.dataset.id).toBe('b1');
+  });
+
+  it('desconectar com quadro pendente cancela a medida; parcial hostil não quebra', async () => {
+    const r = montar();
+    await proximoQuadro();
+    const medidas = contarMedidas();
+    r.atualizarItem('a1', { rotulo: 'X' });
+    r.remove();
+    await proximoQuadro();
+    expect(medidas()).toBe(0);
+    document.body.appendChild(r);
+    expect(() => r.atualizarItem('a1', null as unknown as object)).not.toThrow();
+    expect(() => r.atualizarItem('a1', { filhos: 'lixo' as unknown as [] })).not.toThrow();
+    await proximoQuadro();
   });
 });

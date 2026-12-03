@@ -1,5 +1,14 @@
 # Changelog
 
+## Não publicado
+
+### `<ui-ribbon>`: fim do layout thrashing ao selecionar/limpar seleção
+
+- **`atualizarItem` compara por valor:** só as chaves que mudaram de fato contam (`filhos` e `icone` por valor, lógica pura em `ribbon-atualizacao.ts`). Mandar o item inteiro quando só `disabled`/`ativo` mudou volta ao caminho barato (sem recriar o painel nem medir). Parcial igual ao atual não faz nada.
+- **Medida juntada por quadro:** a medição dos grupos (desenho nos 3 níveis + `offsetWidth`) e as leituras de layout das abas (`scrollWidth`, `clientWidth`, `getBoundingClientRect`) saem de `atualizarItem`, `selecionarAba`, `abas`, `compacto` e `definirAbaVisivel` e rodam uma vez só no próximo `requestAnimationFrame`, lendo tudo antes de escrever. Muitas chamadas seguidas geram uma medida. O `ResizeObserver` resolve na hora o que estiver pendente.
+- **Cache de medidas por aba:** voltar a uma aba já medida, com a mesma largura, não mede de novo e já monta nos níveis certos. Mudar rótulo/ícone de um item invalida só a aba dele.
+- **Mudança de comportamento:** o degradê, a rolagem até a aba ativa e o botão "mais abas" passam a se ajustar no quadro seguinte à chamada (antes do pintar), não mais de forma síncrona. Testes que leem esse estado logo após `selecionarAba`/`atualizarItem` devem esperar um `requestAnimationFrame`.
+
 ## 2.28.2 — 2026-12-02
 
 > No app: `npm install @thibezer/ui-components-kit@2.28.2`.
