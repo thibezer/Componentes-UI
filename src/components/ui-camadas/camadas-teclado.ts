@@ -8,7 +8,8 @@ import { ListenerBag } from '../../core/listener-bag';
 import { focoEmCampoDeTexto } from '../../core/alvo-digitavel';
 import { CamadasHostCompleto } from './camadas-host';
 import { buscarPorAtributo } from './camadas-utils';
-import { obterIdsVisiveisFeicoes } from './camadas-selecao';
+import { idsVisiveisNoHost } from './camadas-selecao-api';
+import { chaveDaLinha } from './camadas-janela-dom';
 
 const SEL_CONTROLES = '[role="button"][tabindex]';
 const SEL_LINHAS = '[data-layer-row], [data-feat-row]';
@@ -29,6 +30,32 @@ function linhasNavegaveis(corpo: HTMLElement): HTMLElement[] {
     const filhos = linha.closest<HTMLElement>('.ui-children-container');
     return !(filhos && filhos.style.display === 'none') && !linha.classList.contains('ui-search-hidden');
   });
+}
+
+/**
+ * Linhas navegáveis a partir da linha `alvo`: pelo modelo (a ordem da tela, incluindo linhas que a lista virtual
+ * deixou fora do DOM, criadas sob demanda) ou, sem modelo, pelas linhas do DOM.
+ */
+interface Navegacao {
+  indice: number;
+  total: number;
+  linhaEm(i: number): HTMLElement | undefined;
+}
+
+function criarNavegacao(host: CamadasHostCompleto, corpo: HTMLElement, alvo: HTMLElement): Navegacao {
+  const ordem = host.ordemLinhasNavegaveis?.() ?? null;
+  const chave = chaveDaLinha(alvo);
+  const indice = ordem && chave ? ordem.indexOf(chave) : -1;
+  if (ordem && indice !== -1 && host.garantirLinhaRenderizada) {
+    const garantir = host.garantirLinhaRenderizada.bind(host);
+    return {
+      indice,
+      total: ordem.length,
+      linhaEm: (i) => (i >= 0 && i < ordem.length ? garantir(ordem[i]) ?? undefined : undefined)
+    };
+  }
+  const linhas = linhasNavegaveis(corpo);
+  return { indice: linhas.indexOf(alvo), total: linhas.length, linhaEm: (i) => linhas[i] };
 }
 
 function focarLinha(corpo: HTMLElement, alvo: HTMLElement | undefined): void {
@@ -82,8 +109,17 @@ function aoPressionarTeclaNoCorpo(
   shadow: ShadowRoot,
   e: KeyboardEvent
 ): void {
-  const alvo = e.composedPath()[0];
-  if (!(alvo instanceof HTMLElement) || ehCampoDeTexto(alvo)) return;
+  const origem = e.composedPath()[0];
+  if (!(origem instanceof HTMLElement) || ehCampoDeTexto(origem)) return;
+  let alvo: HTMLElement = origem;
+
+  // Foco na própria árvore (a linha focada saiu da janela virtual): as teclas continuam da linha lembrada
+  if (alvo.id === 'ui-layer-tree-mount' && host.chaveLinhaFocada && host.garantirLinhaRenderizada) {
+    const lembrada = host.garantirLinhaRenderizada(host.chaveLinhaFocada);
+    if (!lembrada) return;
+    lembrada.focus({ preventScroll: true });
+    alvo = lembrada;
+  }
 
   // Controles-ícone (olho, cadeado, chevron, target, cards de mapa base) ativam com Enter/Espaço
   if ((e.key === 'Enter' || e.key === ' ') && alvo.matches(SEL_CONTROLES)) {
@@ -93,8 +129,11 @@ function aoPressionarTeclaNoCorpo(
   }
 
   if (!alvo.matches(SEL_LINHAS)) return;
-  const linhas = linhasNavegaveis(corpo);
-  const idx = linhas.indexOf(alvo);
+  const linhaAtual = alvo;
+  // Só as teclas de navegação percorrem a ordem da árvore (pode ter milhares de linhas fora do DOM)
+  const ehNavegacao = ['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowRight'].includes(e.key);
+  const nav = ehNavegacao ? criarNavegacao(host, corpo, linhaAtual) : null;
+  const idx = nav ? nav.indice : -1;
 
   // Atalho F2: renomeação inline na linha focada
   if (e.key === 'F2') {
@@ -115,15 +154,7 @@ function aoPressionarTeclaNoCorpo(
   // Atalho Ctrl+A / Cmd+A: seleciona todas as feições visíveis
   if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
     e.preventDefault();
-    const visiveis = obterIdsVisiveisFeicoes(
-      host.camadas,
-      host.feicoes,
-      host.expandedLayers,
-      host.searchQuery,
-      undefined,
-      host.expandedFeatureLimits,
-      host.ordemFilhosPorPai
-    );
+    const visiveis = idsVisiveisNoHost(host);
     if (visiveis.length > 0) {
       host.selecionarFeicoes(visiveis, true);
     }
@@ -143,32 +174,35 @@ function aoPressionarTeclaNoCorpo(
   switch (e.key) {
     case 'ArrowDown':
       e.preventDefault();
-      focarLinha(corpo, linhas[Math.min(linhas.length - 1, idx + 1)]);
+      if (nav) focarLinha(corpo, nav.linhaEm(Math.min(nav.total - 1, idx + 1)));
       break;
     case 'ArrowUp':
       e.preventDefault();
-      focarLinha(corpo, linhas[Math.max(0, idx - 1)]);
+      if (nav) focarLinha(corpo, nav.linhaEm(Math.max(0, idx - 1)));
       break;
     case 'Home':
       e.preventDefault();
-      focarLinha(corpo, linhas[0]);
+      if (nav) focarLinha(corpo, nav.linhaEm(0));
       break;
     case 'End':
       e.preventDefault();
-      focarLinha(corpo, linhas[linhas.length - 1]);
+      if (nav) focarLinha(corpo, nav.linhaEm(nav.total - 1));
       break;
     case 'ArrowRight': {
-      const layerId = alvo.getAttribute('data-layer-row');
-      if (!layerId) return;
-      const grupo = alvo.closest('.ui-layer-group');
+      const layerId = linhaAtual.getAttribute('data-layer-row');
+      if (!layerId || !nav) return;
+      const grupo = linhaAtual.closest('.ui-layer-group');
       const expandida = grupo?.getAttribute('aria-expanded') === 'true';
       if (!expandida) {
         e.preventDefault();
         buscarPorAtributo(shadow, 'data-layer-expand', layerId)?.click();
-      } else if (idx + 1 < linhas.length && grupo?.contains(linhas[idx + 1])) {
+      } else if (idx + 1 < nav.total) {
         // WAI-ARIA Treeview: numa camada já expandida, ArrowRight move o foco para o primeiro filho visível
-        e.preventDefault();
-        focarLinha(corpo, linhas[idx + 1]);
+        const proxima = nav.linhaEm(idx + 1);
+        if (proxima && grupo?.contains(proxima)) {
+          e.preventDefault();
+          focarLinha(corpo, proxima);
+        }
       }
       break;
     }
@@ -228,6 +262,8 @@ export function conectarTecladoEAcessibilidade(
     if (alvo instanceof HTMLElement && alvo.matches(SEL_LINHAS)) {
       corpo.querySelectorAll<HTMLElement>(SEL_LINHAS).forEach((l) => l.setAttribute('tabindex', '-1'));
       alvo.setAttribute('tabindex', '0');
+      // Lembrada mesmo que a lista virtual tire a linha do DOM ao rolar
+      host.chaveLinhaFocada = chaveDaLinha(alvo);
     }
   });
 }

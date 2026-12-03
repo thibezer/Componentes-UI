@@ -39,4 +39,14 @@ export interface CamadasHostCompleto extends UICamadasHost {
   colapsarTodas(): void;
   removerCamada(camadaId: string): void;
   sincronizarSelecaoDOM(): void;
+  /** Último plano da árvore (lista virtual): sem limite de linhas por camada quando `semLimite`. */
+  planoVirtual?: { readonly semLimite: boolean } | null;
+  /** Linha que recebeu o foco por último (`L:<camada>` / `F:<feição>`), mesmo fora da janela virtual. */
+  chaveLinhaFocada?: string | null;
+  /** Chaves das linhas navegáveis na ordem da tela, incluindo as que a lista virtual deixou fora do DOM. */
+  ordemLinhasNavegaveis?(): string[] | null;
+  /** A linha da chave, criada (rolando até ela) se estiver fora da janela virtual. */
+  garantirLinhaRenderizada?(chave: string): HTMLElement | null;
+  /** Cria/remove linhas de feição depois de expandir ou recolher uma camada no lugar. */
+  atualizarArvoreVirtual?(reestruturar?: boolean): void;
 }

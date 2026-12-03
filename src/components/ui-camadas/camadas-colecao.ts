@@ -61,6 +61,77 @@ export function achatarCamadas(
   return resultado;
 }
 
+/** Mudanças de feições acumuladas num `emLote` (conjuntos próprios, alterados no lugar). */
+export interface MudancaFeicoesAcumulada extends MudancaFeicoes {
+  camadas: Set<string> | 'todas';
+  idsAlterados: Set<string>;
+}
+
+/**
+ * Junta a mudança `b` ao acumulado do `emLote` (a atualização por diferença do fim do lote refaz a união das
+ * camadas e das linhas alteradas). O acumulado é criado na primeira chamada e depois alterado no lugar, para
+ * milhares de mutações no mesmo lote custarem O(total) e não O(n²). `b` nunca é alterada.
+ */
+export function mesclarMudancasFeicoes(
+  acumulado: MudancaFeicoesAcumulada | null,
+  b: MudancaFeicoes
+): MudancaFeicoesAcumulada {
+  const acc: MudancaFeicoesAcumulada = acumulado ?? { camadas: new Set<string>(), idsAlterados: new Set<string>(), selecaoAfetada: false };
+  if (b.camadas === 'todas') acc.camadas = 'todas';
+  else if (acc.camadas !== 'todas') for (const id of b.camadas) acc.camadas.add(id);
+  for (const id of b.idsAlterados) acc.idsAlterados.add(id);
+  acc.selecaoAfetada = acc.selecaoAfetada || b.selecaoAfetada;
+  return acc;
+}
+
+/**
+ * Índice id → posição em `host.feicoes`, para `adicionarFeicao`/`atualizarFeicao` em laço não custarem O(F) cada.
+ * Fica atrelado ao array (que é público e pode ser trocado ou mexido por fora): se o tamanho mudou ou a posição
+ * não confere mais, o índice é refeito, então nunca devolve uma posição errada. Com o mesmo tamanho, um id
+ * ausente do índice é dado como ausente (as operações do painel que mexem no array no lugar, como reordenar,
+ * não trazem ids novos).
+ */
+const indicesFeicoes = new WeakMap<FeicaoItem[], { tamanho: number; posicoes: Map<string, number> }>();
+
+function indexarFeicoes(feicoes: FeicaoItem[]): Map<string, number> {
+  const posicoes = new Map<string, number>();
+  for (let i = 0; i < feicoes.length; i++) {
+    const f = feicoes[i];
+    if (f && f.id && !posicoes.has(f.id)) posicoes.set(f.id, i);
+  }
+  indicesFeicoes.set(feicoes, { tamanho: feicoes.length, posicoes });
+  return posicoes;
+}
+
+/** `true` quando o índice da lista (ainda válido) já prova que nenhum id se repete. Barato: não varre a lista. */
+export function idsSabidamenteUnicos(feicoes: FeicaoItem[]): boolean {
+  const cache = Array.isArray(feicoes) ? indicesFeicoes.get(feicoes) : undefined;
+  return cache !== undefined && cache.tamanho === feicoes.length && cache.posicoes.size === feicoes.length;
+}
+
+/** Posição da feição com o `id` em `feicoes`, ou -1. */
+export function posicaoDaFeicao(feicoes: FeicaoItem[], id: string): number {
+  if (!Array.isArray(feicoes)) return -1;
+  const cache = indicesFeicoes.get(feicoes);
+  const valido = cache !== undefined && cache.tamanho === feicoes.length;
+  const posicoes = valido ? cache.posicoes : indexarFeicoes(feicoes);
+  const i = posicoes.get(id);
+  if (i === undefined) return -1;
+  if (feicoes[i]?.id === id) return i;
+  if (!valido) return -1;
+  // Posição velha (o array foi reordenado no lugar): refaz o índice uma vez e confere de novo
+  const j = indexarFeicoes(feicoes).get(id);
+  return j !== undefined && feicoes[j]?.id === id ? j : -1;
+}
+
+/** Registra no índice a feição que acabou de entrar no fim do array (mantém o índice válido sem refazer). */
+function registrarFeicaoNoFim(feicoes: FeicaoItem[], id: string): void {
+  const cache = indicesFeicoes.get(feicoes);
+  if (!cache || cache.tamanho !== feicoes.length - 1) return;
+  if (!cache.posicoes.has(id)) cache.posicoes.set(id, feicoes.length - 1);
+  cache.tamanho = feicoes.length;
+}
+
 /** A âncora do Shift não pode apontar para uma feição que saiu da lista. */
 function soltarAncoraInvalida(host: HostColecao): void {
   const ancora = host.lastClickedFeatureId;
@@ -69,15 +140,17 @@ function soltarAncoraInvalida(host: HostColecao): void {
 
 function sanitizarListaFeicoes(feicoes: FeicaoItem[]): FeicaoItem[] {
   if (!Array.isArray(feicoes)) return [];
-  const vistas = new Set<string>();
+  // O mapa de ids vistos já é o índice id → posição da lista nova (posicaoDaFeicao o reaproveita)
+  const posicoes = new Map<string, number>();
   const validas: FeicaoItem[] = [];
   for (const f of feicoes) {
     if (!f || typeof f !== 'object' || !f.id) continue;
     const idStr = String(f.id);
-    if (vistas.has(idStr)) continue;
-    vistas.add(idStr);
+    if (posicoes.has(idStr)) continue;
+    posicoes.set(idStr, validas.length);
     validas.push({ ...f, id: idStr });
   }
+  indicesFeicoes.set(validas, { tamanho: validas.length, posicoes });
   return validas;
 }
 
@@ -140,10 +213,12 @@ export function definirCamadasNoHost(host: HostColecao, camadas: CamadaItem[], f
 
 /** Ids cuja linha precisa ser refeita ao trocar a lista: feições novas ou com algum campo exibido diferente. */
 function idsAlterados(antigas: FeicaoItem[], novas: FeicaoItem[]): Set<string> {
-  const porId = new Map(antigas.map((f) => [f.id, f]));
   const alterados = new Set<string>();
-  for (const f of novas) {
-    const antiga = porId.get(f.id);
+  for (let i = 0; i < novas.length; i++) {
+    const f = novas[i];
+    // Caminho comum: mesma ordem de antes, sem consultar o índice
+    const mesmaPosicao = antigas[i];
+    const antiga = mesmaPosicao && mesmaPosicao.id === f.id ? mesmaPosicao : antigas[posicaoDaFeicao(antigas, f.id)];
     if (!antiga || !mesmaLinhaFeicao(antiga, f)) alterados.add(f.id);
   }
   return alterados;
@@ -151,11 +226,16 @@ function idsAlterados(antigas: FeicaoItem[], novas: FeicaoItem[]): Set<string> {
 
 export function definirFeicoesNoHost(host: HostColecao, feicoes: FeicaoItem[]): void {
   const antigas = host.feicoes;
-  host.feicoes = sanitizarListaFeicoes(feicoes);
+  const novas = sanitizarListaFeicoes(feicoes);
+  host.feicoes = novas;
+  // Tudo por índice (O(1) por id): com 20 mil feições cada varredura extra pesa no emLote
+  const existe = (id: string | null | undefined): boolean => !!id && posicaoDaFeicao(novas, id) >= 0;
   const selecaoAntes = host.selectedFeatureIds.size;
-  removerSelecoesInvalidas(host.selectedFeatureIds, host.feicoes);
-  soltarAncoraInvalida(host);
-  if (host.editingFeatureId && !host.feicoes.some((f) => f.id === host.editingFeatureId)) {
+  for (const id of host.selectedFeatureIds) {
+    if (!existe(id)) host.selectedFeatureIds.delete(id);
+  }
+  if (host.lastClickedFeatureId && !existe(host.lastClickedFeatureId)) host.lastClickedFeatureId = null;
+  if (host.editingFeatureId && !existe(host.editingFeatureId)) {
     host.editingFeatureId = null;
   }
   host.solicitarAtualizacaoFeicoes({
@@ -224,11 +304,12 @@ export function removerCamadaNoHost(host: HostColecao, camadaId: string): void {
 
 export function adicionarFeicaoNoHost(host: HostColecao, feicao: FeicaoItem): void {
   if (!feicao || !feicao.id) return;
-  if (host.feicoes.some((f) => f.id === feicao.id)) {
+  if (posicaoDaFeicao(host.feicoes, feicao.id) !== -1) {
     console.warn(`[UI-Camadas] adicionarFeicao ignorado: já existe uma feição com id '${feicao.id}'.`);
     return;
   }
   host.feicoes.push({ ...feicao });
+  registrarFeicaoNoFim(host.feicoes, feicao.id);
   host.solicitarAtualizacaoFeicoes({
     camadas: new Set([feicao.layerId || '']),
     idsAlterados: new Set(),
@@ -238,7 +319,7 @@ export function adicionarFeicaoNoHost(host: HostColecao, feicao: FeicaoItem): vo
 
 export function atualizarFeicaoNoHost(host: HostColecao, feicaoAtualizada: FeicaoItem): void {
   if (!feicaoAtualizada || typeof feicaoAtualizada !== 'object' || !feicaoAtualizada.id) return;
-  const idx = host.feicoes.findIndex((f) => f.id === feicaoAtualizada.id);
+  const idx = posicaoDaFeicao(host.feicoes, feicaoAtualizada.id);
   if (idx !== -1) {
     const camadaAntes = host.feicoes[idx].layerId || '';
     host.feicoes[idx] = { ...host.feicoes[idx], ...feicaoAtualizada };

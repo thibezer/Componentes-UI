@@ -1358,6 +1358,17 @@
   opacity: 0.7;
 }
 
+/* Lista virtual: espaçadores ocupam a altura das linhas fora da janela (a barra de rolagem continua certa) */
+.ui-virtual-espaco {
+  display: block;
+  pointer-events: none;
+}
+
+/* Linha arrastada que saiu da janela: fica no DOM até o dragend, sem ocupar espaço */
+.ui-feat-row.ui-virtual-retida {
+  display: none !important;
+}
+
 /* Ocultação Rápida da Busca */
 .ui-search-hidden {
   display: none !important;

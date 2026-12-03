@@ -228,15 +228,21 @@ painel.colapsar(true);                            // dispara ui-colapso-alterado
 
 // Limpar dados salvos no LocalStorage
 painel.limparLembranca();
+
+// Lista virtual: rola até a linha da feição (false se ela não puder aparecer, ex.: camada recolhida)
+painel.rolarAteFeicao('lote-01');
+painel.rolarAteFeicao('lote-01', true); // expande a camada (e os grupos acima) se estiver recolhida
+// Recalcula a janela visível (após mudar o tamanho do painel por fora, sem ResizeObserver)
+painel.atualizarJanelaVirtual();
 ```
 
 ### Mutações de feição e desempenho
 
 `adicionarFeicao`, `atualizarFeicao`, `removerFeicao` e `definirFeicoes` atualizam o DOM **de forma síncrona** (na volta da chamada o painel já reflete a lista) e **cirúrgica**: só as linhas afetadas são criadas, trocadas ou removidas, junto com o chip de contagem da camada e dos grupos ancestrais, o círculo de seleção, o aviso "Exibindo X de Y", a linha "Camada vazia" e o rodapé. Foco, rolagem, `tabindex` das demais linhas e os listeners das linhas existentes não são tocados.
 
-O painel redesenha tudo (como antes) quando não consegue garantir o mesmo resultado: busca ativa, renomeação inline aberta, drawer da camada afetada aberto, feição com `layerId` que não existe nas camadas, ids repetidos na lista ou árvore ainda não desenhada. Camadas recolhidas e o limite de 80 linhas por camada são tratados no caminho incremental.
+O painel redesenha tudo (como antes) quando não consegue garantir o mesmo resultado: busca ativa, renomeação inline aberta, drawer da camada afetada aberto, feição com `layerId` que não existe nas camadas, ids repetidos na lista ou árvore ainda não desenhada. Camadas recolhidas e o limite de 80 linhas por camada (que só vale sem a lista virtual) são tratados no caminho incremental.
 
-> **Cargas grandes: use `emLote`.** O caminho incremental torna cada mutação barata (~1 ms com 5.000 feições), mas o custo de cada chamada ainda cresce com o tamanho da lista. Para importar milhares de feições de uma vez, agrupe-as: o DOM é refeito uma só vez ao fim. Números em [`docs/desempenho-feicoes.md`](../../../docs/desempenho-feicoes.md).
+> **Cargas grandes: use `emLote`.** O caminho incremental torna cada mutação barata (~1 ms com 5.000 feições), mas o custo de cada chamada ainda cresce com o tamanho da lista. Para importar milhares de feições de uma vez, agrupe-as: as mudanças do lote são somadas e aplicadas **por diff** uma só vez ao fim (só as linhas que mudaram são refeitas; mudanças em camadas no lote ainda refazem a árvore). Números em [`docs/desempenho-feicoes.md`](../../../docs/desempenho-feicoes.md).
 >
 > ```typescript
 > painel.emLote(() => {
@@ -245,6 +251,19 @@ O painel redesenha tudo (como antes) quando não consegue garantir o mesmo resul
 > // ou, para trocar a lista inteira:
 > painel.definirFeicoes(feicoes);
 > ```
+
+### Lista virtual (milhares de feições)
+
+Quando a árvore tem altura (layout real) e uma camada tem mais de 30 feições seguidas, só as linhas **visíveis + 4 de margem** vão para o DOM; espaçadores `.ui-virtual-espaco` ocupam a altura do resto, então a barra de rolagem continua certa. Com 20 mil feições em 5 camadas expandidas a árvore fica com cerca de 800 elementos (antes ~10.700).
+
+- **Sem limite de 80 linhas:** com a lista virtual o "Mostrar mais" some e todas as feições da camada ficam acessíveis pela rolagem (Shift+clique e Ctrl+A também alcançam todas). Sem altura o limite volta a valer.
+- **Camadas recolhidas** não criam linhas de feição; ao expandir, as linhas são criadas.
+- **Rolagem e redimensionamento** recalculam a janela num `requestAnimationFrame` (leituras de layout separadas das escritas).
+- **`selecionarFeicao`/`selecionarFeicoes`** rolam até a feição se nenhuma selecionada estiver visível, e a linha já aparece destacada. Se todas estiverem em camadas recolhidas, a camada da primeira (e os grupos acima) é expandida.
+- **Teclado** (setas, Home/End, Shift) navega pela ordem do modelo e cria a linha de destino quando ela está fora da janela. Se a linha focada sair da janela, o foco vai para a árvore e volta à linha ao navegar.
+- **Arraste:** a linha arrastada fica retida (oculta) até o `dragend`, mesmo se rolar para fora.
+- **Acessibilidade:** linhas e grupos recebem `aria-posinset`/`aria-setsize` com a posição real entre os irmãos.
+- A altura da linha é medida uma vez (por densidade). Sem layout (SSR, testes sem CSS) a lista é desenhada inteira, como antes.
 
 ---
 

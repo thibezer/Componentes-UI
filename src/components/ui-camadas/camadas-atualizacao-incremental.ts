@@ -17,37 +17,53 @@ import type {
 } from './tipos';
 import {
   construirHierarquiaCamadas,
+  calcularEstadoHerdado,
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
 import { LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
+import { idsSabidamenteUnicos } from './camadas-colecao';
 import {
-  criarContextoLinhaFeicao,
   renderizarAvisoTruncamento,
   renderizarChipContagem,
-  renderizarLinhaFeicao,
   renderizarLinhaVazia,
   textosAvisoTruncamento,
   tituloContagem
 } from './camadas-linha-feicao';
 import { aplicarContagemTarget, sincronizarRodapeDOM } from './camadas-sincronizacao-dom';
 import { escapeHtml } from './camadas-utils';
-import { calcularEstadoHerdado } from './camadas-hierarquia';
+import {
+  planejarArvore,
+  janelasDoContainerMudaram,
+  type EntradaEstrutura,
+  type PlanoArvore,
+  type ViewportVirtual
+} from './camadas-virtual';
+import {
+  filhoDireto,
+  mapearGrupos,
+  reconciliarContainer,
+  removerComEspaco,
+  type ContextoJanela,
+  type LigarElementos
+} from './camadas-janela-dom';
+
+export type { LigarElementos };
 
 /** O que a atualização incremental lê do painel. */
 export interface HostIncremental {
   camadas: CamadaItem[];
   feicoes: FeicaoItem[];
   selectedFeatureIds: Set<string>;
+  expandedLayers: ReadonlySet<string>;
   expandedFeatureLimits: ReadonlyMap<string, number>;
   editingLayerId: string | null;
   editingFeatureId: string | null;
   activeSettingsLayerId: string | null;
   searchQuery: string;
   ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>;
+  /** Plano da lista virtual em uso no DOM (atualizado aqui quando a atualização dá certo). */
+  planoVirtual?: PlanoArvore | null;
 }
-
-/** Liga os eventos dos elementos novos dentro de `raiz` (só deles: nunca religa linhas existentes). */
-export type LigarElementos = (raiz: ParentNode) => void;
 
 /**
  * Decide se a mutação pode ser aplicada só nas linhas afetadas. Função pura: qualquer dúvida sobre o que o
@@ -77,7 +93,7 @@ function indexarHierarquia(nodos: CamadaNodoHierarquico[], mapa = new Map<string
 }
 
 /** Mesma indexação do render completo: feições sem id são ignoradas e sem `layerId` ficam em `''`. */
-function agruparPorCamada(feicoes: FeicaoItem[]): Map<string, FeicaoItem[]> {
+export function agruparPorCamada(feicoes: FeicaoItem[]): Map<string, FeicaoItem[]> {
   const porCamada = new Map<string, FeicaoItem[]>();
   for (let i = 0; i < feicoes.length; i++) {
     const f = feicoes[i];
@@ -90,31 +106,20 @@ function agruparPorCamada(feicoes: FeicaoItem[]): Map<string, FeicaoItem[]> {
   return porCamada;
 }
 
-/** Percorre os filhos por `nextElementSibling` (O(1) por passo em qualquer DOM, ao contrário de `children[i]`). */
-function filhoDireto(pai: Element, classe: string): Element | null {
-  for (let el = pai.firstElementChild; el; el = el.nextElementSibling) {
-    if (el.classList.contains(classe)) return el;
-  }
-  return null;
-}
-
-/**
- * Grupos (`.ui-layer-group`) por id. Percorre apenas os filhos que são grupos e entra recursivamente
- * em seus containers (tolerando ordenação mista entre subcamadas e feições).
- */
-function mapearGrupos(arvore: Element): Map<string, Element> {
-  const grupos = new Map<string, Element>();
-  const visitar = (pai: Element): void => {
-    for (let filho = pai.firstElementChild; filho; filho = filho.nextElementSibling) {
-      if (!filho.classList.contains('ui-layer-group')) continue;
-      const id = filho.getAttribute('data-layer-id');
-      if (id !== null) grupos.set(id, filho);
-      const container = filhoDireto(filho, 'ui-children-container');
-      if (container) visitar(container);
-    }
+/** Entrada do plano sem busca (a busca ativa sempre cai no render completo). */
+export function entradaPlanoSemBusca(
+  host: HostIncremental,
+  hierarquia: CamadaNodoHierarquico[],
+  porCamada: ReadonlyMap<string, FeicaoItem[]>
+): EntradaEstrutura {
+  return {
+    hierarquia,
+    feicoesPorCamada: porCamada,
+    camadasVisiveis: null,
+    expandida: (id) => host.expandedLayers.has(id),
+    limite: (id) => host.expandedFeatureLimits.get(id) ?? LIMITE_FEICOES_POR_CAMADA,
+    ordemFilhosPorPai: host.ordemFilhosPorPai
   };
-  visitar(arvore);
-  return grupos;
 }
 
 function temIdsRepetidos(lista: FeicaoItem[] | undefined): boolean {
@@ -149,118 +154,46 @@ function paraElementos(html: string): { modelo: HTMLTemplateElement; elementos: 
   return { modelo, elementos: Array.from(modelo.content.children) };
 }
 
-/** Remove o elemento e o nó de texto só com espaço que o segue (resto da formatação do render completo). */
-function removerComEspaco(el: Element): void {
-  const proximo = el.nextSibling;
-  if (proximo && proximo.nodeType === 3 && !(proximo.textContent ?? '').trim()) proximo.parentNode?.removeChild(proximo);
-  el.remove();
-}
-
-/** Primeiro atributo `data-*` com valor: identifica o controle focado para devolver o foco (como o render completo). */
-function chaveDeFoco(el: Element | null, dentroDe: Element): { nome: string; valor: string } | null {
-  if (!el || !dentroDe.contains(el)) return null;
-  const attr = Array.from(el.attributes).find((a) => a.name.startsWith('data-') && a.value !== '');
-  return attr ? { nome: attr.name, valor: attr.value } : null;
-}
-
 interface ContextoAplicacao {
   host: HostIncremental;
-  shadow: ShadowRoot;
-  mudanca: MudancaFeicoes;
   porCamada: Map<string, FeicaoItem[]>;
   nodos: Map<string, CamadaNodoHierarquico>;
   grupos: Map<string, Element>;
-  herdado: ReturnType<typeof calcularEstadoHerdado> | null;
   ligar: LigarElementos;
 }
 
-/** Deixa as linhas de feição da camada iguais às do render completo: remove, refaz e insere só o que difere. */
-function reconciliarLinhas(ctx: ContextoAplicacao, camadaId: string): boolean {
-  const { host, shadow, mudanca } = ctx;
-  // Camada com ordem mista (subcamadas intercaladas com feições) cai no render completo para preservar posições
-  if (host.ordemFilhosPorPai?.get(camadaId)?.length) return false;
-  const grupo = ctx.grupos.get(camadaId);
-  const nodo = ctx.nodos.get(camadaId);
-  const container = grupo ? filhoDireto(grupo, 'ui-children-container') : null;
-  if (!grupo || !nodo || !container) return false;
-
-  const camada = nodo.camada;
-  const todas = ctx.porCamada.get(camadaId) ?? [];
-  const limite = host.expandedFeatureLimits.get(camadaId) ?? LIMITE_FEICOES_POR_CAMADA;
-  const visiveis = todas.slice(0, limite);
-  const desejados = new Set(visiveis.map((f) => f.id));
-
-  // 1. Linhas que sobraram (ou que precisam ser refeitas) saem; as demais são reaproveitadas
-  const atuais = new Map<string, Element>();
-  const refeitas = new Map<string, { tabindex: string | null; foco: { nome: string; valor: string } | null }>();
-  const ativo = shadow.activeElement;
-  let primeiroNaoGrupo: Element | null = null;
-  for (let filho = container.firstElementChild, proximo: Element | null; filho; filho = proximo) {
-    proximo = filho.nextElementSibling;
-    const fid = filho.getAttribute('data-feat-row');
-    if (fid === null) {
-      if (!primeiroNaoGrupo && !filho.classList.contains('ui-layer-group')) primeiroNaoGrupo = filho;
-      continue;
-    }
-    const refazer = mudanca.idsAlterados.has(fid) && desejados.has(fid) && !atuais.has(fid);
-    if (!desejados.has(fid) || atuais.has(fid) || refazer) {
-      if (refazer) refeitas.set(fid, { tabindex: filho.getAttribute('tabindex'), foco: chaveDeFoco(ativo, filho) });
-      removerComEspaco(filho);
-    } else {
-      atuais.set(fid, filho);
-      if (!primeiroNaoGrupo) primeiroNaoGrupo = filho;
-    }
+/**
+ * Reconcilia os containers indicados com o plano (linhas da janela, espaçadores e ARIA). Devolve `false` se
+ * algum não puder ser garantido. Usada pela rolagem e pela expansão (sem mutação de feições) e pelo caminho
+ * incremental (com `idsRefazer`).
+ */
+export function aplicarPlanoNosContainers(
+  ctx: ContextoJanela,
+  grupos: ReadonlyMap<string, Element>,
+  ids: Iterable<string>
+): boolean {
+  for (const id of ids) {
+    const cont = ctx.plano.estrutura.containers.get(id);
+    const grupo = grupos.get(id);
+    const container = grupo ? filhoDireto(grupo, 'ui-children-container') : null;
+    if (!cont || !container) return false;
+    if (!reconciliarContainer(ctx, container, cont)) return false;
   }
+  return true;
+}
 
-  // 2. Linhas que faltam são montadas de uma vez e ligadas ainda fora do DOM
-  const faltantes = visiveis.filter((f) => !atuais.has(f.id));
-  let novas: Element[] = [];
-  if (faltantes.length > 0) {
-    if (!ctx.herdado) ctx.herdado = calcularEstadoHerdado(host.camadas);
-    const ctxLinha = criarContextoLinhaFeicao(camada, nodo.depth, ctx.herdado.get(camadaId));
-    const html = faltantes
-      .map((f) =>
-        renderizarLinhaFeicao(f, ctxLinha, host.selectedFeatureIds.has(f.id), host.editingFeatureId === f.id)
-      )
-      .join('');
-    const { modelo, elementos } = paraElementos(html);
-    if (elementos.length !== faltantes.length) return false;
-    ctx.ligar(modelo.content);
-    novas = elementos;
-  }
-
-  // 3. Inserção na ordem de `host.feicoes`, antes do aviso e da linha vazia (que ficam sempre no fim)
-  let cursor: Element | null = primeiroNaoGrupo;
-  let proxima = 0;
-  const inseridas = new Map<string, Element>();
-  for (const f of visiveis) {
-    const existente = atuais.get(f.id);
-    if (existente) {
-      if (existente === cursor) cursor = existente.nextElementSibling;
-      else container.insertBefore(existente, cursor);
-    } else {
-      const nova = novas[proxima++];
-      container.insertBefore(nova, cursor);
-      inseridas.set(f.id, nova);
+/** Containers cujo conteúdo muda entre o plano anterior e o novo (janela, exibição ou virtualização). */
+export function containersComJanelaAlterada(antes: PlanoArvore | null | undefined, depois: PlanoArvore): string[] {
+  const ids: string[] = [];
+  depois.estrutura.containers.forEach((cont, id) => {
+    const anterior = antes?.estrutura.containers.get(id);
+    if (!antes || !anterior || anterior.exibido !== cont.exibido) {
+      ids.push(id);
+      return;
     }
-  }
-
-  // 4. Linhas refeitas herdam o tabindex (roving) e o foco da linha que substituíram
-  refeitas.forEach((antes, fid) => {
-    const nova = inseridas.get(fid) as HTMLElement | undefined;
-    if (!nova) return;
-    if (antes.tabindex !== null) nova.setAttribute('tabindex', antes.tabindex);
-    if (!antes.foco) return;
-    const alvo =
-      nova.getAttribute(antes.foco.nome) === antes.foco.valor
-        ? nova
-        : Array.from(nova.querySelectorAll<HTMLElement>(`[${antes.foco.nome}]`)).find(
-            (n) => n.getAttribute(antes.foco!.nome) === antes.foco!.valor
-          );
-    (alvo as HTMLElement | undefined)?.focus({ preventScroll: true });
+    if (janelasDoContainerMudaram(cont, antes.janelas, depois.janelas)) ids.push(id);
   });
-
-  return atualizarAvisoELinhaVazia(ctx, container, nodo, limite, todas.length);
+  return ids;
 }
 
 /** Aviso "Exibindo X de Y" e linha "Camada vazia": existem conforme o total de feições da camada. */
@@ -368,20 +301,24 @@ function atualizarResumoCamada(ctx: ContextoAplicacao, camadaId: string): boolea
 }
 
 /**
- * Aplica a mudança de feições só nas linhas afetadas. Devolve `false` quando não pôde garantir o mesmo
- * resultado do render completo (o chamador então redesenha o painel inteiro, o que também corrige o DOM).
+ * Aplica a mudança de feições só nas linhas afetadas (e nas janelas virtuais que a mudança deslocou). Devolve
+ * `false` quando não pôde garantir o mesmo resultado do render completo (o chamador então redesenha o painel
+ * inteiro, o que também corrige o DOM). `contexto` recebe o resultado (para o foco perdido, por exemplo).
  */
 export function tentarAtualizacaoIncremental(
   host: HostIncremental,
   shadow: ShadowRoot,
   mudanca: MudancaFeicoes,
-  ligar: LigarElementos
+  ligar: LigarElementos,
+  viewport: ViewportVirtual | null = null,
+  contexto?: { focoPerdido?: boolean; tabulavelRemovida?: boolean }
 ): boolean {
   // Lista plana (sem camadas): feições ficam na raiz da árvore; cai no render completo
   if (host.camadas.length === 0) return false;
 
   const arvore = shadow.getElementById('ui-layer-tree-mount');
-  const nodos = indexarHierarquia(construirHierarquiaCamadas(host.camadas));
+  const hierarquia = construirHierarquiaCamadas(host.camadas);
+  const nodos = indexarHierarquia(hierarquia);
   const grupos = arvore ? mapearGrupos(arvore) : new Map<string, Element>();
   const porCamada = agruparPorCamada(host.feicoes);
   const afetadas = mudanca.camadas === 'todas' ? Array.from(nodos.keys()) : Array.from(mudanca.camadas);
@@ -396,27 +333,45 @@ export function tentarAtualizacaoIncremental(
     buscaAtiva: (host.searchQuery || '').trim() !== '',
     editandoCamada: host.editingLayerId !== null,
     editandoFeicao: host.editingFeatureId !== null,
-    idsDuplicados: afetadas.some((id) => temIdsRepetidos(porCamada.get(id))),
+    // A lista saneada já vem com índice de ids únicos; só listas sem índice são varridas
+    idsDuplicados: !idsSabidamenteUnicos(host.feicoes) && afetadas.some((id) => temIdsRepetidos(porCamada.get(id))),
     camadasAfetadas: situacoes
   });
   if (!decisao.incremental) return false;
 
-  const ctx: ContextoAplicacao = {
-    host,
+  const plano = planejarArvore(entradaPlanoSemBusca(host, hierarquia, porCamada), viewport, host.activeSettingsLayerId);
+  let herdado: ReturnType<typeof calcularEstadoHerdado> | null = null;
+  const ctxJanela: ContextoJanela = {
     shadow,
-    mudanca,
-    porCamada,
-    nodos,
-    grupos,
-    herdado: null,
+    plano,
+    selecionadas: host.selectedFeatureIds,
+    editandoFeicaoId: host.editingFeatureId,
+    herdado: () => (herdado ??= calcularEstadoHerdado(host.camadas)),
+    idsRefazer: mudanca.idsAlterados,
     ligar
   };
+  // Camadas afetadas e as que a mudança deslocou (a janela virtual de quem está abaixo anda junto)
+  const alvos = new Set<string>(afetadas);
+  for (const id of containersComJanelaAlterada(host.planoVirtual, plano)) alvos.add(id);
+  if (!aplicarPlanoNosContainers(ctxJanela, grupos, alvos)) return false;
+  if (contexto) {
+    if (ctxJanela.focoPerdido) contexto.focoPerdido = true;
+    if (ctxJanela.tabulavelRemovida) contexto.tabulavelRemovida = true;
+  }
+
+  const ctx: ContextoAplicacao = { host, porCamada, nodos, grupos, ligar };
   for (const id of afetadas) {
-    if (!reconciliarLinhas(ctx, id)) return false;
+    const cont = plano.estrutura.containers.get(id);
+    const nodo = nodos.get(id);
+    const grupo = grupos.get(id);
+    const container = grupo ? filhoDireto(grupo, 'ui-children-container') : null;
+    if (!cont || !nodo || !container) return false;
+    if (!atualizarAvisoELinhaVazia(ctx, container, nodo, cont.limite, cont.totalFeicoes)) return false;
   }
   for (const id of comAncestrais(afetadas, host.camadas)) {
     if (!atualizarResumoCamada(ctx, id)) return false;
   }
+  host.planoVirtual = plano;
   if (mudanca.selecaoAfetada || host.selectedFeatureIds.size > 0) sincronizarRodapeDOM(host, shadow);
   return true;
 }

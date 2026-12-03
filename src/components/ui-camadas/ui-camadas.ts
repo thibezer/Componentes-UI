@@ -15,7 +15,22 @@ import {
   AbaPainelCamadas,
   MudancaFeicoes
 } from './tipos';
-import { renderizarPainel, renderizarFeicoesIncremental } from './camadas-render';
+import {
+  renderizarPainel,
+  renderizarFeicoesIncremental,
+  atualizarJanelaVirtual,
+  type ResultadoParcial
+} from './camadas-render';
+import {
+  ALTURA_LINHA_PADRAO,
+  chavesLinhasNavegaveis,
+  scrollParaRevelar,
+  topoDaFeicao,
+  type PlanoArvore,
+  type ViewportVirtual
+} from './camadas-virtual';
+import { garantirLinhaTabulavel, linhaPorChave } from './camadas-janela-dom';
+import { mesclarMudancasFeicoes, posicaoDaFeicao, type MudancaFeicoesAcumulada } from './camadas-colecao';
 import { MAPAS_BASE_PADRAO, nomeDoMapaBase } from './camadas-mapas-base';
 import { CamadasDragDropManager } from './camadas-drag-drop';
 import { CamadasHostCompleto } from './camadas-host';
@@ -85,6 +100,18 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   private renderPendente = false;
   /** Mudança de feições à espera do `render()` (consumida nele): permite atualizar só as linhas afetadas. */
   private mudancaFeicoes: MudancaFeicoes | null = null;
+  /** Dentro de `emLote`: alguma mutação exige o render completo (camadas, expansão, busca…). */
+  private loteExigeCompleto = false;
+  /** Dentro de `emLote`: mudanças de feições acumuladas, aplicadas por diferença no fim do lote. */
+  private loteMudanca: MudancaFeicoesAcumulada | null = null;
+  /** Última área visível lida da árvore (lida em quadro de animação, nunca no meio das escritas). */
+  private viewport: ViewportVirtual | null = null;
+  private alturaLinhaMedida: number | null = null;
+  private quadroJanela: number | null = null;
+  /** @internal Plano da lista virtual em uso no DOM (o que cada container mostra e a janela de cada corrida). */
+  public planoVirtual: PlanoArvore | null = null;
+  /** @internal Linha que recebeu o foco por último (`L:<camada>` / `F:<feição>`), mesmo fora da janela virtual. */
+  public chaveLinhaFocada: string | null = null;
   /** Painéis conectados sem `id` nem `storage-key`: dividem a mesma chave de persistência. */
   private static instanciasChavePadrao = new Set<UICamadas>();
   /** @internal */
@@ -207,11 +234,16 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     }
     if (typeof ResizeObserver !== 'undefined') {
       this.bordaResizeObserver?.disconnect();
-      this.bordaResizeObserver = new ResizeObserver(() => this.atualizarBordaCanvas());
+      this.bordaResizeObserver = new ResizeObserver(() => {
+        this.atualizarBordaCanvas();
+        this.agendarJanelaVirtual();
+      });
       this.bordaResizeObserver.observe(this);
     }
     this.render();
     this.conectarEventosGerais();
+    // `scroll` não borbulha: a captura no corpo pega a rolagem da árvore, que é recriada a cada render completo
+    this.listeners.add(this.corpoElement, 'scroll', () => this.agendarJanelaVirtual(), { capture: true, passive: true });
     conectarTecladoEAcessibilidade(this, this, this.shadow, this.corpoElement, this.listeners);
 
     // A partir daqui os atributos já foram lidos: é seguro gravar no storage com a chave correta
@@ -222,6 +254,8 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   disconnectedCallback() {
     this.conectado = false;
     UICamadas.instanciasChavePadrao.delete(this);
+    if (this.quadroJanela !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.quadroJanela);
+    this.quadroJanela = null;
     this.bordaResizeObserver?.disconnect();
     this.bordaResizeObserver = null;
     this.resizerController?.destruir();
@@ -246,6 +280,8 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
       this.sincronizarCamadaAtivaDOM();
       this.salvarLembrancaEstado();
     } else if (name === 'densidade') {
+      this.alturaLinhaMedida = null;
+      this.agendarJanelaVirtual();
       this.salvarLembrancaEstado();
     } else if (name === 'mapa-base-ativo') {
       if (newVal) this.marcarMapaBaseAtivoNoDOM(newVal);
@@ -600,6 +636,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     removerFeicaoNoHost(this, feicaoId);
   }
 
+  /** Seleciona uma feição; se a linha dela estiver fora da área visível da árvore, rola até ela. */
   public selecionarFeicao(
     feicaoId: string,
     acumular = false,
@@ -607,10 +644,190 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     emitirEvento = false
   ): void {
     selecionarFeicaoNoHost(this, feicaoId, acumular, intervalo, emitirEvento);
+    if (this.selectedFeatureIds.has(feicaoId)) this.revelarSelecao([feicaoId]);
   }
 
+  /**
+   * Substitui a seleção. Se nenhuma das feições estiver na área visível da árvore, rola até a primeira delas
+   * (na ordem da árvore) e a destaca, mesmo que a lista virtual ainda não tenha criado a linha.
+   */
   public selecionarFeicoes(ids: string[], emitirEvento = false): void {
     selecionarFeicoesNoHost(this, ids, emitirEvento);
+    if (Array.isArray(ids)) this.revelarSelecao(ids);
+  }
+
+  /**
+   * Rola a árvore até a linha da feição (centralizada, se estava fora da tela) e garante que ela esteja no DOM.
+   * Com `expandir = true`, expande a camada da feição (e os grupos acima dela) se estiverem recolhidos.
+   * Devolve `false` se a feição não tem linha na tela (não existe, camada recolhida sem `expandir`,
+   * além do "Mostrar mais" quando a árvore não tem altura).
+   */
+  public rolarAteFeicao(feicaoId: string, expandir = false): boolean {
+    if (!this.planoVirtual || typeof feicaoId !== 'string' || !feicaoId) return false;
+    if (expandir && topoDaFeicao(this.planoVirtual, feicaoId) === null) this.expandirAteFeicao(feicaoId);
+    const plano = this.planoVirtual;
+    if (!plano) return false;
+    const topo = topoDaFeicao(plano, feicaoId);
+    if (topo === null) return false;
+    const arvore = this.shadow.getElementById('ui-layer-tree-mount');
+    if (!arvore) return false;
+    const viewport = this.lerViewport();
+    this.viewport = viewport;
+    if (viewport) {
+      const alvo = scrollParaRevelar(topo, plano.alturaLinha, viewport.topo, viewport.altura);
+      if (alvo !== null) {
+        arvore.scrollTop = alvo;
+        // O navegador limita o scrollTop ao conteúdo: guarda o valor efetivo
+        this.viewport = { ...viewport, topo: Number.isFinite(arvore.scrollTop) ? arvore.scrollTop : alvo };
+      }
+    }
+    this.aplicarJanelaVirtual(false);
+    return linhaPorChave(this.shadow, `F:${feicaoId}`) !== null;
+  }
+
+  /**
+   * Relê a área visível da árvore e cria/remove as linhas da janela virtual na hora (a rolagem e o
+   * redimensionamento já fazem isso sozinhos, no próximo quadro).
+   */
+  public atualizarJanelaVirtual(): void {
+    this.viewport = this.lerViewport();
+    this.aplicarJanelaVirtual(false);
+  }
+
+  /** @internal Expansão/recolhimento feito no lugar: cria ou remove as linhas das camadas afetadas. */
+  public atualizarArvoreVirtual(reestruturar = true): void {
+    this.aplicarJanelaVirtual(reestruturar);
+  }
+
+  /** @internal Chaves das linhas navegáveis por teclado, na ordem da tela (inclui as fora da janela virtual). */
+  public ordemLinhasNavegaveis(): string[] | null {
+    if (!this.planoVirtual || this.camadas.length === 0) return null;
+    return chavesLinhasNavegaveis(this.planoVirtual.estrutura);
+  }
+
+  /** @internal Devolve a linha da chave, criando-a (rolagem até ela) se estiver fora da janela virtual. */
+  public garantirLinhaRenderizada(chave: string): HTMLElement | null {
+    const existente = linhaPorChave(this.shadow, chave);
+    if (existente) return existente;
+    if (chave.startsWith('F:')) this.rolarAteFeicao(chave.slice(2));
+    return linhaPorChave(this.shadow, chave);
+  }
+
+  private revelarSelecao(ids: readonly string[]): void {
+    const plano = this.planoVirtual;
+    if (!plano || ids.length === 0) return;
+    // A área visível em cache basta para decidir; só a rolagem efetiva relê o layout
+    const viewport = this.viewport ?? this.lerViewport();
+    if (!viewport) return; // sem layout não há o que rolar
+    this.viewport = viewport;
+    let primeiro: string | null = null;
+    let menorTopo = Infinity;
+    for (const id of ids) {
+      const topo = topoDaFeicao(plano, id);
+      if (topo === null) continue;
+      if (scrollParaRevelar(topo, plano.alturaLinha, viewport.topo, viewport.altura) === null) return;
+      if (topo < menorTopo) {
+        menorTopo = topo;
+        primeiro = id;
+      }
+    }
+    if (primeiro !== null) {
+      this.rolarAteFeicao(primeiro);
+      return;
+    }
+    // Nenhuma selecionada tem linha (todas em camadas recolhidas): expande a camada da primeira e rola
+    const existente = ids.find((id) => this.selectedFeatureIds.has(id) && posicaoDaFeicao(this.feicoes, id) >= 0);
+    if (existente) this.rolarAteFeicao(existente, true);
+  }
+
+  /** Expande a camada da feição e os grupos acima dela (estado lembrado, sem evento). */
+  private expandirAteFeicao(feicaoId: string): void {
+    const feicao = this.feicoes[posicaoDaFeicao(this.feicoes, feicaoId)];
+    if (!feicao?.layerId) return;
+    const porId = new Map(this.camadas.map((c) => [c.id, c]));
+    let mudou = false;
+    const vistas = new Set<string>();
+    for (let id: string | null | undefined = feicao.layerId; id && porId.has(id) && !vistas.has(id); id = porId.get(id)?.parentId) {
+      vistas.add(id); // proteção contra ciclo de parentId
+      if (!this.expandedLayers.has(id)) {
+        this.expandedLayers.add(id);
+        mudou = true;
+      }
+    }
+    if (!mudou) return;
+    this.salvarLembrancaEstado();
+    // Chevron, aria-expanded e ícone global mudam junto: o render completo acerta tudo (caso raro)
+    this.solicitarRenderizacao();
+  }
+
+  /** Lê a área visível da árvore (só leituras de layout). Sem altura não há virtualização. */
+  private lerViewport(): ViewportVirtual | null {
+    const arvore = this.shadow.getElementById('ui-layer-tree-mount');
+    const altura = arvore ? arvore.clientHeight : this.corpoElement?.clientHeight ?? 0;
+    if (!(altura > 0)) return null;
+    const drawer = this.shadow.querySelector<HTMLElement>('.ui-layer-settings-drawer');
+    const aviso = this.shadow.querySelector<HTMLElement>('.ui-truncate-notice');
+    const alturaAviso = aviso ? aviso.offsetHeight : 0;
+    return {
+      topo: arvore ? arvore.scrollTop : 0,
+      altura,
+      alturaLinha: this.medirAlturaLinha(),
+      alturaDrawer: drawer ? drawer.offsetHeight : undefined,
+      // Margens do aviso (4px + 6px) não entram no offsetHeight
+      alturaAviso: alturaAviso > 0 ? alturaAviso + 10 : undefined
+    };
+  }
+
+  /** Altura real de uma linha (medida uma vez por densidade); antes da primeira medida, a do CSS. */
+  private medirAlturaLinha(): number {
+    if (this.alturaLinhaMedida !== null) return this.alturaLinhaMedida;
+    const linha = this.shadow.querySelector<HTMLElement>('.ui-feat-row, .ui-layer-row');
+    const medida = linha ? linha.offsetHeight : 0;
+    if (medida > 0) {
+      this.alturaLinhaMedida = medida;
+      return medida;
+    }
+    return this.densidade === 'compacto' ? ALTURA_LINHA_PADRAO.compacto : ALTURA_LINHA_PADRAO.normal;
+  }
+
+  /** Rolagem e redimensionamento: relê a área visível e ajusta a janela no próximo quadro (uma vez por quadro). */
+  private agendarJanelaVirtual(): void {
+    if (this.quadroJanela !== null || !this.conectado) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    this.quadroJanela = requestAnimationFrame(() => {
+      this.quadroJanela = null;
+      if (!this.conectado) return;
+      this.atualizarJanelaVirtual();
+    });
+  }
+
+  private aplicarJanelaVirtual(reestruturar: boolean): void {
+    if (!this.planoVirtual) return;
+    if (this.profundidadeLote > 0) {
+      if (reestruturar) {
+        this.loteExigeCompleto = true;
+        this.renderPendente = true;
+      }
+      return;
+    }
+    const resultado = atualizarJanelaVirtual(this, this.shadow, this.dragDropManager, this.viewport, reestruturar);
+    if (!resultado.ok) {
+      this.render();
+      return;
+    }
+    this.depoisDeAtualizacaoParcial(resultado);
+  }
+
+  /** Linha com foco que saiu da janela: o foco fica na árvore (as setas continuam da linha lembrada). */
+  private depoisDeAtualizacaoParcial(resultado: ResultadoParcial): void {
+    if (!resultado.focoPerdido && !resultado.tabulavelRemovida) return;
+    const arvore = this.shadow.getElementById('ui-layer-tree-mount');
+    if (!arvore) return;
+    garantirLinhaTabulavel(arvore, this.chaveLinhaFocada);
+    if (resultado.focoPerdido) {
+      if (!arvore.hasAttribute('tabindex')) arvore.setAttribute('tabindex', '-1');
+      arvore.focus({ preventScroll: true });
+    }
   }
 
   public limparSelecao(emitirEvento = false): void {
@@ -685,6 +902,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   public solicitarRenderizacao(): void {
     if (this.profundidadeLote > 0) {
       this.renderPendente = true;
+      this.loteExigeCompleto = true;
       return;
     }
     this.render();
@@ -699,6 +917,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   public solicitarAtualizacaoFeicoes(mudanca: MudancaFeicoes): void {
     if (this.profundidadeLote > 0) {
       this.renderPendente = true;
+      this.loteMudanca = mesclarMudancasFeicoes(this.loteMudanca, mudanca);
       return;
     }
     this.mudancaFeicoes = mudanca;
@@ -706,8 +925,9 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   }
 
   /**
-   * Agrupa várias mutações (`adicionarFeicao` em laço, por exemplo) em uma só renderização, ao fim de `fn`.
-   * Mesmo com a atualização incremental, é a forma ideal para cargas grandes: o DOM é refeito uma só vez.
+   * Agrupa várias mutações (`adicionarFeicao` em laço, por exemplo) em uma só atualização, ao fim de `fn`.
+   * Se o lote só mexeu em feições, o DOM é atualizado por diferença (só as linhas que mudaram, dentro da janela
+   * virtual); mudanças de camadas, expansão ou busca levam a um render completo.
    */
   public emLote(fn: () => void): void {
     this.profundidadeLote++;
@@ -715,9 +935,17 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
       fn();
     } finally {
       this.profundidadeLote--;
-      if (this.profundidadeLote === 0 && this.renderPendente) {
+      if (this.profundidadeLote === 0) {
+        const pendente = this.renderPendente;
+        const completo = this.loteExigeCompleto;
+        const mudanca = this.loteMudanca;
         this.renderPendente = false;
-        this.render();
+        this.loteExigeCompleto = false;
+        this.loteMudanca = null;
+        if (pendente) {
+          this.mudancaFeicoes = completo ? null : mudanca;
+          this.render();
+        }
       }
     }
   }
@@ -736,8 +964,20 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     const mudanca = this.mudancaFeicoes;
     this.mudancaFeicoes = null;
     if (!this.corpoElement) return;
-    if (mudanca && renderizarFeicoesIncremental(this, this.shadow, this.dragDropManager, mudanca)) return;
-    renderizarPainel(this, this.shadow, this.corpoElement, this.dragDropManager);
+    // A área visível vem da última leitura (rolagem/redimensionamento); só a primeira é lida aqui, antes das escritas
+    if (!this.viewport) this.viewport = this.lerViewport();
+    if (mudanca) {
+      const resultado = renderizarFeicoesIncremental(this, this.shadow, this.dragDropManager, mudanca, this.viewport);
+      if (resultado.ok) {
+        this.depoisDeAtualizacaoParcial(resultado);
+        return;
+      }
+    }
+    renderizarPainel(this, this.shadow, this.corpoElement, this.dragDropManager, this.viewport);
+    if (this.chaveLinhaFocada) {
+      const arvore = this.shadow.getElementById('ui-layer-tree-mount');
+      if (arvore && linhaPorChave(arvore, this.chaveLinhaFocada)) garantirLinhaTabulavel(arvore, this.chaveLinhaFocada);
+    }
   }
 
   // --- Conexão de Eventos ---

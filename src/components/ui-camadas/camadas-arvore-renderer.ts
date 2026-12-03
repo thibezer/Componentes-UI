@@ -12,7 +12,10 @@ import {
   renderizarLinhaFeicao,
   renderizarAvisoTruncamento,
   renderizarChipContagem,
-  renderizarLinhaVazia
+  renderizarLinhaVazia,
+  renderizarEspacoVirtual,
+  atributosPosicaoAria,
+  type PosicaoAria
 } from './camadas-linha-feicao';
 import {
   construirHierarquiaCamadas,
@@ -21,7 +24,14 @@ import {
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
 import { filtrarCamadasPorBusca, indexarMetricasEscopo, LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
-import { mesclarFilhosOrdenados } from './camadas-drop-ops';
+import {
+  planejarArvore,
+  containerVirtual,
+  type CorridaFeicoes,
+  type JanelaCorrida,
+  type PlanoArvore,
+  type ViewportVirtual
+} from './camadas-virtual';
 
 export interface ParametrosRenderArvore {
   camadas: CamadaItem[];
@@ -39,12 +49,41 @@ export interface ParametrosRenderArvore {
   limiteFeicoesPorCamada?: number;
   mostrarBotaoColapsar?: boolean;
   ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>;
+  /** Área visível da árvore: com altura, corridas longas de feições viram janela virtual. */
+  viewport?: ViewportVirtual | null;
 }
 
 export { escapeHtml, renderizarThumbGeometria, construirHierarquiaCamadas };
 export type { CamadaNodoHierarquico };
 
 export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string {
+  return renderizarArvoreComPlano(params).html;
+}
+
+/** Linhas de uma corrida de feições: só a fatia da janela, entre espaçadores quando a corrida é virtual. */
+export function renderizarCorridaFeicoes(
+  corrida: CorridaFeicoes,
+  janela: JanelaCorrida,
+  alturaLinha: number,
+  renderizarLinha: (feicao: FeicaoItem, aria: PosicaoAria | null) => string,
+  totalIrmaos: number,
+  comAria: boolean
+): string {
+  const partes: string[] = [];
+  const chaveSegura = escapeHtml(corrida.chave);
+  if (janela.virtual) partes.push(renderizarEspacoVirtual(chaveSegura, 'antes', janela.inicio * alturaLinha));
+  for (let i = janela.inicio; i < janela.fim; i++) {
+    const aria = comAria ? { posicao: corrida.posInicial + i, total: totalIrmaos } : null;
+    partes.push(renderizarLinha(corrida.feicoes[i], aria));
+  }
+  if (janela.virtual) {
+    partes.push(renderizarEspacoVirtual(chaveSegura, 'depois', (corrida.feicoes.length - janela.fim) * alturaLinha));
+  }
+  return partes.join('');
+}
+
+/** Igual a `renderizarArvoreCamadas`, devolvendo também o plano da lista virtual usado no HTML. */
+export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html: string; plano: PlanoArvore } {
   const {
     camadas,
     feicoes,
@@ -60,7 +99,8 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     limitesPorCamada,
     limiteFeicoesPorCamada = LIMITE_FEICOES_POR_CAMADA,
     mostrarBotaoColapsar = false,
-    ordemFilhosPorPai
+    ordemFilhosPorPai,
+    viewport = null
   } = params;
 
   const q = (searchQuery || '').trim().toLowerCase();
@@ -85,6 +125,19 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     busca ? busca.feicoesPorCamada : featsByLayer,
     selectedFeatureIds,
     busca?.camadasVisiveis
+  );
+
+  const plano = planejarArvore(
+    {
+      hierarquia,
+      feicoesPorCamada: busca ? busca.feicoesPorCamada : featsByLayer,
+      camadasVisiveis: busca?.camadasVisiveis ?? null,
+      expandida: (id) => (q ? true : expandedLayers.has(id)),
+      limite: (id) => limitesPorCamada?.get(id) ?? limiteFeicoesPorCamada,
+      ordemFilhosPorPai
+    },
+    viewport,
+    activeSettingsLayerId
   );
 
   const allVisible = camadas.every((l) => l.visible !== false);
@@ -136,7 +189,7 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
   `;
 
   // Função recursiva para renderizar um nó e todas as suas subcamadas
-  const renderizarNodo = (nodo: CamadaNodoHierarquico): string => {
+  const renderizarNodo = (nodo: CamadaNodoHierarquico, ariaGrupo: PosicaoAria | null = null): string => {
     const layer = nodo.camada;
     if (busca && !busca.camadasVisiveis.has(layer.id)) return '';
     const depth = nodo.depth;
@@ -144,6 +197,7 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     const subcamadasExibidas = busca
       ? subcamadas.filter((s) => busca.camadasVisiveis.has(s.camada.id))
       : subcamadas;
+    const container = plano.estrutura.containers.get(layer.id);
     const isGroup = Boolean(layer.isGroup || subcamadas.length > 0);
 
     const safeId = escapeHtml(layer.id);
@@ -164,13 +218,12 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     const allFeatsSelected = metrica.total > 0 && metrica.selecionadas === metrica.total;
     const someFeatsSelected = metrica.selecionadas > 0 && metrica.selecionadas < metrica.total;
 
-    const maxFeats = limitesPorCamada?.get(layer.id) ?? limiteFeicoesPorCamada;
-    const visibleFeats = layerFeats.slice(0, maxFeats);
+    const maxFeats = container?.limite ?? limitesPorCamada?.get(layer.id) ?? limiteFeicoesPorCamada;
     const hasTruncated = layerFeats.length > maxFeats;
 
     const ctxLinha = criarContextoLinhaFeicao(layer, depth, heranca);
-    const renderizarLinhaDaFeicao = (feat: FeicaoItem): string =>
-      renderizarLinhaFeicao(feat, ctxLinha, selectedFeatureIds.has(feat.id), editingFeatureId === feat.id);
+    const renderizarLinhaDaFeicao = (feat: FeicaoItem, aria: PosicaoAria | null): string =>
+      renderizarLinhaFeicao(feat, ctxLinha, selectedFeatureIds.has(feat.id), editingFeatureId === feat.id, aria);
 
     const truncateNotice = hasTruncated ? renderizarAvisoTruncamento(safeId, maxFeats, layerFeats.length) : '';
 
@@ -267,18 +320,29 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
     `
       : '';
 
-    // Renderiza subcamadas e feições na ordem mista configurada (padrão: subcamadas primeiro, feições depois)
-    const filhosOrdenados = mesclarFilhosOrdenados(
-      subcamadasExibidas,
-      visibleFeats,
-      ordemFilhosPorPai?.get(layer.id)
-    );
-    const filhosHtml = filhosOrdenados
-      .map((item) => (item.tipo === 'layer' ? renderizarNodo(item.nodo) : renderizarLinhaDaFeicao(item.feicao)))
+    // Subcamadas e feições na ordem mista configurada (padrão: subcamadas primeiro, feições depois). Linhas de
+    // feição só existem com a camada (e os ancestrais) expandida; corridas longas entram só na fatia visível.
+    const comAria = container ? containerVirtual(container, plano.janelas) : false;
+    const filhosHtml = (container?.filhos ?? [])
+      .map((item) => {
+        if (item.tipo === 'camada') {
+          return renderizarNodo(item.nodo, comAria ? { posicao: item.posicao, total: container!.totalIrmaos } : null);
+        }
+        const janela = plano.janelas.get(item.corrida.chave);
+        if (!janela) return '';
+        return renderizarCorridaFeicoes(
+          item.corrida,
+          janela,
+          plano.alturaLinha,
+          renderizarLinhaDaFeicao,
+          container!.totalIrmaos,
+          comAria
+        );
+      })
       .join('');
 
     return `
-      <div class="ui-layer-group ${depth > 0 ? 'is-sublayer-group' : ''}" data-layer-id="${safeId}" data-layer-depth="${depth}" role="treeitem" aria-level="${depth + 1}" aria-expanded="${isExpanded}" part="grupo" style="--layer-active-color: ${safeColor};">
+      <div class="ui-layer-group ${depth > 0 ? 'is-sublayer-group' : ''}" data-layer-id="${safeId}" data-layer-depth="${depth}" role="treeitem" aria-level="${depth + 1}" aria-expanded="${isExpanded}" part="grupo" style="--layer-active-color: ${safeColor};"${atributosPosicaoAria(ariaGrupo)}>
         <div class="ui-layer-row ${!isVisible ? 'hidden-layer' : ''} ${
       isActiveLayer ? 'active-drawing-layer' : ''
     } ${depth > 0 ? 'is-sublayer' : ''} ${isGroup ? 'is-group-row' : ''} ${ocultaPorAncestral ? 'herdado-oculto' : ''} ${
@@ -356,9 +420,9 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
   const camadasHtml =
     busca && busca.camadasVisiveis.size === 0 && !raizHtml
       ? `<div class="ui-search-empty" role="status">Nenhum resultado para “${escapeHtml((searchQuery || '').trim())}”</div>`
-      : raizHtml || hierarquia.map((nodo) => renderizarNodo(nodo)).join('');
+      : raizHtml || plano.estrutura.raizes.map((nodo) => renderizarNodo(nodo)).join('');
 
-  return `
+  const html = `
     ${toolbarHtml}
     <div class="ui-panel-box">
       <div class="ui-layer-tree" id="ui-layer-tree-mount" role="tree" aria-label="Camadas e feições" aria-multiselectable="true" part="arvore">
@@ -366,4 +430,5 @@ export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string 
       </div>
     </div>
   `;
+  return { html, plano };
 }

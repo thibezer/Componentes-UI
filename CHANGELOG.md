@@ -1,5 +1,16 @@
 # Changelog
 
+## Não publicado
+
+### `<ui-camadas>`: lista virtual e `emLote` por diff
+
+- **Lista virtual:** só as linhas de feição visíveis (+ margem de 4) ficam no DOM, com espaçadores mantendo a altura total. Com 20 mil feições em 5 camadas expandidas a árvore cai de ~10.700 para ~800 elementos. Camadas recolhidas não criam linhas de feição. Sem layout (SSR, testes sem CSS) nada muda.
+- **`emLote` por diff:** as mudanças de feições do lote são somadas e aplicadas uma vez, só nas linhas que mudaram (no Chrome, com 20 mil feições: ~1 ms para atualizações pontuais e ~12–17 ms para trocar a lista inteira; antes 150–400 ms). `definirFeicoes` e `atualizarFeicao` usam índice por id (sem varreduras O(F²)).
+- **Seleção, teclado e arraste com a lista virtual:** `selecionarFeicao(s)` rola até a feição fora da tela; navegação por setas/Home/End/Shift segue a ordem do modelo e cria a linha de destino; a linha arrastada fica retida até o fim do arraste; linhas e grupos recebem `aria-posinset`/`aria-setsize`.
+- **Sem limite de 80 linhas na lista virtual:** o "Mostrar mais" só aparece quando a árvore não tem altura. Shift+clique e Ctrl+A alcançam todas as feições.
+- **Seleção em camada recolhida:** se nenhuma feição selecionada tem linha na tela, a camada da primeira (e os grupos acima) é expandida e a árvore rola até ela.
+- **Novos métodos:** `rolarAteFeicao(id, expandir?)` e `atualizarJanelaVirtual()`.
+
 ## 2.28.2 — 2026-12-02
 
 > No app: `npm install @thibezer/ui-components-kit@2.28.2`.
