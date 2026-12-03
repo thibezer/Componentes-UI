@@ -203,10 +203,14 @@ describe('cache por zoom e lista guardada', () => {
     expect(depois).toBeGreaterThan(lod);
   });
 
-  it('só os últimos zooms ficam em cache: um zoom antigo é reprojetado', () => {
+  it('só os zooms mais próximos do atual ficam em cache (5): o mais distante sai e é reprojetado', () => {
     const m = motorCom([redondo('g', CENTRO[0], CENTRO[1], 900)]);
     const g10 = item(m.listaDesenho(vistaEm(10)), 'g')!.geometriaEmPx[0];
     for (const z of [11, 12, 13, 14]) m.listaDesenho(vistaEm(z));
+    expect(item(m.listaDesenho(vistaEm(10)), 'g')!.geometriaEmPx[0]).toBe(g10); // 10..14: cabem os cinco
+    const g14 = item(m.listaDesenho(vistaEm(14)), 'g')!.geometriaEmPx[0];
+    m.listaDesenho(vistaEm(15)); // cheio: sai o mais distante de 15 (o 10), não o visitado há mais tempo
+    expect(item(m.listaDesenho(vistaEm(14)), 'g')!.geometriaEmPx[0]).toBe(g14);
     expect(item(m.listaDesenho(vistaEm(10)), 'g')!.geometriaEmPx[0]).not.toBe(g10);
   });
 

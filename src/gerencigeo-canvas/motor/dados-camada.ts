@@ -54,7 +54,10 @@ export class DadosCamada {
   /** Aparece segundo a regra (não oculta e visível por versão)? */
   public desenhavel(f: Feicao): boolean {
     if (f.oculta) return false;
-    return !this.regra || this.regra(f, this.oficiais);
+    // regra que só esconde prévias (`soPrevias`) numa camada sem prévias: toda feição da loja é oficial e aparece. Não chama
+    // a regra, que lê o status da feição a cada vez (com 50 mil formas, o maior custo isolado da lista de uma vista nova)
+    if (!this.regra || (this.regra.soPrevias === true && this.nPrevias === 0 && this.loja.get(f.id) === f)) return true;
+    return this.regra(f, this.oficiais);
   }
 
   /** Visível pela regra de versões (ignora `oculta`: o hit-test e a seleção seguem regras próprias). */

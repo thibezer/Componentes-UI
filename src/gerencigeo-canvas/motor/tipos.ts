@@ -108,8 +108,12 @@ export interface DefCamadaMotor {
   estilo: LayerStyleDef;
 }
 
-/** Regra de visibilidade por versão (oficial × prévia): `RegraVersoes.visivel` serve direto. */
-export type RegraVisivel = (f: Feicao, comOficial: Set<string>) => boolean;
+/**
+ * Regra de visibilidade por versão (oficial × prévia): `RegraVersoes.visivel` serve direto. Com `soPrevias: true` a regra
+ * declara que só esconde prévias (a oficial sempre aparece, como em `RegraVersoes`): numa camada sem prévias o motor nem
+ * a chama.
+ */
+export type RegraVisivel = ((f: Feicao, comOficial: Set<string>) => boolean) & { soPrevias?: boolean };
 
 /** Mudança incremental (a mesma que o gerenciador manda ao renderizador Leaflet). */
 export interface DeltaMotor {

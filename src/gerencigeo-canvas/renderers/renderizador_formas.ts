@@ -17,6 +17,8 @@ import type { EstiloVetor } from '../motor/estilo';
  * - `devicePixelRatio` por `setTransform`; opacidade de grupo é do pane da camada (CSS), não daqui.
  * - `recorte` pinta só numa região (pan incremental: só as faixas expostas são pintadas, o resto é o bitmap deslocado).
  * - A seleção, o destaque e a edição vão num canvas à parte (`alvo: 'sobreposicao'`): selecionar não repinta a base.
+ * - `desenharFatiado` pinta a mesma lista em fatias de tempo (redesenho de uma vista nova sem bloco longo); `desenhar`
+ *   é ela rodada até o fim, então as duas deixam exatamente o mesmo bitmap (mesmos lotes, mesma ordem).
  */
 
 /** O que a pintura usa do Canvas 2D (permite testar com um contexto falso que grava as chamadas). */
@@ -86,6 +88,31 @@ export interface EstatisticasPintura {
   chamadas: number;
 }
 
+/** Pintura em andamento (`PintorCanvas2D.desenharFatiado`): `passo(prazo)` pinta até o instante `prazo` e diz se terminou. */
+export interface PinturaFatiada {
+  passo(prazo: number): boolean;
+  /** Estatística do que já foi pintado (completa depois do último passo). */
+  readonly estatisticas: EstatisticasPintura;
+}
+
+/** Itens pintados entre duas consultas ao relógio na pintura fatiada. */
+const LOTE_PINTURA = 128;
+
+const agoraPadrao = (): number => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+
+/** Um grupo de itens de mesmo estilo e tipo de pintura, na ordem em que é pintado. */
+interface Lote {
+  tipo: 'halo' | 'marca' | 'caixa' | 'area' | 'linha';
+  estilo: EstiloVetor | null;
+  itens: ItemDesenho[];
+}
+
+/** Uma camada da lista, já separada em lotes, com a superfície onde vai. */
+interface CamadaLotes {
+  sup: SuperficiePintura;
+  lotes: Lote[];
+}
+
 /** Contrato pequeno do renderizador das formas. */
 export interface RenderizadorFormas {
   desenhar(lista: ListaDesenho, vista: Vista, opcoes?: OpcoesDesenho): EstatisticasPintura;
@@ -144,34 +171,107 @@ export class PintorCanvas2D implements RenderizadorFormas {
   }
 
   public desenhar(lista: ListaDesenho, vista: Vista, opcoes: OpcoesDesenho = {}): EstatisticasPintura {
+    const p = this.desenharFatiado(lista, vista, opcoes);
+    p.passo(Number.POSITIVE_INFINITY);
+    return p.estatisticas;
+  }
+
+  /**
+   * A mesma pintura de `desenhar`, retomável: cada `passo(prazo)` pinta até o instante `prazo` (no relógio `agora`) e
+   * devolve se terminou. A superfície é limpa (se for o caso) no primeiro passo; o estilo do lote é redefinido a cada
+   * retomada (outra pintura pode ter mexido no contexto entre dois passos). Com `recorte`, o recorte é refeito a cada
+   * passo. `ultima` recebe a estatística quando termina.
+   */
+  public desenharFatiado(lista: ListaDesenho, vista: Vista, opcoes: OpcoesDesenho = {}, agora: () => number = agoraPadrao): PinturaFatiada {
     const est: EstatisticasPintura = { itens: 0, marcas: 0, caixas: 0, preenchimentos: 0, tracos: 0, chamadas: 0 };
-    if (this.destruido || !lista) return est;
+    if (this.destruido || !lista) return { passo: () => true, estatisticas: est };
     const sobre = opcoes.alvo === 'sobreposicao';
     const dpr = vista && finito(vista.dpr) && vista.dpr > 0 ? vista.dpr : 1;
-    if (sobre) {
-      const s = this.alvos.sobreposicao();
-      if (s && opcoes.limpar !== false) this.limparSuperficie(s, dpr);
-    }
-    for (const camada of lista.camadas) {
-      const sup = sobre ? this.alvos.sobreposicao() : this.alvos.camada(camada.camadaId);
-      if (!sup) continue;
-      if (!sobre && opcoes.limpar !== false) this.limparSuperficie(sup, dpr);
-      else sup.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const origem = lista.origem;
+    let camadas: CamadaLotes[] | null = null;
+    let c = 0;
+    let l = 0;
+    let i = 0;
+    let terminou = false;
+    const preparar = (): CamadaLotes[] => {
+      const saida: CamadaLotes[] = [];
+      if (sobre) {
+        const s = this.alvos.sobreposicao();
+        if (s && opcoes.limpar !== false) this.limparSuperficie(s, dpr);
+      }
+      for (const camada of lista.camadas) {
+        const sup = sobre ? this.alvos.sobreposicao() : this.alvos.camada(camada.camadaId);
+        if (!sup) continue;
+        if (!sobre && opcoes.limpar !== false) this.limparSuperficie(sup, dpr);
+        saida.push({ sup, lotes: this.lotesDaCamada(camada, sobre, est) });
+      }
+      return saida;
+    };
+    const passo = (prazo: number): boolean => {
+      if (terminou) return true;
+      if (this.destruido) {
+        terminou = true;
+        return true;
+      }
+      camadas ??= preparar();
       const r = opcoes.recorte;
-      if (r) {
-        sup.ctx.save();
-        sup.ctx.beginPath();
-        sup.ctx.rect(r.x, r.y, r.largura, r.altura);
-        sup.ctx.clip();
+      while (c < camadas.length) {
+        const { sup, lotes } = camadas[c];
+        const ctx = sup.ctx;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (r) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(r.x, r.y, r.largura, r.altura);
+          ctx.clip();
+        }
+        let parou = false;
+        try {
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          while (l < lotes.length) {
+            const lote = lotes[l];
+            const pintor = this.pintorDoLote(ctx, lote, origem, est, i === 0);
+            if (!pintor) {
+              l++;
+              i = 0;
+              continue;
+            }
+            const n = lote.itens.length;
+            while (i < n) {
+              const fim = Math.min(n, i + LOTE_PINTURA);
+              for (; i < fim; i++) pintor(lote.itens[i]);
+              if (i < n && agora() >= prazo) {
+                parou = true;
+                break;
+              }
+            }
+            if (parou) break;
+            l++;
+            i = 0;
+            if (l < lotes.length && agora() >= prazo) {
+              parou = true;
+              break;
+            }
+          }
+          if (!parou) {
+            ctx.globalAlpha = 1;
+            ctx.setLineDash([]);
+            ctx.lineDashOffset = 0;
+          }
+        } finally {
+          if (r) ctx.restore();
+        }
+        if (parou) return false;
+        c++;
+        l = 0;
+        i = 0;
       }
-      try {
-        this.pintarCamada(sup, camada, lista.origem, sobre, est);
-      } finally {
-        if (r) sup.ctx.restore();
-      }
-    }
-    this.ultima = est;
-    return est;
+      terminou = true;
+      this.ultima = est;
+      return true;
+    };
+    return { passo, estatisticas: est };
   }
 
   private limparSuperficie(sup: SuperficiePintura, dprPedido?: number): void {
@@ -181,8 +281,11 @@ export class PintorCanvas2D implements RenderizadorFormas {
     sup.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  private pintarCamada(sup: SuperficiePintura, camada: CamadaDesenho, origem: PontoMundo, sobreposicao: boolean, est: EstatisticasPintura): void {
-    const ctx = sup.ctx;
+  /**
+   * Separa os itens da camada nos lotes de pintura, na ordem de sempre: halos (só na sobreposição), marcas, caixas,
+   * polígonos/círculos, linhas e pontos; dentro de cada tipo, um lote por estilo (na ordem em que o estilo aparece).
+   */
+  private lotesDaCamada(camada: CamadaDesenho, sobreposicao: boolean, est: EstatisticasPintura): Lote[] {
     const marcas: ItemDesenho[] = [];
     const caixas: ItemDesenho[] = [];
     const formas: ItemDesenho[] = [];
@@ -199,20 +302,22 @@ export class PintorCanvas2D implements RenderizadorFormas {
       }
     }
     est.itens += marcas.length + caixas.length + formas.length + linhas.length + pontos.length;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
+    const lotes: Lote[] = [];
     if (sobreposicao) {
       // destaque primeiro (halo por baixo), depois o desenho normal da seleção
-      for (const it of [...formas, ...linhas, ...pontos]) if (it.destaque || this.destaques.has(it.id)) this.halo(ctx, it, origem, est);
+      const halos: ItemDesenho[] = [];
+      for (const grupo of [formas, linhas, pontos]) for (const it of grupo) if (it.destaque || this.destaques.has(it.id)) halos.push(it);
+      if (halos.length > 0) lotes.push({ tipo: 'halo', estilo: null, itens: halos });
     }
-    this.pintarMarcas(ctx, marcas, origem, est);
-    this.pintarCaixas(ctx, caixas, origem, est);
-    this.pintarGrupos(ctx, formas, origem, est, true);
-    this.pintarGrupos(ctx, linhas, origem, est, false);
-    this.pintarGrupos(ctx, pontos, origem, est, true);
-    ctx.globalAlpha = 1;
-    ctx.setLineDash([]);
-    ctx.lineDashOffset = 0;
+    const porEstilo = (tipo: Lote['tipo'], itens: ItemDesenho[]): void => {
+      for (const [estilo, lista] of this.agrupar(itens)) lotes.push({ tipo, estilo, itens: lista });
+    };
+    porEstilo('marca', marcas);
+    porEstilo('caixa', caixas);
+    porEstilo('area', formas);
+    porEstilo('linha', linhas);
+    porEstilo('area', pontos);
+    return lotes;
   }
 
   private agrupar(itens: ItemDesenho[]): Map<EstiloVetor, ItemDesenho[]> {
@@ -225,52 +330,87 @@ export class PintorCanvas2D implements RenderizadorFormas {
     return g;
   }
 
-  /** Marcas de LOD: `fillRect` por marca, a cor definida uma vez por grupo. */
-  private pintarMarcas(ctx: ContextoFormas2D, marcas: ItemDesenho[], o: PontoMundo, est: EstatisticasPintura): void {
-    for (const [estilo, lista] of this.agrupar(marcas)) {
-      ctx.fillStyle = estilo.corPreenchimento;
-      ctx.globalAlpha = estilo.opacidadePreenchimento;
-      est.chamadas += 2;
-      for (const m of lista) {
+  /**
+   * Define no contexto o estilo do lote e devolve quem pinta cada item dele (`null`: o lote não pinta nada).
+   * `inicio`: primeira vez que o lote é pintado (conta as chamadas de estilo na estatística; numa retomada, não).
+   */
+  private pintorDoLote(ctx: ContextoFormas2D, lote: Lote, o: PontoMundo, est: EstatisticasPintura, inicio: boolean): ((it: ItemDesenho) => void) | null {
+    const e = lote.estilo;
+    if (lote.tipo === 'halo') return (it) => this.halo(ctx, it, o, est);
+    if (!e) return null;
+    if (lote.tipo === 'marca') {
+      // marcas de LOD: `fillRect` por marca, a cor definida uma vez por grupo
+      ctx.fillStyle = e.corPreenchimento;
+      ctx.globalAlpha = e.opacidadePreenchimento;
+      if (inicio) est.chamadas += 2;
+      return (m) => {
         const c = m.geometriaEmPx[0];
-        if (!c) continue;
+        if (!c) return;
         const x = c[0] - o.x;
         const y = c[1] - o.y;
-        if (!(finito(x) && finito(y))) continue;
+        if (!(finito(x) && finito(y))) return;
         const lado = m.raioPx >= 2 ? 2 : 1;
         ctx.fillRect(Math.round(x - lado / 2), Math.round(y - lado / 2), lado, lado);
         est.marcas++;
         est.chamadas++;
-      }
+      };
     }
-  }
-
-  /**
-   * Formas miúdas: o envelope (`[minX, minY, maxX, maxY]` em px de mundo) alargado por meio traço e alinhado ao pixel,
-   * num `fillRect` sem antisserrilhado; lado mínimo de 1 px. Cor e opacidade do traço (sem traço: do preenchimento).
-   */
-  private pintarCaixas(ctx: ContextoFormas2D, caixas: ItemDesenho[], o: PontoMundo, est: EstatisticasPintura): void {
-    for (const [e, lista] of this.agrupar(caixas)) {
+    if (lote.tipo === 'caixa') {
+      // formas miúdas: o envelope (`[minX, minY, maxX, maxY]` em px de mundo) alargado por meio traço e alinhado ao pixel,
+      // num `fillRect` sem antisserrilhado; lado mínimo de 1 px. Cor e opacidade do traço (sem traço: do preenchimento).
       const tracar = e.traco && e.peso > 0;
       const preencher = e.preencher && e.opacidadePreenchimento > 0;
-      if (!tracar && !preencher) continue;
+      if (!tracar && !preencher) return null;
       ctx.fillStyle = tracar ? e.cor : e.corPreenchimento;
       ctx.globalAlpha = tracar ? (e.opacidadeTraco ?? 1) : e.opacidadePreenchimento;
       const meio = tracar ? e.peso / 2 : 0;
-      est.chamadas += 2;
-      for (const it of lista) {
+      if (inicio) est.chamadas += 2;
+      return (it) => {
         const c = it.geometriaEmPx[0];
-        if (!c || c.length < 4) continue;
+        if (!c || c.length < 4) return;
         const x0 = Math.floor(c[0] - o.x - meio);
         const y0 = Math.floor(c[1] - o.y - meio);
         const x1 = Math.ceil(c[2] - o.x + meio);
         const y1 = Math.ceil(c[3] - o.y + meio);
-        if (!(finito(x0) && finito(y0) && finito(x1) && finito(y1))) continue;
+        if (!(finito(x0) && finito(y0) && finito(x1) && finito(y1))) return;
         ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
         est.caixas = (est.caixas ?? 0) + 1;
         est.chamadas++;
-      }
+      };
     }
+    // polígonos, círculos, linhas e pontos: o estilo do grupo é definido uma vez; cada forma é um caminho próprio com
+    // preenchimento (se o estilo preenche e o tipo é área) e traço
+    const preencher = lote.tipo === 'area' && e.preencher && e.opacidadePreenchimento > 0;
+    const tracar = e.traco && e.peso > 0;
+    if (!preencher && !tracar) return null;
+    if (preencher) ctx.fillStyle = e.corPreenchimento;
+    if (tracar) {
+      ctx.strokeStyle = e.cor;
+      ctx.lineWidth = e.peso;
+      ctx.setLineDash(this.semTracejado ? [] : parseDash(e.dash));
+      ctx.lineDashOffset = this.semTracejado ? 0 : (e.deslocamentoDash ?? 0);
+      ctx.lineCap = e.terminacao ?? 'round';
+      ctx.lineJoin = e.juncao ?? 'round';
+    }
+    if (inicio) est.chamadas += 3;
+    const alfaPreenchimento = e.opacidadePreenchimento;
+    const alfaTraco = e.opacidadeTraco ?? 1;
+    return (it) => {
+      ctx.beginPath();
+      this.caminho(ctx, it, o);
+      if (preencher) {
+        ctx.globalAlpha = alfaPreenchimento;
+        ctx.fill();
+        est.preenchimentos++;
+        est.chamadas++;
+      }
+      if (tracar) {
+        ctx.globalAlpha = alfaTraco;
+        ctx.stroke();
+        est.tracos++;
+        est.chamadas++;
+      }
+    };
   }
 
   /** Caminho de um item: anéis/partes (polígono e linha), círculo ou ponto. */
@@ -301,44 +441,6 @@ export class PintorCanvas2D implements RenderizadorFormas {
         } else ctx.lineTo(x, y);
       }
       if (ok && fechar) ctx.closePath();
-    }
-  }
-
-  /**
-   * Polígonos, círculos, linhas e pontos: o estilo do grupo é definido uma vez; cada forma é um caminho próprio com
-   * preenchimento (se o estilo preenche) e traço. `areas` = tipos que podem ser preenchidos.
-   */
-  private pintarGrupos(ctx: ContextoFormas2D, itens: ItemDesenho[], o: PontoMundo, est: EstatisticasPintura, areas: boolean): void {
-    for (const [e, lista] of this.agrupar(itens)) {
-      const preencher = areas && e.preencher && e.opacidadePreenchimento > 0;
-      const tracar = e.traco && e.peso > 0;
-      if (!preencher && !tracar) continue;
-      if (preencher) ctx.fillStyle = e.corPreenchimento;
-      if (tracar) {
-        ctx.strokeStyle = e.cor;
-        ctx.lineWidth = e.peso;
-        ctx.setLineDash(this.semTracejado ? [] : parseDash(e.dash));
-        ctx.lineDashOffset = this.semTracejado ? 0 : (e.deslocamentoDash ?? 0);
-        ctx.lineCap = e.terminacao ?? 'round';
-        ctx.lineJoin = e.juncao ?? 'round';
-      }
-      est.chamadas += 3;
-      for (const it of lista) {
-        ctx.beginPath();
-        this.caminho(ctx, it, o);
-        if (preencher) {
-          ctx.globalAlpha = e.opacidadePreenchimento;
-          ctx.fill();
-          est.preenchimentos++;
-          est.chamadas++;
-        }
-        if (tracar) {
-          ctx.globalAlpha = e.opacidadeTraco ?? 1;
-          ctx.stroke();
-          est.tracos++;
-          est.chamadas++;
-        }
-      }
     }
   }
 

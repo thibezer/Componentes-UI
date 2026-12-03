@@ -8,10 +8,12 @@ import { registrarFonteHit, removerFonteHit, type FonteHit } from '../layer_hit_
 import { LinhaCurva, PoligonoCurvo, atualizarCamadaCurva, criarCamadaCurva, nosDaGeometria } from '../curva_leaflet';
 import { MotorFormas } from '../motor/motor-formas';
 import { latLonDoMundo } from '../motor/geometria-px';
+import type { AquecimentoMotor } from '../motor/motor-formas';
 import { estiloVetorDe } from '../motor/estilo';
 import type { CamadaDesenho, DefCamadaMotor, ItemDesenho, ListaDesenho, Vista } from '../motor/tipos';
 import { PintorCanvas2D, contarItensCanvas, type RegiaoPx } from './renderizador_formas';
-import { CanvasFormas, type QuadroCanvas } from './canvas_formas_leaflet';
+import { CanvasFormas, type QuadroCanvas, type TarefaQuadro } from './canvas_formas_leaflet';
+import { agendaFormas, type TarefaFatiada } from './agenda_fatias';
 import { iconeCluster, iconeSvg, iconeTexto, opcoesPath } from './marcadores_feicoes';
 import { selecaoVisual } from './selecao_visual';
 import type { DeltaFeicoes } from './feicoes_renderer';
@@ -46,6 +48,10 @@ const agendarQuadro: (cb: () => void) => void =
   typeof requestAnimationFrame === 'function' ? (cb) => { requestAnimationFrame(cb); } : (cb) => { setTimeout(cb, 16); };
 
 const FORMAS_DOM = new Set<ItemDesenho['forma']>(['icone', 'texto', 'cluster', 'rotulo', 'curva']);
+/** Marcadores DOM postos entre duas consultas ao relógio na sincronização fatiada. */
+const LOTE_DOM = 32;
+/** O relógio dos prazos da agenda (motor, pintor e marcadores medem o tempo pelo mesmo relógio). */
+const agoraAgenda = (): number => agendaFormas.agora();
 
 interface MarcadorDom {
   layer: L.Layer;
@@ -66,11 +72,15 @@ interface Estado {
   interativo: boolean;
   dom: Map<string, MarcadorDom>;
   fonteHit: FonteHit | null;
-  agendado: boolean;
   agendadoDom: boolean;
   vivo: boolean;
   /** Última lista de desenho da camada (estatísticas e comparação com o caminho `leaflet`). */
   ultima: CamadaDesenho | null;
+  /** Chaves na agenda de fatias: sincronização dos marcadores DOM e aquecimento dos zooms vizinhos. */
+  chaveDom: object;
+  chaveAquecer: object;
+  /** A próxima pintura completa vem do redesenho adiado: os marcadores DOM vão para a agenda, em fatias. */
+  domNaAgenda: boolean;
 }
 
 /** Sobreposição compartilhada por mapa: seleção, destaque e edição de todas as camadas. */
@@ -162,20 +172,27 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     const perfil = perfilDoContexto(context);
     motor.definirQualidade({ limiteMarcaPx: perfil.limiteMarcaPx, limiteMiudaPx: perfil.limiteMiudaPx, toleranciaPx: perfil.toleranciaPx });
     const regra = context.regraVersoes;
-    if (regra) motor.definirRegra((f, comOficial) => regra.visivel(f, comOficial));
+    if (regra) motor.definirRegra(Object.assign((f: Feicao, comOficial: Set<string>) => regra.visivel(f, comOficial), { soPrevias: true }));
     motor.definirCamada(this.defMotor(layerDef));
     motor.definirFeicoes(layerDef.id, this.feicoesDe(layerDef));
     const sel = this.selecionadas.get(layerDef);
     if (sel) motor.selecionar(layerDef.id, sel);
 
-    const estado = { layerDef, map, context, grupo, motor, interativo: layerDef.interativo && !layerDef.bloqueada, quadro: null, dom: new Map(), fonteHit: null, agendado: false, agendadoDom: false, vivo: true, ultima: null } as unknown as Estado;
+    const estado = {
+      layerDef, map, context, grupo, motor, interativo: layerDef.interativo && !layerDef.bloqueada, quadro: null, dom: new Map(), fonteHit: null,
+      agendadoDom: false, vivo: true, ultima: null, chaveDom: {}, chaveAquecer: {}, domNaAgenda: false
+    } as unknown as Estado;
     estado.pintor = new PintorCanvas2D({
       camada: () => (estado.quadro ? { ctx: estado.quadro.ctx, largura: estado.quadro.larguraPx, altura: estado.quadro.alturaPx, dpr: estado.quadro.dpr } : null),
       sobreposicao: () => null
     });
     estado.pintor.definirTracejado(perfil.tracejado);
     if (!map.getPane(nomePane(layerDef.id))) map.createPane(nomePane(layerDef.id));
-    estado.base = new CanvasFormas({ pane: nomePane(layerDef.id), padding: 0.1, incremental: true, dprMaximo: perfil.dprMaximo }, (q) => this.pintarBase(estado, q));
+    estado.base = new CanvasFormas(
+      { pane: nomePane(layerDef.id), padding: 0.1, incremental: true, dprMaximo: perfil.dprMaximo },
+      (q) => this.pintarBase(estado, q),
+      (q) => this.redesenhoBase(estado, q)
+    );
     this.estados.set(grupo, estado);
 
     // o canvas só entra com o mapa já com vista (o Leaflet exige centro e zoom para dimensionar o canvas)
@@ -226,6 +243,8 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     const estado = this.estados.get(g);
     if (estado) {
       estado.vivo = false;
+      agendaFormas.cancelar(estado.chaveDom);
+      agendaFormas.cancelar(estado.chaveAquecer);
       if (estado.fonteHit) removerFonteHit(estado.map, estado.layerDef.id, estado.fonteHit);
       estado.fonteHit = null;
       const sob = sobreposicoes.get(estado.map);
@@ -349,13 +368,10 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     return Array.isArray(lista) ? (lista as Feicao[]) : [];
   }
 
+  /** Repinta a base pela agenda (redesenho adiado e fatiado; vários pedidos seguidos viram um). */
   private pedirBase(estado: Estado): void {
-    if (estado.agendado || !estado.vivo) return;
-    estado.agendado = true;
-    agendarQuadro(() => {
-      estado.agendado = false;
-      if (estado.vivo) estado.base.pintar();
-    });
+    if (!estado.vivo) return;
+    estado.base.redesenhar();
   }
 
   /** Sincroniza só os marcadores DOM com a vista atual (clusters, ícones, textos, rótulos), sem repintar o canvas. */
@@ -415,7 +431,8 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
         pintados = n;
       }
       estado.ultima = camada;
-      if (camada) this.sincronizarDom(estado, camada);
+      if (camada && estado.domNaAgenda) agendaFormas.agendar(estado.chaveDom, this.sincronizacaoDom(estado, camada));
+      else if (camada) this.sincronizarDom(estado, camada);
     } else {
       // o host já deslocou o bitmap (ou não, se estava em branco): as faixas expostas estão vazias
       pintados = 0;
@@ -430,9 +447,115 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       const dom = estado.motor.listaDesenho(vistaDe(q), { camadas: [id], parte: 'dom' }).camadas[0];
       if (dom) this.sincronizarDom(estado, dom);
     }
+    estado.domNaAgenda = false;
     const sob = sobreposicoes.get(estado.map);
     if (sob) pedirSobreposicao(sob); // a geometria selecionada pode ter mudado junto com os dados
     return pintados;
+  }
+
+  /**
+   * Redesenho adiado de um quadro inteiro (troca de zoom, salto de vista, dados novos): aquece em fatias os caches do
+   * motor para a vista, depois a lista sai pronta em poucos ms. Lista pequena: o `CanvasFormas` pinta direto com
+   * `pintarBase`. Lista grande: a pintura é fatiada num buffer e os marcadores DOM vêm depois, também em fatias.
+   * Concluído o quadro nítido, os zooms vizinhos são aquecidos no tempo ocioso.
+   */
+  private redesenhoBase(estado: Estado, q: QuadroCanvas): TarefaQuadro | null {
+    if (!estado.vivo) return null;
+    const id = estado.layerDef.id;
+    const vista = vistaDe(q);
+    agendaFormas.cancelar(estado.chaveAquecer); // a vista atual tem a vez; os vizinhos voltam depois dela
+    const aquecimento = estado.motor.criarAquecimento(id, vista, agoraAgenda);
+    let lista: ListaDesenho | null = null;
+    let camada: CamadaDesenho | null = null;
+    let n = 0;
+    let fatiou = false;
+    return {
+      preparar: (prazo) => !estado.vivo || aquecimento.passo(prazo),
+      cancelado: () => { estado.domNaAgenda = false; },
+      itens: () => {
+        if (!estado.vivo) return 0;
+        lista = estado.motor.listaDesenho(vista, { camadas: [id] });
+        camada = lista.camadas[0] ?? null;
+        n = contarItensCanvas(camada);
+        estado.domNaAgenda = true; // pintura direta logo a seguir (`pintarBase`): marcadores em fatias depois dela
+        return camada ? n : 0;
+      },
+      pintarFatiado: (qb) => {
+        fatiou = true;
+        estado.quadro = qb;
+        const pintura = lista && estado.vivo ? estado.pintor.desenharFatiado(lista, vista, {}, agoraAgenda) : null;
+        return { passo: (prazo) => !pintura || pintura.passo(prazo), resultado: () => n };
+      },
+      concluido: () => {
+        estado.domNaAgenda = false;
+        if (!estado.vivo) return;
+        if (fatiou) {
+          estado.ultima = camada;
+          if (camada) agendaFormas.agendar(estado.chaveDom, this.sincronizacaoDom(estado, camada));
+          const sob = sobreposicoes.get(estado.map);
+          if (sob) pedirSobreposicao(sob);
+        }
+        this.aquecerVizinhos(estado, q);
+      }
+    };
+  }
+
+  /**
+   * Aquece no tempo ocioso os caches dos zooms vizinhos: um nível acima e abaixo e, se o mapa anda em passos finos
+   * (`zoomDelta` < 1, a roda do kit anda 0,5), também um passo acima e abaixo; os mais próximos primeiro. A roda aproxima
+   * em volta do cursor, que pode estar em qualquer ponto da vista: os zooms acima cobrem o quadro inteiro e os de baixo
+   * uma área 1,5× maior em volta do centro. Cancelado por qualquer redesenho novo da camada.
+   */
+  private aquecerVizinhos(estado: Estado, q: QuadroCanvas): void {
+    const map = estado.map;
+    let delta = 1;
+    let min = 0;
+    let max = 30;
+    try {
+      const d = Number(map.options.zoomDelta);
+      delta = Number.isFinite(d) && d > 0 && d < 1 ? d : 1;
+      const a = map.getMinZoom();
+      const b = map.getMaxZoom();
+      if (Number.isFinite(a)) min = a;
+      if (Number.isFinite(b)) max = b;
+    } catch {
+      // Regra #0: sem limites, aquece os vizinhos de 0 a 30
+    }
+    const id = estado.layerDef.id;
+    const passos = delta < 1 ? [delta, -delta, 1, -1] : [1, -1];
+    const vistas: Vista[] = [];
+    for (const p of passos) {
+      const z = q.zoom + p;
+      if (z < min || z > max) continue;
+      if (p > 0) {
+        vistas.push({ ...vistaDe(q), zoom: z });
+        continue;
+      }
+      const s = 2 ** p;
+      const cx = (q.origemPx.x + q.larguraPx / 2) * s;
+      const cy = (q.origemPx.y + q.alturaPx / 2) * s;
+      const mx = q.larguraPx * 0.75;
+      const my = q.alturaPx * 0.75;
+      const [maxLat, minLon] = latLonDoMundo(cx - mx, cy - my, z);
+      const [minLat, maxLon] = latLonDoMundo(cx + mx, cy + my, z);
+      vistas.push({ ...vistaDe(q), zoom: z, caixa: { minLat, maxLat, minLon, maxLon }, origemPx: { x: cx - mx, y: cy - my } });
+    }
+    if (vistas.length === 0) return;
+    let k = 0;
+    let atual: AquecimentoMotor | null = null;
+    const tarefa: TarefaFatiada = {
+      passo: (prazo) => {
+        while (k < vistas.length) {
+          if (!estado.vivo || !estado.layerDef.visivel) return true;
+          atual ??= estado.motor.criarAquecimento(id, vistas[k], agoraAgenda, { lista: true });
+          if (!atual.passo(prazo)) return false;
+          atual = null;
+          k++;
+        }
+        return true;
+      }
+    };
+    agendaFormas.agendarOcioso(estado.chaveAquecer, tarefa);
   }
 
   // ---------------------------------------------------------------- marcadores DOM e curvas
@@ -454,32 +577,67 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
    * centenas de clusters, tirar e pôr camadas no Leaflet era o maior custo da troca de zoom (~45 ms para ~300).
    */
   private sincronizarDom(estado: Estado, camada: CamadaDesenho): void {
+    agendaFormas.cancelar(estado.chaveDom); // uma sincronização fatiada a caminho seria de uma lista velha
+    this.sincronizacaoDom(estado, camada).passo(Number.POSITIVE_INFINITY);
+  }
+
+  /**
+   * Sincronização dos marcadores DOM em fatias (troca de zoom com centenas de clusters novos): cada `passo` põe
+   * marcadores até o prazo; no fim, tira os que saíram da vista.
+   */
+  private sincronizacaoDom(estado: Estado, camada: CamadaDesenho): TarefaFatiada {
     const vivos = new Set<string>();
-    for (const it of camada.itens) if (FORMAS_DOM.has(it.forma)) vivos.add(`${it.forma}:${it.id}`);
-    const reserva: MarcadorDom[] = [];
-    for (const [chave, m] of estado.dom) {
-      if (vivos.has(chave) || !chave.startsWith('cluster:')) continue;
-      reserva.push(m);
-      estado.dom.delete(chave);
-    }
+    const itens: ItemDesenho[] = [];
     for (const it of camada.itens) {
       if (!FORMAS_DOM.has(it.forma)) continue;
-      const chave = `${it.forma}:${it.id}`;
-      try {
-        this.colocarDom(estado, chave, it, reserva);
-      } catch {
-        // Regra #0: um marcador que o Leaflet recusa não derruba os demais
-        const m = estado.dom.get(chave);
-        if (m) estado.grupo.removeLayer(m.layer);
-        estado.dom.delete(chave);
+      vivos.add(`${it.forma}:${it.id}`);
+      itens.push(it);
+    }
+    const reserva: MarcadorDom[] = [];
+    let i = 0;
+    let comecou = false;
+    return {
+      passo: (prazo) => {
+        if (!estado.vivo) return true;
+        if (!comecou) {
+          comecou = true;
+          for (const [chave, m] of estado.dom) {
+            if (vivos.has(chave) || !chave.startsWith('cluster:')) continue;
+            reserva.push(m);
+            estado.dom.delete(chave);
+          }
+        }
+        while (i < itens.length) {
+          const fim = Math.min(itens.length, i + LOTE_DOM);
+          for (; i < fim; i++) {
+            const it = itens[i];
+            const chave = `${it.forma}:${it.id}`;
+            try {
+              this.colocarDom(estado, chave, it, reserva);
+            } catch {
+              // Regra #0: um marcador que o Leaflet recusa não derruba os demais
+              const m = estado.dom.get(chave);
+              if (m) estado.grupo.removeLayer(m.layer);
+              estado.dom.delete(chave);
+            }
+          }
+          if (i < itens.length && agoraAgenda() >= prazo) return false;
+        }
+        for (const [chave, m] of estado.dom) {
+          if (vivos.has(chave)) continue;
+          estado.grupo.removeLayer(m.layer);
+          estado.dom.delete(chave);
+        }
+        for (const m of reserva) estado.grupo.removeLayer(m.layer);
+        reserva.length = 0;
+        return true;
+      },
+      cancelar: () => {
+        // os clusters tirados para a reserva e não reaproveitados saem do mapa (senão ficariam órfãos)
+        for (const m of reserva) estado.grupo.removeLayer(m.layer);
+        reserva.length = 0;
       }
-    }
-    for (const [chave, m] of estado.dom) {
-      if (vivos.has(chave)) continue;
-      estado.grupo.removeLayer(m.layer);
-      estado.dom.delete(chave);
-    }
-    for (const m of reserva) estado.grupo.removeLayer(m.layer);
+    };
   }
 
   private colocarDom(estado: Estado, chave: string, it: ItemDesenho, reserva: MarcadorDom[] = []): void {

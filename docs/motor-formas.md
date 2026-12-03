@@ -55,6 +55,10 @@ const lista = motor.listaDesenho(vista);                         // Vista → Li
   latitude.
 - **Cache** por (feição, revisão, zoom) da geometria projetada e simplificada. No pan puro só muda a origem da vista: a lista
   reaproveita os mesmos arrays.
+- **Aquecimento fatiado:** `criarAquecimento(camadaId, vista, agora?, { lista? })` devolve uma tarefa retomável
+  (`passo(prazo)`) que deixa em cache o que `listaDesenho(vista)` usaria. Ela não troca o zoom atual nem o agrupador
+  usado pelo hit-test. A ponte usa o aquecimento para o redesenho da vista nova e para os zooms vizinhos no ocioso.
+  O cache guarda 5 zooms e, quando enche, sai o mais distante do atual.
 
 ### LOD (regras fixas)
 
@@ -84,6 +88,9 @@ interface RenderizadorFormas {
 }
 ```
 
+`desenharFatiado(lista, vista, opcoes, agora)` faz a mesma pintura em fatias (`passo(prazo)`, lotes de 128 itens,
+reaplicando o estilo ao retomar). `desenhar` é ela rodada até o fim, então as duas deixam o mesmo desenho.
+
 `PintorCanvas2D` pinta em Canvas 2D sem Leaflet, em lote por estilo (um `stroke` por grupo; marcas num `fillRect` por marca com
 a cor definida uma vez por grupo). Preenchimento translúcido é feito forma a forma (as sobreposições dentro da camada escurecem,
 como no Leaflet); preenchimento opaco entra no lote. `devicePixelRatio` por `setTransform`. A suíte usa um contexto 2D falso que
@@ -103,6 +110,11 @@ grava as chamadas (`tests/renderizador-formas.test.ts`); não se promete compara
 - **Poucos itens: repinta em vez de deslocar.** A pintura devolve quantos itens de canvas deixou no bitmap; no pan, a camada
   com até `CanvasFormas.limiteRepintar` itens (padrão 500, ou `limiteRepintar` nas opções) é repintada inteira, porque deslocar
   copia o bitmap todo seja qual for o conteúdo. Medição e escolha do limite em `docs/desempenho-feicoes.md`.
+- **Zoom sem bloco longo.** Na troca de zoom o bitmap atual é escalado como prévia, e o redesenho nítido vem pela
+  `AgendaFatias` (`renderers/agenda_fatias.ts`): fatias de 12 ms por quadro, cancelável por canvas (um zoom novo descarta
+  o anterior). Acima de `CanvasFormas.limiteFatiar` itens, a pintura vai para um buffer fora da tela e troca o bitmap num
+  `drawImage`. `pintar()` continua síncrono. Diagnóstico: `CanvasFormas.redesenhosPendentes()`,
+  `redesenhosConcluidos` e `agendaFormas.usarRelogio()` / `esvaziar()` nos testes.
 - **Hit-test central.** Os canvases têm `pointer-events: none`; o clique das formas é resolvido por `resolverCliqueCentral`
   (`layer_hit_test`, via `FonteHit`) sobre todas as camadas, na geometria original: linha antes de área, camada do topo, menor
   área, alternância em cliques repetidos. `bloqueada` e `interativo: false` não capturam clique. Ferramentas de desenho têm
@@ -158,6 +170,8 @@ self.onmessage = (e) => {
 | Arquivo | O que cobre |
 |---|---|
 | `tests/motor-formas.test.ts`, `.regressao.test.ts` | Motor em Node (`@vitest-environment node`): lista = feições que cruzam a vista e passam no LOD, igual com e sem cache, pan sem reprojetar, hit-test idêntico antes e depois do LOD, delta = completo, entrada hostil |
+| `tests/zoom-fatiado.test.ts` | Agenda (fatia, cancelamento por chave, ordem, falha), aquecimento do motor (= lista fria, zoom atual intacto), pintura fatiada = de uma vez, índice em lote |
+| `tests/feicoes-zoom-redesenho.regressao.test.ts` | Ponte Leaflet: bitmap escalado no zoom, só o último redesenho conclui, buffer, pan no meio, hit-test com redesenho pendente |
 | `tests/renderizador-formas.test.ts` | Pintura com contexto 2D falso: lote por estilo, origem em dupla precisão, DPR, ordem, sobreposição |
 | `tests/feicoes-canvas-renderer.test.ts` | Ponte Leaflet: nenhum objeto por forma, pintura, seleção só na sobreposição, marcadores DOM, clique, ciclo de vida |
 | `tests/feicoes-renderizadores-paridade.test.ts` | Mesma suíte de comportamento nos dois caminhos e equivalência `leaflet` × `canvas` |

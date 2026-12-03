@@ -107,7 +107,8 @@ Caminho opt-in que desenha as camadas de feições sem um objeto Leaflet por fei
 | `motor/estilo.ts` | Estilo resolvido, compartilhado pelos dois renderizadores |
 | `motor/geometria-px.ts` | Projeção em `Float64Array`, Douglas-Peucker em px, raio de círculo em metros |
 | `renderers/renderizador_formas.ts` | `PintorCanvas2D`: pinta a lista forma a forma, por grupo de estilo, com recorte opcional |
-| `renderers/canvas_formas_leaflet.ts` | `CanvasFormas` (`L.Canvas`): canvas por camada com pan incremental (desloca o bitmap e pinta só as faixas expostas) |
+| `renderers/canvas_formas_leaflet.ts` | `CanvasFormas` (`L.Canvas`): canvas por camada com pan incremental (desloca o bitmap e pinta só as faixas expostas) e zoom pelo bitmap escalado com redesenho adiado |
+| `renderers/agenda_fatias.ts` | `AgendaFatias` / `agendaFormas`: trabalho em fatias por quadro (rAF) e no ocioso, cancelável por chave (redesenho, marcadores DOM, aquecimento de zooms) |
 | `renderers/feicoes_canvas_renderer.ts` | Ponte Leaflet: canvas por camada + sobreposição por mapa, marcadores DOM, curvas híbridas, `FonteHit` |
 | `renderers/feicoes_despachante.ts` | Registrado para o tipo `feicoes`; escolhe `leaflet` ou `canvas` pelo contexto (`lerModoRenderizador`) |
 | `renderers/marcadores_feicoes.ts`, `renderers/selecao_visual.ts` | Ícones dos marcadores DOM (ponto com ícone, texto/selo, cluster) e seleção visual por camada, que sobrevive a ocultar/exibir e à troca de renderizador (comuns aos dois caminhos) |

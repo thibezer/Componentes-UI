@@ -167,17 +167,41 @@ export function extremosDoCirculoGeografico(centro: LatLonPar, raioMetros: numbe
  * yMáx]] no plano. Só o círculo depende do espaço (sem `espaco`, o geográfico).
  */
 export function limitesDaGeometria(g: GeometriaFeicao, espaco?: Espaco): [LatLonPar, LatLonPar] {
-  let pts: LatLonPar[];
+  // Um laço só, sem arrays intermediários (o índice espacial chama isto para cada feição na carga). Mesma semântica do
+  // `Math.min(...)`/`Math.max(...)`: sem vértices = [Infinity, -Infinity]; um valor não numérico contamina com NaN.
+  let minLat = Infinity;
+  let minLon = Infinity;
+  let maxLat = -Infinity;
+  let maxLon = -Infinity;
+  let nanLat = false;
+  let nanLon = false;
+  const visitar = (pts: ReadonlyArray<LatLonPar>): void => {
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const la = Number(p[0]);
+      const lo = Number(p[1]);
+      if (la !== la) nanLat = true;
+      else {
+        if (la < minLat) minLat = la;
+        if (la > maxLat) maxLat = la;
+      }
+      if (lo !== lo) nanLon = true;
+      else {
+        if (lo < minLon) minLon = lo;
+        if (lo > maxLon) maxLon = lo;
+      }
+    }
+  };
   switch (g.tipo) {
     case 'Point':
-    case 'Text': pts = [g.coordenada]; break;
-    case 'LineString': pts = partesDaLinha(g).flat(); break;
-    case 'Polygon': pts = g.aneis.flat(); break;
+    case 'Text': visitar([g.coordenada]); break;
+    case 'LineString': for (const parte of partesDaLinha(g)) visitar(parte); break;
+    case 'Polygon': for (const anel of g.aneis) visitar(anel); break;
     case 'Circle':
-      pts = espaco ? espaco.extremosDoCirculo(g.centro, g.raioMetros) : extremosDoCirculoGeografico(g.centro, g.raioMetros);
+      visitar(espaco ? espaco.extremosDoCirculo(g.centro, g.raioMetros) : extremosDoCirculoGeografico(g.centro, g.raioMetros));
       break;
   }
-  const lats = pts.map((p) => p[0]);
-  const lons = pts.map((p) => p[1]);
-  return [[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]];
+  if (nanLat) minLat = maxLat = NaN;
+  if (nanLon) minLon = maxLon = NaN;
+  return [[minLat, minLon], [maxLat, maxLon]];
 }

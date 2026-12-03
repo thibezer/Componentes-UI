@@ -287,7 +287,7 @@ O que mudou:
   visível. Abaixo de 3 px continua a marca de antes.
 - **Projeção simplificada numa passada** (`projetarSimplificado` em `motor/geometria-px.ts`): poda radial de vértices a
   menos da tolerância e Douglas-Peucker iterativo com buffers reaproveitados; um anel nunca fica com menos de 3 vértices.
-- **Cache por zoom** (os 3 últimos zooms, LRU): geometria projetada, nível de detalhe, item pronto e agrupador de pontos.
+- **Cache por zoom** (os 3 últimos zooms, LRU; hoje 5, saindo o mais distante, ver a seção seguinte): geometria projetada, nível de detalhe, item pronto e agrupador de pontos.
   Ir de z12 a z13 e voltar não reprojeta nada. Mudar uma feição limpa só aquela feição em todos os zooms guardados.
 - **Lista guardada:** quando a vista cobre a camada inteira e nada mudou (dados, estilo, seleção, destaque, regra de
   versão), a lista de desenho do zoom é reaproveitada.
@@ -318,6 +318,39 @@ Medições no navegador (RTX 4050, variação de ±30%):
 Metas (< 50 ms em z12, < 20 ms em z15): **atingidas no pan dentro da folga e no pan de 300 px em z12**. Ainda acima: o
 pan de 300 px em z15 e as trocas de zoom. Nelas o gargalo é rasterizar traços de 1,5 px (~3,5× mais lentos que 1 px), e
 não o JS do motor. O hit-test, a seleção, o snap e a edição de vértices continuam usando a geometria original.
+
+### Troca de zoom sem bloco longo: bitmap escalado, redesenho fatiado e aquecimento ocioso (2026-12-02)
+
+Mesmo cenário (50 mil formas, 5 camadas, tudo na tela em z12). Medido no navegador com o tempo real de cada quadro,
+contando o trabalho feito no `requestAnimationFrame` (bench `/bench/bench-zoom.html`, `await __zoom.rodar()`). O bench
+antigo só media a parte síncrona.
+
+Onde ia o tempo de um 12→13 frio (~350 ms num bloco só): listagem do motor (projetar, simplificar, LOD) ~200 ms,
+marcadores DOM de cluster ~50 ms, pintura ~35 ms, e `_reset` do Leaflet apagando e redimensionando os canvases. Descartar
+formas menores que 1–2 px pelo envelope do índice já existia (marca < 3 px, miúda < 6 px).
+
+O que mudou:
+
+- **Bitmap escalado:** na troca de zoom o `_update` escala o quadro atual (`drawImage` sobre si mesmo, `copy`) em vez
+  de apagar. O `_reset` fica em poucos ms.
+- **Redesenho pela `AgendaFatias`:** preparo (aquecimento do motor na vista), pintura e marcadores DOM em fatias de 12 ms
+  por quadro. Cada canvas usa a própria chave, então um zoom novo cancela o redesenho anterior. Lista com mais de
+  `limiteFatiar` itens é pintada em fatias num buffer compartilhado e trocada num `drawImage`.
+- **Aquecimento ocioso** dos zooms ±1 e ±0,5 depois de cada redesenho. O cache guarda 5 zooms e, quando enche, sai o mais
+  distante do zoom atual.
+- **Carga:** índice montado em lote e `limitesDaGeometria` sem alocação (`setLayerData` de ~186 para ~120–130 ms).
+
+| Caso | Maior bloco | Canvas nítido | Com marcadores DOM |
+| --- | --- | --- | --- |
+| 12→13 frio (antes: 346 ms num bloco) | ~25 ms | ~305 ms | ~354 ms |
+| 12→13 aquecido (antes: 94 ms num bloco) | 20–25 ms | 85–111 ms | 127–174 ms |
+| 13→12 | ≤ 16 ms | 16–37 ms | até ~140 ms |
+| Roda 12→16 seguida (antes: 1455 ms bloqueado) | ~15 ms | ~350 ms no total | 6 redesenhos concluídos para 5 camadas |
+
+Com a meta atingida, nenhum bloco síncrono passa de 50 ms e o `setZoom` síncrono custa 1–9 ms. O quadro nítido fica
+pronto em ≤ 150 ms quando o zoom de destino foi aquecido, que é o caso comum depois de um instante parado. Frio, o
+preparo do motor ainda leva ~300 ms, mas em fatias. Zooms fracionários fora de ±1/±0,5 (`zoomSnap` 0,25) ficam frios.
+O que sobra da carga (~65–100 ms) está na normalização das feições no componente.
 
 ## Painel de camadas (`<ui-camadas>`): mutação de feição
 

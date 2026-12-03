@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Benchmark da troca de zoom (canvas CAD)</title>
+  <script>
+    /*
+     * rAF NATIVO, só cronometrado: cada callback é medido (o maior bloco síncrono depois da troca de zoom). Precisa rodar
+     * antes do Leaflet, que captura `window.requestAnimationFrame` ao carregar.
+     */
+    (function () {
+      var nativo = window.requestAnimationFrame.bind(window);
+      if (/[?&]vsync=simulado/.test(location.search)) {
+        /*
+         * Aba oculta (o rAF nativo para): quadros simulados a cada 16,7 ms por canal de mensagens (sem o estrangulamento
+         * dos timers de aba em segundo plano). Um quadro atrasado por trabalho longo sai logo depois dele, como no vsync.
+         */
+        var fila = [], postado = false, proximo = 1, ultimo = performance.now();
+        var canal = new MessageChannel();
+        canal.port1.onmessage = function () {
+          var agora = performance.now();
+          if (agora - ultimo < 16.7) { canal.port2.postMessage(0); return; }
+          ultimo = agora; postado = false;
+          var lote = fila; fila = [];
+          for (var i = 0; i < lote.length; i++) if (lote[i].ativo) { try { lote[i].cb(agora); } catch (e) { console.error(e); } }
+        };
+        nativo = function (cb) {
+          var item = { id: proximo++, cb: cb, ativo: true };
+          fila.push(item);
+          if (!postado) { postado = true; canal.port2.postMessage(0); }
+          return item.id;
+        };
+        window.cancelAnimationFrame = function (id) { for (var i = 0; i < fila.length; i++) if (fila[i].id === id) fila[i].ativo = false; };
+        // ocioso: logo depois do quadro (por canal de mensagens; o setTimeout de aba oculta pode ser estrangulado)
+        var canalOcioso = new MessageChannel(), ociosos = [];
+        canalOcioso.port1.onmessage = function () {
+          var cb = ociosos.shift();
+          if (cb) cb({ timeRemaining: function () { return 8; }, didTimeout: false });
+        };
+        window.requestIdleCallback = function (cb) { ociosos.push(cb); canalOcioso.port2.postMessage(0); return ociosos.length; };
+      }
+      window.__blocos = [];
+      window.__rafPendentes = 0;
+      window.requestAnimationFrame = function (cb) {
+        window.__rafPendentes++;
+        return nativo(function (t) {
+          window.__rafPendentes--;
+          var t0 = performance.now();
+          try { cb(t); } finally { window.__blocos.push(performance.now() - t0); }
+        });
+      };
+    })();
+  </script>
+  <style>
+    html, body { margin: 0; background: #0f172a; color: #e2e8f0; font: 13px/1.4 system-ui, sans-serif; }
+    #palco { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; }
+    #palco ui-canvas-cad { display: block; width: 100%; height: 100%; }
+    #saida { position: absolute; left: 0; top: 810px; margin: 0; padding: 8px 12px; white-space: pre; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div id="palco"></div>
+  <pre id="saida">Carregando… use await __zoom.rodar() no console.</pre>
+  <script type="module" src="./bench_zoom.ts"></script>
+</body>
+</html>

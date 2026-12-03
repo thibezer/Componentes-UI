@@ -59,28 +59,63 @@ function uniao(itens: CaixaGeo[]): CaixaGeo {
   return { minLon, minLat, maxLon, maxLat };
 }
 
+/**
+ * Ordena pela chave calculada uma vez por item (e não duas vezes por comparação), com desempate pela posição: o mesmo
+ * resultado de um `sort` estável pela chave.
+ */
+function ordenarPor<T>(itens: T[], inicio: number, fim: number, chave: (t: T) => number): T[] {
+  const n = fim - inicio;
+  const k = new Float64Array(n);
+  const idx = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    k[i] = chave(itens[inicio + i]);
+    idx[i] = i;
+  }
+  idx.sort((a, b) => k[a] - k[b] || a - b);
+  const saida = new Array<T>(n);
+  for (let i = 0; i < n; i++) saida[i] = itens[inicio + idx[i]];
+  return saida;
+}
+
+const centroLon = (c: CaixaGeo): number => c.minLon + c.maxLon;
+const centroLat = (c: CaixaGeo): number => c.minLat + c.maxLat;
+
 /** Sort-Tile-Recursive: agrupa por fatias de longitude e, dentro delas, por latitude. */
 function agrupar<T extends CaixaGeo>(itens: T[]): T[][] {
   const n = itens.length;
   const nos = Math.ceil(n / TAMANHO_NO);
   const fatias = Math.ceil(Math.sqrt(nos));
   const porFatia = fatias * TAMANHO_NO;
-  const porLon = [...itens].sort((a, b) => a.minLon + a.maxLon - (b.minLon + b.maxLon));
+  const porLon = ordenarPor(itens, 0, n, centroLon);
   const grupos: T[][] = [];
   for (let i = 0; i < n; i += porFatia) {
-    const fatia = porLon.slice(i, i + porFatia).sort((a, b) => a.minLat + a.maxLat - (b.minLat + b.maxLat));
+    const fatia = ordenarPor(porLon, i, Math.min(n, i + porFatia), centroLat);
     for (let j = 0; j < fatia.length; j += TAMANHO_NO) grupos.push(fatia.slice(j, j + TAMANHO_NO));
   }
   return grupos;
 }
 
+function no(g: ItemIndice[] | No[], folhas: boolean): No {
+  const u = uniao(g);
+  return folhas
+    ? { minLon: u.minLon, minLat: u.minLat, maxLon: u.maxLon, maxLat: u.maxLat, folhas: g as ItemIndice[] }
+    : { minLon: u.minLon, minLat: u.minLat, maxLon: u.maxLon, maxLat: u.maxLat, filhos: g as No[] };
+}
+
+/** Montagem em lote (bulk load STR): uma ordenação por nível, sem inserção item a item. */
 function montar(itens: ItemIndice[]): No | null {
   if (itens.length === 0) return null;
-  let nivel: No[] = agrupar(itens).map((g) => ({ ...uniao(g), folhas: g }));
+  let nivel: No[] = agrupar(itens).map((g) => no(g, true));
   while (nivel.length > 1) {
-    nivel = agrupar(nivel).map((g) => ({ ...uniao(g), filhos: g }));
+    nivel = agrupar(nivel).map((g) => no(g, false));
   }
   return nivel[0];
+}
+
+/** Item do índice direto dos limites (sem objeto intermediário nem spread: a carga cria um por feição). */
+function itemDe(f: Feicao, espaco?: Espaco): ItemIndice {
+  const [[minLat, minLon], [maxLat, maxLon]] = limitesDaGeometria(f.geometria, espaco);
+  return { id: f.id, minLon, minLat, maxLon, maxLat };
 }
 
 export class IndiceEspacial {
@@ -104,7 +139,7 @@ export class IndiceEspacial {
   public construir(feicoes: Feicao[]): void {
     this.itens.clear();
     for (const f of feicoes) {
-      if (!f.excluida) this.itens.set(f.id, { id: f.id, ...caixaDaFeicao(f, this.espaco) });
+      if (!f.excluida) this.itens.set(f.id, itemDe(f, this.espaco));
     }
     this.remontar();
   }
@@ -119,7 +154,7 @@ export class IndiceEspacial {
       this.remover(f.id);
       return;
     }
-    const item: ItemIndice = { id: f.id, ...caixaDaFeicao(f, this.espaco) };
+    const item = itemDe(f, this.espaco);
     if (this.itens.has(f.id)) this.obsoletos.add(f.id);
     this.itens.set(f.id, item);
     this.delta.set(f.id, item);

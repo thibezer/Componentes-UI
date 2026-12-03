@@ -31,11 +31,12 @@ const LIMITE_RECORTE_CAIXA = 1e-9;
 /** Folga (px) na consulta por envelope para o traço de feições logo fora da vista. */
 const FOLGA_TRACO_PX = 6;
 /**
- * Quantos zooms guardam geometria projetada, LOD e itens prontos (o atual e os últimos visitados). Ir e voltar de zoom
- * (roda do mouse, zoom em passos) não reprojeta nem resimplifica. O cache de cada zoom só tem o que já apareceu na vista,
- * então o consumo de memória acompanha o que o usuário viu, não a camada inteira.
+ * Quantos zooms guardam geometria projetada, LOD e itens prontos: o atual e os vizinhos (visitados há pouco ou aquecidos
+ * em segundo plano, ver `criarAquecimento`: ±1 nível e ±o passo fino da roda, 0,5 no kit). Ir e voltar de zoom (roda do mouse, zoom em passos) não reprojeta nem
+ * resimplifica. Cheio, sai o zoom mais distante do atual. O cache de cada zoom só tem o que já apareceu (ou foi aquecido)
+ * na vista, então o consumo de memória acompanha o que o usuário viu, não a camada inteira.
  */
-const ZOOMS_EM_CACHE = 3;
+const ZOOMS_EM_CACHE = 5;
 /**
  * A passada só de marcadores DOM (pan) percorre as candidatas a DOM da camada em vez de consultar o índice, se elas forem
  * menos que esta fração da camada: com poucas (ou nenhuma) candidatas, o pan não varre dezenas de milhares de formas.
@@ -52,6 +53,20 @@ interface ListaGuardada {
 }
 /** Listas guardadas por camada, uma por (zoom, parte) dos zooms em cache (saem junto com o zoom). */
 const LISTAS_GUARDADAS = 3 * ZOOMS_EM_CACHE;
+/** Feições aquecidas entre duas consultas ao relógio (consultar a cada uma custaria mais que aquecer). */
+const LOTE_AQUECIMENTO = 64;
+
+const agoraPadrao = (): number => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+
+/**
+ * Aquecimento retomável dos caches de um zoom (ver `MotorFormas.criarAquecimento`): `passo(prazo)` trabalha até o
+ * instante `prazo` (no relógio dado na criação) e devolve se terminou.
+ */
+export interface AquecimentoMotor {
+  passo(prazo: number): boolean;
+  /** Quantas feições já foram percorridas (diagnóstico e testes). */
+  readonly feitas: number;
+}
 
 interface EntradaGeom {
   rev: number;
@@ -425,21 +440,145 @@ export class MotorFormas {
     };
   }
 
-  /** Torna atual o cache do zoom (reaproveitando o de um zoom visitado há pouco) e descarta os mais antigos. */
-  private prepararZoom(est: EstadoCamada, zoom: number): void {
+  /**
+   * Torna atual o cache do zoom (reaproveitando o de um zoom visitado ou aquecido há pouco). Acima de `ZOOMS_EM_CACHE`,
+   * descarta o zoom mais distante de `referencia` (o zoom que fica atual; no aquecimento, o atual de verdade), nunca o
+   * próprio `zoom` nem `referencia`; empate, o mais antigo.
+   */
+  private prepararZoom(est: EstadoCamada, zoom: number, referencia: number = zoom): void {
     if (zoom === est.zoomCache) return;
     let c = est.zooms.get(zoom);
     if (c) est.zooms.delete(zoom); // reentra no fim: o mais recente
     else c = { geom: new Map(), lod: new Map(), ag: null, agRev: -1 };
     est.zooms.set(zoom, c);
     while (est.zooms.size > ZOOMS_EM_CACHE) {
-      const antigo = est.zooms.keys().next().value as number;
-      est.zooms.delete(antigo);
-      for (const parte of ['tudo', 'canvas', 'dom'] as const) est.listasGuardadas.delete(`${antigo}|${parte}`);
+      let sai: number | undefined;
+      let distancia = -1;
+      for (const z of est.zooms.keys()) {
+        if (z === zoom || z === referencia) continue;
+        const d = Math.abs(z - referencia);
+        if (d > distancia) {
+          distancia = d;
+          sai = z;
+        }
+      }
+      if (sai === undefined) break;
+      est.zooms.delete(sai);
+      for (const parte of ['tudo', 'canvas', 'dom'] as const) est.listasGuardadas.delete(`${sai}|${parte}`);
     }
     est.geom = c.geom;
     est.lod = c.lod;
     est.zoomCache = zoom;
+  }
+
+  /**
+   * Roda `fn` com os caches de `zoom` no lugar dos atuais e devolve tudo como estava (o zoom atual, os caches dele e o
+   * agrupador que o hit-test usa). O motor é síncrono: não há reentrada no meio.
+   */
+  private comZoom<T>(est: EstadoCamada, zoom: number, fn: () => T): T {
+    if (zoom === est.zoomCache) return fn();
+    const antes = { zoom: est.zoomCache, geom: est.geom, lod: est.lod, ag: est.agrupador, agRev: est.agrupadorRev };
+    this.prepararZoom(est, zoom, antes.zoom >= 0 ? antes.zoom : zoom);
+    try {
+      return fn();
+    } finally {
+      est.zoomCache = antes.zoom;
+      est.geom = antes.geom;
+      est.lod = antes.lod;
+      est.agrupador = antes.ag;
+      est.agrupadorRev = antes.agRev;
+    }
+  }
+
+  /**
+   * Aquecimento dos caches de um zoom para a vista dada, em fatias: LOD, geometria projetada e simplificada e item pronto
+   * de cada feição pintada no canvas (o que a lista de desenho calcularia), e o agrupador de pontos. Não troca o zoom
+   * atual da camada (hit-test e lista seguem no zoom de agora). Serve para:
+   * - o redesenho fatiado de uma vista nova (a lista, depois do aquecimento, sai em poucos ms);
+   * - aquecer em segundo plano os zooms vizinhos (±1), antes de o usuário chegar neles.
+   * Dados que mudam no meio recomeçam a passada (o cache por feição se confere pela revisão). Camada inexistente,
+   * oculta ou vista inválida: termina de imediato. `agora` é o relógio de `passo(prazo)`.
+   */
+  public criarAquecimento(
+    camadaId: string, vista: Vista, agora: () => number = agoraPadrao, opcoes: { lista?: boolean } = {}
+  ): AquecimentoMotor {
+    let ids: string[] | null = null;
+    let i = 0;
+    let rev = -1;
+    let revEstilo = -1;
+    const motor = this;
+    return {
+      get feitas() {
+        return i;
+      },
+      passo(prazo: number): boolean {
+        const est = motor.camadas.get(camadaId);
+        if (!est || !est.def.visivel || !vistaValida(vista)) return true;
+        const zoom = vista.zoom;
+        return motor.comZoom(est, zoom, () => {
+          // cada etapa cara (agrupar os pontos, consultar o índice) fecha a fatia se o prazo já passou
+          const ag = motor.agrupadorAtivo(est, zoom);
+          const caixa = motor.caixaComFolga(vista);
+          if (!ids) {
+            // a lista deste zoom já está guardada e vale para esta vista: tudo o que ela usa já está em cache
+            const g = est.listasGuardadas.get(`${zoom}|tudo`);
+            if (g && g.chave === motor.versaoLista(est) && motor.cobreCamada(est, caixa)) return true;
+          }
+          if (!ids || rev !== est.dados.revisao || revEstilo !== est.revEstilo) {
+            if (ids && agora() >= prazo) return false;
+            ids = est.dados.indice.consultar(caixa);
+            i = 0;
+            rev = est.dados.revisao;
+            revEstilo = est.revEstilo;
+            if (agora() >= prazo) return false;
+          }
+          const lista = ids;
+          while (i < lista.length) {
+            const fim = Math.min(lista.length, i + LOTE_AQUECIMENTO);
+            for (; i < fim; i++) motor.aquecerFeicao(est, lista[i], zoom, ag);
+            if (i < lista.length && agora() >= prazo) return false;
+          }
+          // a lista do zoom vizinho já montada (e guardada, se a vista cobre a camada): chegar nele custa ~0
+          if (opcoes.lista && motor.cobreCamada(est, caixa)) {
+            const ultima = est.ultima;
+            try {
+              motor.listarCamada(est, vista, 'tudo');
+            } finally {
+              est.ultima = ultima; // a estatística é a do zoom atual
+            }
+          }
+          return true;
+        });
+      }
+    };
+  }
+
+  /** O que `listarCamada` faria com a feição no canvas (LOD, geometria e item em cache), sem montar a lista. */
+  private aquecerFeicao(est: EstadoCamada, id: string, zoom: number, ag: AgrupadorCluster | null): void {
+    const { dados } = est;
+    const f = dados.loja.get(id);
+    if (!f) return;
+    // já pronta neste zoom (o caso comum depois do aquecimento ocioso): nada a fazer
+    const pronta = est.geom.get(id);
+    if (pronta?.item && pronta.item.feicao === f && pronta.revEstilo === est.revEstilo) return;
+    if (!dados.desenhavel(f) || est.previas.has(id)) return;
+    const g = f.geometria;
+    if (g.tipo === 'Point') {
+      if (f.estilo?.icone || (ag && ag.emCluster(id))) return;
+      const geo = this.geometriaProjetada(est, f, zoom);
+      if (geo) this.itemPronto(est, f, geo, 'ponto');
+      return;
+    }
+    if (g.tipo === 'Text' || nosDaGeometria(g)) return;
+    const nivel = this.nivel(est, f, zoom);
+    if (nivel === 'marca') {
+      this.itemMarca(est, f, zoom);
+      return;
+    }
+    const miuda = nivel === 'miuda';
+    const geo = miuda ? this.geometriaMiuda(est, f, zoom) : this.geometriaProjetada(est, f, zoom);
+    if (!geo) return;
+    this.itemPronto(est, f, geo, g.tipo === 'LineString' ? 'linha' : miuda ? 'caixa' : g.tipo === 'Circle' ? 'circulo' : 'poligono');
   }
 
   private estiloDe(est: EstadoCamada, f: Feicao): EstiloVetor {
@@ -682,6 +821,18 @@ export class MotorFormas {
     return { minLat: c.minLat - mLat, maxLat: c.maxLat + mLat, minLon: c.minLon - mLon, maxLon: c.maxLon + mLon };
   }
 
+  /** A caixa cobre o envelope da camada inteira (então a lista não depende de onde a vista está)? */
+  private cobreCamada(est: EstadoCamada, caixa: CaixaGeo): boolean {
+    const envelope = est.dados.indice.envelope();
+    return !!envelope && caixa.minLat <= envelope.minLat && caixa.maxLat >= envelope.maxLat &&
+      caixa.minLon <= envelope.minLon && caixa.maxLon >= envelope.maxLon;
+  }
+
+  /** O que invalida uma lista guardada: dados, conjunto, estilo, seleção, destaque, prévia e definição da camada. */
+  private versaoLista(est: EstadoCamada): string {
+    return `${est.dados.revisao}|${est.dados.revisaoBase}|${est.revEstilo}|${est.revLista}`;
+  }
+
   private listarCamada(est: EstadoCamada, vista: Vista, parte: ParteLista): CamadaDesenho {
     const { dados, def } = est;
     const querCanvas = parte !== 'dom';
@@ -691,11 +842,9 @@ export class MotorFormas {
     const caixaVista = this.caixaComFolga(vista);
     const ag = this.agrupadorAtivo(est, zoom); // antes do atalho: o agrupador atual serve ao hit-test e aos clusters
     // camada inteira na vista e nada mudou desde a última lista deste zoom: a mesma lista (zero iteração)
-    const envelope = dados.indice.envelope();
-    const cobre = !!envelope && caixaVista.minLat <= envelope.minLat && caixaVista.maxLat >= envelope.maxLat &&
-      caixaVista.minLon <= envelope.minLon && caixaVista.maxLon >= envelope.maxLon;
+    const cobre = this.cobreCamada(est, caixaVista);
     const chaveGuardada = `${zoom}|${parte}`;
-    const versao = `${dados.revisao}|${dados.revisaoBase}|${est.revEstilo}|${est.revLista}`;
+    const versao = this.versaoLista(est);
     const guardada = est.listasGuardadas.get(chaveGuardada);
     if (cobre && guardada && guardada.chave === versao) {
       if (parte === 'tudo') est.ultima = guardada.camada.estatisticas;

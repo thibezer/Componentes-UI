@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.31.0 — 2026-12-02
+
+> No app: `npm install @thibezer/ui-components-kit@2.31.0`.
+
+### `<ui-canvas-cad>` (`renderizador="canvas"`): troca de zoom sem travar
+
+- **Zoom pelo bitmap escalado:** ao trocar de zoom, o canvas escala o quadro atual (um `drawImage` sobre si mesmo) e o
+  redesenho nítido vem depois, pela agenda. Antes, o `_update` apagava o canvas e pintava tudo no mesmo quadro.
+- **Redesenho fatiado e cancelável:** nova `AgendaFatias` (`renderers/agenda_fatias.ts`, `agendaFormas` compartilhada),
+  com fatias de 12 ms por quadro. Zooms seguidos cancelam o redesenho anterior, e só o último termina. Lista grande
+  (`CanvasFormas.limiteFatiar`, 12 mil itens) é pintada em fatias num buffer fora da tela e troca o bitmap num
+  `drawImage`, então a tela nunca mostra meio quadro. Os marcadores DOM também são sincronizados em fatias.
+- **Aquecimento dos zooms vizinhos no ocioso:** ±1 e ±o passo da roda (0,5 no kit), via `requestIdleCallback`. Novo
+  `MotorFormas.criarAquecimento(camadaId, vista, agora?, { lista? })`, que não troca o zoom atual nem o agrupador.
+  O cache passa a guardar 5 zooms e, quando enche, sai o mais distante do zoom atual.
+- **Pintura retomável:** novo `PintorCanvas2D.desenharFatiado(lista, vista, opcoes, agora)`, que deixa o mesmo desenho
+  de `desenhar`. Agora `desenhar` é a versão fatiada rodada até o fim.
+- **Carga (`setLayerData`) mais leve:** índice espacial montado em lote com ordenação por chave pré-calculada, e
+  `limitesDaGeometria` sem alocar arrays (o índice caiu de ~136 para ~80 ms em 50 mil formas).
+- `RegraVisivel.soPrevias` (opcional): uma regra que só esconde prévias de edição não é chamada em camada sem prévias.
+  A `RegraVersoes` do componente já usa.
+- Hit-test, seleção, snap e edição de vértices continuam usando a geometria original, mesmo com o redesenho a caminho.
+  Números em `docs/desempenho-feicoes.md`.
+
 ## 2.30.0 — 2026-12-02
 
 > No app: `npm install @thibezer/ui-components-kit@2.30.0`.
