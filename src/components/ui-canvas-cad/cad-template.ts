@@ -38,9 +38,10 @@ export function obterTemplateCanvasCAD(): string {
         </button>
       </div>
       <div class="cad-coordenadas-hud" id="cad-coordenadas-hud" aria-hidden="true">
-        <span class="cad-coord-fuso" id="cad-coord-fuso">22S</span>
+        <span class="cad-coord-fuso" id="cad-coord-fuso">—</span>
         <span class="cad-coord-utm" id="cad-coord-utm">E: — | N: —</span>
         <span class="cad-coord-geo" id="cad-coord-geo">Lat: — Lon: —</span>
+        <span class="cad-coord-zoom" id="cad-coord-zoom">Zoom: —</span>
       </div>
     </div>
   `;

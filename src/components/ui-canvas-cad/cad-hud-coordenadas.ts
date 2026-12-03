@@ -23,6 +23,20 @@ export interface TextosHudCoordenadas {
   geo: string;
 }
 
+/** Textos do HUD com o cursor fora do mapa. */
+export const TEXTOS_HUD_VAZIO: Readonly<TextosHudCoordenadas> = Object.freeze({
+  fuso: '—',
+  utm: 'E: — | N: —',
+  geo: 'Lat: — Lon: —'
+});
+
+/** `"Zoom: 14"`, `"Zoom: 14.5"` (no máximo 1 casa); zoom inválido vira `"Zoom: —"`. */
+export function textoZoomHud(zoom: unknown): string {
+  if (typeof zoom !== 'number' || !Number.isFinite(zoom)) return 'Zoom: —';
+  const arredondado = Math.round(zoom * 10) / 10;
+  return `Zoom: ${Number.isInteger(arredondado) ? arredondado.toFixed(0) : arredondado.toFixed(1)}`;
+}
+
 /** Textos do HUD; `null` se a posição não for finita. `fusoDeclarado` inválido ou ausente = fuso natural do ponto. */
 export function textosHudCoordenadas(lat: number, lon: number, fusoDeclarado?: number | null): TextosHudCoordenadas | null {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;

@@ -223,6 +223,24 @@
   left: 0;
 }
 
+/* Posição automática (inline/auto): direção decidida a cada abertura pelo espaço na janela */
+.ui-basemap-wrapper.pos-auto .ui-basemap-popover {
+  left: 0;
+}
+
+.ui-basemap-wrapper.pos-auto.abre-cima .ui-basemap-popover {
+  bottom: calc(100% + 8px);
+}
+
+.ui-basemap-wrapper.pos-auto.abre-baixo .ui-basemap-popover {
+  top: calc(100% + 8px);
+}
+
+/* Fechado e abrindo para baixo: entra de cima (o .aberto zera o transform) */
+.ui-basemap-wrapper.pos-auto.abre-baixo .ui-basemap-popover:not(.aberto) {
+  transform: translateY(-8px) scale(0.97);
+}
+
 /* Estado Aberto */
 .ui-basemap-popover.aberto {
   opacity: 1;

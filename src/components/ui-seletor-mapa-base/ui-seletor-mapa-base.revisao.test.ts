@@ -70,3 +70,74 @@ describe('ui-seletor-mapa-base: revisão', () => {
     expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
   });
 });
+
+describe('ui-seletor-mapa-base: revisão 2.30 (catálogo, posição, miniaturas)', () => {
+  it('id ativo fora da lista não mostra outro mapa como ativo no gatilho', () => {
+    const el = criar();
+    el.mapaBaseAtivo = 'esri_light';
+    expect(sr(el).getElementById('basemap-label')!.textContent).toBe('Mapa Base');
+    expect(sr(el).querySelectorAll('.ui-basemap-item.active').length).toBe(0);
+  });
+
+  it('contador acompanha a lista e usa singular', () => {
+    const el = criar();
+    expect(sr(el).getElementById('popover-count')!.textContent).toBe('3 opções');
+    el.definirMapasBase([{ id: 'a', nome: 'A' }]);
+    expect(sr(el).getElementById('popover-count')!.textContent).toBe('1 opção');
+  });
+
+  it('inline/auto ganham a classe de posição automática (antes o popover ficava sem regra)', () => {
+    const el = criar();
+    const wrapper = sr(el).getElementById('basemap-wrapper')!;
+    expect(wrapper.classList.contains('pos-auto')).toBe(true);
+    expect(wrapper.classList.contains('abre-cima')).toBe(true);
+    el.posicao = 'auto';
+    expect(wrapper.classList.contains('pos-auto')).toBe(true);
+    el.posicao = 'bottom-right';
+    expect(wrapper.className).toBe('ui-basemap-wrapper pos-bottom-right');
+  });
+
+  it('miniatura de tileUrl usa o tile real do centro-miniatura; thumbnailUrl tem prioridade', () => {
+    const el = document.createElement('ui-seletor-mapa-base') as UISeletorMapaBase;
+    el.setAttribute('centro-miniatura', '-23.766,-53.32,12');
+    el.definirMapasBase([
+      { id: 't', nome: 'T', tileUrl: 'https://{s}.tiles.test/{z}/{x}/{y}.png' },
+      { id: 'f', nome: 'F', thumbnailUrl: 'https://exemplo.test/f.png', tileUrl: 'https://tiles.test/{z}/{x}/{y}' },
+      { id: 'x', nome: 'X', tileUrl: 'javascript:alert(1)//{z}' }
+    ]);
+    document.body.appendChild(el);
+    const imgs = Array.from(sr(el).querySelectorAll<HTMLImageElement>('img.ui-basemap-item-preview'));
+    expect(imgs.map((i) => i.getAttribute('src'))).toEqual([
+      'https://a.tiles.test/12/1441/2326.png',
+      'https://exemplo.test/f.png'
+    ]);
+    expect(sr(el).querySelectorAll('.ui-basemap-item-preview-none').length).toBe(1);
+  });
+
+  it('mudar centro-miniatura dentro do mesmo tile não recria as imagens', () => {
+    const el = document.createElement('ui-seletor-mapa-base') as UISeletorMapaBase;
+    el.setAttribute('centro-miniatura', '-23.766,-53.32,12');
+    el.definirMapasBase([{ id: 't', nome: 'T', tileUrl: 'https://tiles.test/{z}/{x}/{y}' }]);
+    document.body.appendChild(el);
+    const antes = sr(el).querySelector('img.ui-basemap-item-preview');
+    el.setAttribute('centro-miniatura', '-23.7661,-53.3201,12');
+    expect(sr(el).querySelector('img.ui-basemap-item-preview')).toBe(antes);
+    el.setAttribute('centro-miniatura', '10,10,12');
+    expect(sr(el).querySelector('img.ui-basemap-item-preview')).not.toBe(antes);
+  });
+
+  it('miniatura que falha vira o ícone neutro', () => {
+    const el = criar();
+    const img = sr(el).querySelector('img.ui-basemap-item-preview') as HTMLImageElement;
+    img.dispatchEvent(new Event('error'));
+    expect(sr(el).querySelector('img.ui-basemap-item-preview')).toBeNull();
+    expect(sr(el).querySelectorAll('.ui-basemap-item-preview-none').length).toBe(3);
+  });
+
+  it('padrões do kit não usam fotos de banco de imagens', () => {
+    const el = document.createElement('ui-seletor-mapa-base') as UISeletorMapaBase;
+    document.body.appendChild(el);
+    expect(el.mapasBase.some((m) => /unsplash/.test(m.thumbnailUrl ?? ''))).toBe(false);
+    expect(el.mapasBase.filter((m) => m.tileUrl).length).toBe(6);
+  });
+});

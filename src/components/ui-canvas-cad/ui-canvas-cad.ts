@@ -35,7 +35,7 @@ import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { EstilosExternosShadow, type EstilosExternos } from './cad-estilos-externos';
 import { ehAtributoLinhaPadrao, lerLinhaPadrao, mesclarLinhaPadrao, opcaoDoAtributo } from './cad-linha-padrao';
-import { lerFusoUtm, textosHudCoordenadas } from './cad-hud-coordenadas';
+import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type TextosHudCoordenadas } from './cad-hud-coordenadas';
 
 /**
  * Viewport georreferenciada CAD/GIS com suporte a feições, snap, camadas e medição.
@@ -43,6 +43,11 @@ import { lerFusoUtm, textosHudCoordenadas } from './cad-hud-coordenadas';
  * @csspart base - Contêiner raiz interno do canvas CAD.
  * @csspart viewport - Área onde o mapa e os renderizadores canvas/Leaflet são montados.
  * @csspart camadas - Painel flutuante retrátil de gerenciamento de camadas.
+ *
+ * @cssprop --ui-cad-hud-coordenadas-base - Distância do HUD de coordenadas à base (padrão `8px`).
+ * @cssprop --ui-cad-hud-coordenadas-esquerda - Distância à esquerda (padrão `auto`).
+ * @cssprop --ui-cad-hud-coordenadas-direita - Distância à direita (padrão `12px`; use `auto` ao ancorar à esquerda).
+ * @cssprop --ui-cad-hud-coordenadas-topo - Distância ao topo (padrão `auto`).
  */
 export class UICanvasCAD extends SafeHTMLElement {
   static get observedAttributes() {
@@ -172,7 +177,13 @@ export class UICanvasCAD extends SafeHTMLElement {
     if (this.mapContainer) {
       this.hoverListeners.add(this.mapContainer, 'mousemove', (e: MouseEvent) => {
         this.feicoes.aoMoverMouse(e);
+        this.hudCursorFora = false;
         this.atualizarHudCoordenadas(e);
+      });
+      // cursor saiu do mapa: o HUD não fica mostrando a última posição como se fosse a atual
+      this.hoverListeners.add(this.mapContainer, 'mouseleave', () => {
+        this.hudCursorFora = true;
+        this.escreverHudCoordenadas(TEXTOS_HUD_VAZIO);
       });
       this.hoverListeners.add(this.mapContainer, 'dblclick', (e: MouseEvent) => this.feicoes.aoDuploClique(e));
     }
@@ -188,12 +199,37 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
 
   private hudCoordAgendado = false;
+  private hudCursorFora = true;
+
+  private escreverHudCoordenadas(textos: Readonly<TextosHudCoordenadas>): void {
+    const hudFuso = this.shadow.getElementById('cad-coord-fuso');
+    const hudUtm = this.shadow.getElementById('cad-coord-utm');
+    const hudGeo = this.shadow.getElementById('cad-coord-geo');
+    if (hudFuso) hudFuso.textContent = textos.fuso;
+    if (hudUtm) hudUtm.textContent = textos.utm;
+    if (hudGeo) hudGeo.textContent = textos.geo;
+  }
+
+  private atualizarHudZoom(): void {
+    const el = this.shadow.getElementById('cad-coord-zoom');
+    if (el) el.textContent = textoZoomHud(this.controller.getMap()?.getZoom());
+  }
+
+  /** Zoom no HUD desde a criação do mapa e a cada `zoomend` (o `map.remove()` do destroy solta o ouvinte). */
+  private conectarHudZoom(): void {
+    const map = this.controller.getMap();
+    if (!map) return;
+    map.on('zoomend', () => this.atualizarHudZoom());
+    this.atualizarHudZoom();
+  }
+
   private atualizarHudCoordenadas(e: MouseEvent): void {
     if (this.hasAttribute('sem-hud-coordenadas') || this.hudCoordAgendado) return;
     this.hudCoordAgendado = true;
     const { clientX, clientY } = e;
     const atualizar = () => {
       this.hudCoordAgendado = false;
+      if (this.hudCursorFora) return; // saiu antes do quadro: não reescreve a posição antiga
       const map = this.controller.getMap();
       if (!map || !this.mapContainer) return;
       const rect = this.mapContainer.getBoundingClientRect();
@@ -204,12 +240,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       // sem fuso declarado, o do próprio cursor (o padrão 22 só vale para quem lê `zonaProjecao`)
       const textos = textosHudCoordenadas(latlng.lat, latlng.lng, this._zonaProjecao);
       if (!textos) return;
-      const hudFuso = this.shadow.getElementById('cad-coord-fuso');
-      const hudUtm = this.shadow.getElementById('cad-coord-utm');
-      const hudGeo = this.shadow.getElementById('cad-coord-geo');
-      if (hudFuso) hudFuso.textContent = textos.fuso;
-      if (hudUtm) hudUtm.textContent = textos.utm;
-      if (hudGeo) hudGeo.textContent = textos.geo;
+      this.escreverHudCoordenadas(textos);
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(atualizar);
     else setTimeout(atualizar, 16);
@@ -367,6 +398,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       dispararAcaoPopup: (acao, id, elem) => this.dispararAcaoPopup(acao, id, elem)
     });
     this.aplicarQualidadeAoMapa();
+    this.conectarHudZoom();
   }
 
   private obterContextoEventos(): ContextoEventosCanvas {

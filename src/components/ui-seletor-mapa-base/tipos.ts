@@ -7,11 +7,19 @@ export interface MapaBaseItem {
   id: string;
   nome: string;
   descricao?: string;
+  /** Imagem fixa da miniatura (http/https). Tem prioridade sobre `tileUrl`. */
   thumbnailUrl?: string;
+  /**
+   * Modelo XYZ do provedor (`{z}`, `{x}`, `{y}`, `{s}`). Sem `thumbnailUrl`, a miniatura é o tile real
+   * que contém `centro-miniatura`.
+   */
+  tileUrl?: string;
   icone?: string;
 }
 
+/** `inline` e `auto`: o popover abre para baixo se couber, senão para cima (medido a cada abertura). */
 export type PosicaoSeletorMapaBase =
+  | 'auto'
   | 'bottom-left'
   | 'bottom-right'
   | 'top-left'

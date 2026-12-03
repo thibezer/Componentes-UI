@@ -9,7 +9,8 @@
 - **Zero Dependências Externas**: Criado puramente com Web Standards W3C (Custom Elements v1, Shadow DOM, CSS Variables).
 - **Design Discreto & Glassmorphism**: Botão/pill compacto translúcido com blur, miniatura do mapa ativo e chevron.
 - **Totalmente Desacoplado**: Não precisa estar amarrado ou abaixo do painel de camadas; pode flutuar diretamente no mapa ou ser inserido em barras de ferramentas e headers.
-- **Posicionamento Automático**: Suporta atributo `posicao="bottom-right" | "bottom-left" | "top-right" | "top-left" | "inline"`.
+- **Posicionamento Automático**: atributo `posicao="auto" | "bottom-right" | "bottom-left" | "top-right" | "top-left" | "inline"`. Em `auto` e `inline` (padrão) o popover abre para baixo se couber, senão para cima.
+- **Miniaturas Reais**: com `tileUrl` (modelo XYZ) no item, a miniatura é o tile do provedor no ponto `centro-miniatura="lat,lng[,zoom]"`. `thumbnailUrl` tem prioridade.
 - **Modo Compacto**: Atributo `compacto` exibe apenas o ícone circular com tooltip, ideal para telas cheias e alta densidade.
 - **Acessibilidade Completa**: Suporte a teclado (setas, Enter, Escape) e fechamento automático ao clicar fora (*click outside*).
 
@@ -42,7 +43,7 @@ seletor.addEventListener('ui-mapa-base-alterado', (e) => {
 ### 3. Métodos Públicos
 
 ```ts
-// Abrir/fechar programaaticamente
+// Abrir/fechar programaticamente
 seletor.abrir();
 seletor.fechar();
 seletor.alternar();
@@ -52,7 +53,10 @@ seletor.selecionar('osm');
 
 // Customizar catálogo de mapas
 seletor.definirMapasBase([
-  { id: 'osm', nome: 'OpenStreetMap' },
-  { id: 'satelite', nome: 'Esri Satélite' }
+  { id: 'osm', nome: 'OpenStreetMap', tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' },
+  { id: 'satelite', nome: 'Esri Satélite', descricao: 'Imagens orbitais' }
 ]);
+
+// Miniaturas do lugar onde o usuário está (só recarrega quando muda de tile)
+seletor.setAttribute('centro-miniatura', '-23.76,-53.32,13');
 ```
