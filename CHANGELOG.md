@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.31.1 — 2026-12-03
+
+> No app: `npm install @thibezer/ui-components-kit@2.31.1`.
+
+### `<ui-seletor-mapa-base>`: miniaturas sem custo na carga da página
+
+- **Miniaturas da lista só na 1ª abertura:** antes, todas as miniaturas eram pedidas ao montar o componente e disputavam a rede com os tiles do mapa (13 de 33 imagens na abertura do ConecteMapas). Até a 1ª abertura cada item mostra um espaço reservado; o gatilho continua com a miniatura do mapa ativo.
+- **Centro ou catálogo mudou com o popover fechado:** as imagens só trocam na próxima abertura.
+- **OSM padrão com subdomínio** (`{s}.tile.openstreetmap.org`): compatível com CSPs que liberam `*.tile.openstreetmap.org` (antes as miniaturas eram bloqueadas e geravam erro no console).
+
 ## 2.31.0 — 2026-12-02
 
 > No app: `npm install @thibezer/ui-components-kit@2.31.0`.
