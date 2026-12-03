@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.31.2 — 2026-12-03
+
+> No app: `npm install @thibezer/ui-components-kit@2.31.2`. Inclui a 2.31.1, que ficou só no GitHub (a publicação parou no teste abaixo).
+
+### Testes
+
+- **Orçamento de tempo do `emLote` do `<ui-camadas>` com folga para a suíte em paralelo:** a meta de produto continua 30 ms (isolado: ~1–17 ms), mas com os 192 arquivos rodando juntos a mesma conta chegava a ~60 ms e travava o `prepublishOnly`. O limite do teste passou a 100 ms, como nos demais testes de desempenho, e ainda reprova a regressão real (150–400 ms antes do diff).
+
 ## 2.31.1 — 2026-12-03
 
 > No app: `npm install @thibezer/ui-components-kit@2.31.1`.
