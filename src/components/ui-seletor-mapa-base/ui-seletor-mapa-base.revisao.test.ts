@@ -66,6 +66,7 @@ describe('ui-seletor-mapa-base: revisão', () => {
 
   it('miniaturas externas não enviam referrer', () => {
     const el = criar();
+    el.abrir();
     const img = sr(el).querySelector('img.ui-basemap-item-preview') as HTMLImageElement;
     expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
   });
@@ -106,6 +107,7 @@ describe('ui-seletor-mapa-base: revisão 2.30 (catálogo, posição, miniaturas)
       { id: 'x', nome: 'X', tileUrl: 'javascript:alert(1)//{z}' }
     ]);
     document.body.appendChild(el);
+    el.abrir();
     const imgs = Array.from(sr(el).querySelectorAll<HTMLImageElement>('img.ui-basemap-item-preview'));
     expect(imgs.map((i) => i.getAttribute('src'))).toEqual([
       'https://a.tiles.test/12/1441/2326.png',
@@ -119,6 +121,7 @@ describe('ui-seletor-mapa-base: revisão 2.30 (catálogo, posição, miniaturas)
     el.setAttribute('centro-miniatura', '-23.766,-53.32,12');
     el.definirMapasBase([{ id: 't', nome: 'T', tileUrl: 'https://tiles.test/{z}/{x}/{y}' }]);
     document.body.appendChild(el);
+    el.abrir();
     const antes = sr(el).querySelector('img.ui-basemap-item-preview');
     el.setAttribute('centro-miniatura', '-23.7661,-53.3201,12');
     expect(sr(el).querySelector('img.ui-basemap-item-preview')).toBe(antes);
@@ -128,6 +131,7 @@ describe('ui-seletor-mapa-base: revisão 2.30 (catálogo, posição, miniaturas)
 
   it('miniatura que falha vira o ícone neutro', () => {
     const el = criar();
+    el.abrir();
     const img = sr(el).querySelector('img.ui-basemap-item-preview') as HTMLImageElement;
     img.dispatchEvent(new Event('error'));
     expect(sr(el).querySelector('img.ui-basemap-item-preview')).toBeNull();
@@ -139,5 +143,33 @@ describe('ui-seletor-mapa-base: revisão 2.30 (catálogo, posição, miniaturas)
     document.body.appendChild(el);
     expect(el.mapasBase.some((m) => /unsplash/.test(m.thumbnailUrl ?? ''))).toBe(false);
     expect(el.mapasBase.filter((m) => m.tileUrl).length).toBe(6);
+  });
+
+  it('miniaturas da lista só são pedidas na 1ª abertura', () => {
+    const el = criar();
+    expect(sr(el).querySelectorAll('img.ui-basemap-item-preview').length).toBe(0);
+    expect(sr(el).querySelectorAll('.ui-basemap-item-preview.pendente').length).toBe(1);
+    el.abrir();
+    expect(sr(el).querySelectorAll('img.ui-basemap-item-preview').length).toBe(1);
+    expect(sr(el).querySelectorAll('.pendente').length).toBe(0);
+  });
+
+  it('centro muda com o popover fechado: imagens só trocam na próxima abertura', () => {
+    const el = document.createElement('ui-seletor-mapa-base') as UISeletorMapaBase;
+    el.definirMapasBase([{ id: 't', nome: 'T', tileUrl: 'https://tiles.test/{z}/{x}/{y}' }]);
+    document.body.appendChild(el);
+    el.abrir();
+    el.fechar();
+    el.setAttribute('centro-miniatura', '10,10,12');
+    const src = () => sr(el).querySelector('img.ui-basemap-item-preview')!.getAttribute('src');
+    expect(src()).toBe('https://tiles.test/2/2/2');
+    el.abrir();
+    expect(src()).not.toBe('https://tiles.test/2/2/2');
+  });
+
+  it('OSM padrão usa subdomínio (compatível com CSP *.tile.openstreetmap.org)', () => {
+    const el = document.createElement('ui-seletor-mapa-base') as UISeletorMapaBase;
+    document.body.appendChild(el);
+    expect(el.mapasBase.find((m) => m.id === 'osm')!.tileUrl).toMatch(/^https:\/\/\{s\}\.tile\.openstreetmap\.org\//);
   });
 });

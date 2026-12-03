@@ -52,7 +52,7 @@ export const MAPAS_BASE_PADRAO: MapaBaseItem[] = [
     id: 'osm',
     nome: 'OpenStreetMap',
     descricao: 'Mapa viário e urbano colaborativo',
-    tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+    tileUrl: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
   },
   {
     id: 'topografia',
@@ -130,6 +130,10 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   private listEl!: HTMLDivElement;
   private thumbEl!: HTMLElement;
   private labelEl!: HTMLSpanElement;
+  /** As miniaturas da lista só são pedidas na 1ª abertura (não disputam rede com o mapa na carga da página). */
+  private miniaturasLiberadas = false;
+  /** Lista mudou (centro/catálogo) com o popover fechado: re-renderiza na próxima abertura. */
+  private opcoesPendentes = false;
   private tileMiniatura: TileXYZ = tileDoPonto(CENTRO_MINIATURA_PADRAO.lat, CENTRO_MINIATURA_PADRAO.lng, CENTRO_MINIATURA_PADRAO.zoom);
 
   constructor() {
@@ -200,7 +204,7 @@ export class UISeletorMapaBase extends SafeHTMLElement {
       const t = this.tileMiniatura;
       if (novo.z === t.z && novo.x === t.x && novo.y === t.y) return; // mesmo tile: não recarrega imagens
       this.tileMiniatura = novo;
-      this.renderizarOpcoes();
+      this.renderizarOpcoesSeVisivel();
       this.atualizarGatilho();
     } else if (name === 'desabilitado') {
       const desabilitado = newVal !== null && newVal !== 'false';
@@ -276,7 +280,7 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   public definirMapasBase(novosMapas: MapaBaseItem[]): void {
     if (Array.isArray(novosMapas)) {
       this._mapasBase = [...novosMapas];
-      this.renderizarOpcoes();
+      this.renderizarOpcoesSeVisivel();
       this.atualizarGatilho();
     }
   }
@@ -364,7 +368,21 @@ export class UISeletorMapaBase extends SafeHTMLElement {
     }
   }
 
+  /** Fechado com miniaturas já liberadas: adia a troca de imagens para a próxima abertura. */
+  private renderizarOpcoesSeVisivel(): void {
+    if (this.miniaturasLiberadas && !this.aberto) {
+      this.opcoesPendentes = true;
+      return;
+    }
+    this.renderizarOpcoes();
+  }
+
   private aplicarEstadoAberto(aberto: boolean): void {
+    if (aberto && (!this.miniaturasLiberadas || this.opcoesPendentes)) {
+      this.miniaturasLiberadas = true;
+      this.opcoesPendentes = false;
+      this.renderizarOpcoes();
+    }
     if (aberto) this.ajustarDirecao();
     this.popoverEl.classList.toggle('aberto', aberto);
     this.triggerBtn.classList.toggle('active', aberto);
@@ -403,8 +421,11 @@ export class UISeletorMapaBase extends SafeHTMLElement {
 
     this.listEl.innerHTML = this._mapasBase.map((item) => {
       const isAtivo = item.id === idAtivo;
-      const miniatura = urlMiniatura(item, this.tileMiniatura);
-      const previewHtml = miniatura
+      const miniatura = this.miniaturasLiberadas ? urlMiniatura(item, this.tileMiniatura) : null;
+      const reservado = !this.miniaturasLiberadas && !!(item.thumbnailUrl || item.tileUrl);
+      const previewHtml = reservado
+        ? `<span class="ui-basemap-item-preview pendente" aria-hidden="true"></span>`
+        : miniatura
         ? `<img class="ui-basemap-item-preview" src="${escapeHtml(miniatura)}" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async" />`
         : `<div class="ui-basemap-item-preview-none">${ICONE_CAD}</div>`;
 
