@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.30.0 — 2026-12-02
+
+> No app: `npm install @thibezer/ui-components-kit@2.30.0`.
+
+### `<ui-seletor-mapa-base>`: posição automática, catálogo e miniaturas reais
+
+- **`posicao="auto"` (e `inline`, o padrão):** o popover abre para baixo se couber e para cima se não couber, medido a cada abertura. A lista é limitada ao espaço da janela. Antes `inline` não tinha regra de CSS e o menu cobria o gatilho e saía da tela.
+- **Id ativo fora da lista:** o gatilho mostra "Mapa Base" e nenhum item fica marcado. Antes ele mostrava o 1º item (ex.: "Sem Mapa") como se fosse o ativo.
+- **Contador dinâmico:** "1 opção" / "N opções" (antes "7 opções" fixo no HTML).
+- **Miniatura de tile real:** novo campo `tileUrl` (modelo XYZ) em `MapaBaseItem` e atributo `centro-miniatura="lat,lng[,zoom]"`. Sem `thumbnailUrl`, a miniatura é o tile do provedor naquele ponto. Mudar o centro dentro do mesmo tile não recarrega as imagens. Só aceita URLs http(s).
+- **Padrões sem fotos de banco de imagens:** os mapas padrão do kit trocaram as fotos do Unsplash por `tileUrl` dos provedores.
+- Miniatura que falha ao carregar vira o ícone neutro.
+- Funções puras exportadas: `textoContagem`, `decidirAbertura`, `lerCentroMiniatura`, `tileDoPonto`, `preencherModeloTile`, `urlMiniatura`.
+
+### `<ui-canvas-cad>`: HUD de coordenadas
+
+- **Zoom no HUD:** "Zoom: 14" / "Zoom: 14.5" (no máximo 1 casa), atualizado desde a criação do mapa e a cada `zoomend`. Nova função `textoZoomHud`.
+- **Cursor fora do mapa:** o HUD volta a "—" em vez de manter a última posição.
+- **Posição configurável:** `--ui-cad-hud-coordenadas-base`, `-esquerda`, `-direita` e `-topo` (padrão: 8 px da base, 12 px da direita).
+
 ## 2.29.0 — 2026-12-02
 
 > No app: `npm install @thibezer/ui-components-kit@2.29.0`.
