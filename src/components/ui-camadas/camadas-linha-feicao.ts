@@ -78,14 +78,36 @@ export function renderizarLinhaVazia(ehGrupo: boolean): string {
 const CAMPOS_DA_LINHA = ['name', 'color', 'visible', 'locked', 'status', 'type', 'geometryType', 'coordinates', 'layerId'] as const;
 
 export function mesmaLinhaFeicao(a: FeicaoItem, b: FeicaoItem): boolean {
-  return CAMPOS_DA_LINHA.every((campo) => a[campo] === b[campo]);
+  for (let i = 0; i < CAMPOS_DA_LINHA.length; i++) {
+    const campo = CAMPOS_DA_LINHA[i];
+    if (a[campo] !== b[campo]) return false;
+  }
+  return true;
+}
+
+/** Posição da linha entre os irmãos, para leitores de tela quando só parte das linhas está no DOM. */
+export interface PosicaoAria {
+  posicao: number;
+  total: number;
+}
+
+/** Atributos `aria-posinset`/`aria-setsize` (vazio sem lista virtual: o leitor de tela conta os irmãos do DOM). */
+export function atributosPosicaoAria(aria: PosicaoAria | null | undefined): string {
+  return aria ? ` aria-posinset="${aria.posicao}" aria-setsize="${aria.total}"` : '';
+}
+
+/** Espaçador que ocupa a altura das linhas fora da janela virtual (a barra de rolagem continua certa). */
+export function renderizarEspacoVirtual(chaveSegura: string, lado: 'antes' | 'depois', altura: number): string {
+  const px = Number.isFinite(altura) && altura > 0 ? Math.round(altura) : 0;
+  return `<div class="ui-virtual-espaco" data-virtual-espaco="${chaveSegura}:${lado}" aria-hidden="true" style="height: ${px}px;"></div>`;
 }
 
 export function renderizarLinhaFeicao(
   feat: FeicaoItem,
   ctx: ContextoLinhaFeicao,
   selecionada: boolean,
-  editando: boolean
+  editando: boolean,
+  aria?: PosicaoAria | null
 ): string {
   const { camadaIdSeguro: safeId, corCamada, profundidade: depth } = ctx;
   const featId = escapeHtml(feat.id);
@@ -111,7 +133,7 @@ export function renderizarLinhaFeicao(
           !isFeatVisible ? 'hidden-row' : ''
         } ${ctx.esmaecida ? 'herdado-oculto' : ''}" data-feat-row="${featId}" data-feat-select="${featId}" data-feat-layer="${safeId}" role="treeitem" aria-level="${depth + 2}" aria-selected="${selecionada}" tabindex="-1" draggable="true" part="${
           selecionada ? 'feicao feicao-selecionada' : 'feicao'
-        }" style="--layer-depth: ${depth + 1};" title="Clique para selecionar | Arraste para reordenar">
+        }" style="--layer-depth: ${depth + 1};" title="Clique para selecionar | Arraste para reordenar"${atributosPosicaoAria(aria)}>
             <div class="ui-col ui-col-eye" data-feat-eye="${featId}" role="button" tabindex="0" aria-label="${
           isFeatVisible ? 'Ocultar Feição' : 'Exibir Feição'
         }" title="${

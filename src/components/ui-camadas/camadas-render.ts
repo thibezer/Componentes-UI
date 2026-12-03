@@ -5,13 +5,22 @@
    ==================================================== */
 
 import type { MapaBaseItem, MudancaFeicoes } from './tipos';
-import { renderizarArvoreCamadas } from './camadas-arvore-renderer';
+import { renderizarArvoreComPlano } from './camadas-arvore-renderer';
 import { renderizarRodapeAcoes } from './camadas-rodape';
 import { renderizarGridMapasBase } from './camadas-mapas-base';
 import { conectarEventosArvore, conectarEventosFeicoes } from './camadas-eventos-arvore';
 import { conectarMostrarMais } from './camadas-eventos-camadas';
 import { conectarArrasteControles } from './camadas-arraste-controles';
-import { tentarAtualizacaoIncremental } from './camadas-atualizacao-incremental';
+import {
+  tentarAtualizacaoIncremental,
+  aplicarPlanoNosContainers,
+  agruparPorCamada,
+  containersComJanelaAlterada,
+  entradaPlanoSemBusca
+} from './camadas-atualizacao-incremental';
+import { mapearGrupos, type ContextoJanela } from './camadas-janela-dom';
+import { calcularEstadoHerdado, construirHierarquiaCamadas } from './camadas-hierarquia';
+import { listaSemLimite, planejarArvore, posicionarJanelas, type PlanoArvore, type ViewportVirtual } from './camadas-virtual';
 import { buscarPorAtributo } from './camadas-utils';
 import { ICONES } from './camadas-icones';
 import type { CamadasHostCompleto } from './camadas-host';
@@ -26,7 +35,19 @@ export interface HostRenderizavel extends CamadasHostCompleto {
   readonly mostrarMapasBase: boolean;
   readonly mapasBaseRecolhido: boolean;
   readonly mostrarRodape: boolean;
+  /** Plano da lista virtual em uso no DOM. */
+  planoVirtual: PlanoArvore | null;
   getAttribute(nome: string): string | null;
+}
+
+/** Resultado de uma passada que mexe só em parte da árvore. */
+export interface ResultadoParcial {
+  /** `false`: o DOM não pôde ser garantido e o chamador deve redesenhar o painel. */
+  ok: boolean;
+  /** Uma linha com o foco saiu da janela virtual. */
+  focoPerdido: boolean;
+  /** A linha da ordem de Tab saiu do DOM (outra precisa assumir). */
+  tabulavelRemovida?: boolean;
 }
 
 /** Troca uma <img> de miniatura que não carregou pelo mesmo placeholder usado por "Sem Mapa". */
@@ -42,10 +63,11 @@ export function renderizarPainel(
   host: HostRenderizavel,
   shadow: ShadowRoot,
   corpo: HTMLElement,
-  dragDrop: CamadasDragDropManager
+  dragDrop: CamadasDragDropManager,
+  viewport: ViewportVirtual | null = null
 ): void {
-    // Renderiza a árvore de camadas e feições
-    const arvoreHtml = renderizarArvoreCamadas({
+    // Renderiza a árvore de camadas e feições (corridas longas só na fatia visível)
+    const { html: arvoreHtml, plano } = renderizarArvoreComPlano({
       camadas: host.camadas,
       feicoes: host.feicoes,
       camadaAtivaId: host.camadaAtivaId,
@@ -59,8 +81,10 @@ export function renderizarPainel(
       mostrarBusca: host.mostrarBusca,
       limitesPorCamada: host.expandedFeatureLimits,
       mostrarBotaoColapsar: host.flutuante && host.getAttribute('colapsavel') !== 'false',
-      ordemFilhosPorPai: host.ordemFilhosPorPai
+      ordemFilhosPorPai: host.ordemFilhosPorPai,
+      viewport
     });
+    host.planoVirtual = plano;
 
     const mapasBaseHtml = host.mostrarMapasBase
       ? renderizarGridMapasBase(host.mapasBase, host.mapaBaseAtivo, host.mapasBaseRecolhido)
@@ -135,18 +159,82 @@ export function renderizarFeicoesIncremental(
   host: HostRenderizavel,
   shadow: ShadowRoot,
   dragDrop: CamadasDragDropManager,
-  mudanca: MudancaFeicoes
-): boolean {
+  mudanca: MudancaFeicoes,
+  viewport: ViewportVirtual | null = null
+): ResultadoParcial {
+  const contexto: { focoPerdido?: boolean; tabulavelRemovida?: boolean } = {};
   try {
-    return tentarAtualizacaoIncremental(host, shadow, mudanca, (raiz) => {
-      conectarEventosFeicoes(host, raiz);
-      conectarMostrarMais(host, raiz);
-      conectarArrasteControles(host, shadow, raiz);
-      dragDrop.bindLinhasFeicao(raiz);
-    });
+    const ok = tentarAtualizacaoIncremental(host, shadow, mudanca, ligadorDeLinhas(host, shadow, dragDrop), viewport, contexto);
+    return { ok, focoPerdido: contexto.focoPerdido === true, tabulavelRemovida: contexto.tabulavelRemovida === true };
   } catch (erro) {
     // Entrada hostil ou DOM inesperado: o render completo reconstrói tudo a partir do modelo
     console.warn('[UI-Camadas] atualização incremental falhou; redesenhando o painel.', erro);
-    return false;
+    return { ok: false, focoPerdido: false };
+  }
+}
+
+/** Liga eventos, "Mostrar mais", arraste e renomear só nos elementos novos dentro de `raiz`. */
+function ligadorDeLinhas(host: HostRenderizavel, shadow: ShadowRoot, dragDrop: CamadasDragDropManager) {
+  return (raiz: ParentNode): void => {
+    conectarEventosFeicoes(host, raiz);
+    conectarMostrarMais(host, raiz);
+    conectarArrasteControles(host, shadow, raiz);
+    dragDrop.bindLinhasFeicao(raiz);
+  };
+}
+
+/**
+ * Leva a janela virtual ao `viewport` atual (rolagem, redimensionamento) ou, com `reestruturar`, ao estado de
+ * expansão atual (camada expandida ou recolhida no lugar), mexendo só nos containers cujo conteúdo muda.
+ */
+export function atualizarJanelaVirtual(
+  host: HostRenderizavel,
+  shadow: ShadowRoot,
+  dragDrop: CamadasDragDropManager,
+  viewport: ViewportVirtual | null,
+  reestruturar = false
+): ResultadoParcial {
+  const falha: ResultadoParcial = { ok: false, focoPerdido: false };
+  const anterior = host.planoVirtual;
+  const arvore = shadow.getElementById('ui-layer-tree-mount');
+  if (!anterior || !arvore) return falha;
+  try {
+    let plano: PlanoArvore;
+    // Árvore ganhou ou perdeu altura: o limite de linhas muda (aviso "Mostrar mais" incluso), redesenha tudo
+    if (listaSemLimite(viewport) !== anterior.semLimite) return falha;
+    if (reestruturar) {
+      // Lista plana e busca ativa têm estrutura própria: o render completo cuida delas
+      if (host.camadas.length === 0 || (host.searchQuery || '').trim() !== '') return falha;
+      const hierarquia = construirHierarquiaCamadas(host.camadas);
+      plano = planejarArvore(
+        entradaPlanoSemBusca(host, hierarquia, agruparPorCamada(host.feicoes)),
+        viewport,
+        host.activeSettingsLayerId
+      );
+    } else {
+      const { janelas, alturaLinha } = posicionarJanelas(anterior.estrutura, viewport, host.activeSettingsLayerId);
+      plano = { estrutura: anterior.estrutura, janelas, alturaLinha, semLimite: anterior.semLimite };
+    }
+    const ids = containersComJanelaAlterada(anterior, plano);
+    if (ids.length === 0) {
+      host.planoVirtual = plano;
+      return { ok: true, focoPerdido: false };
+    }
+    let herdado: ReturnType<typeof calcularEstadoHerdado> | null = null;
+    const ctx: ContextoJanela = {
+      shadow,
+      plano,
+      selecionadas: host.selectedFeatureIds,
+      editandoFeicaoId: host.editingFeatureId,
+      herdado: () => (herdado ??= calcularEstadoHerdado(host.camadas)),
+      idsRefazer: new Set<string>(),
+      ligar: ligadorDeLinhas(host, shadow, dragDrop)
+    };
+    if (!aplicarPlanoNosContainers(ctx, mapearGrupos(arvore), ids)) return falha;
+    host.planoVirtual = plano;
+    return { ok: true, focoPerdido: ctx.focoPerdido === true, tabulavelRemovida: ctx.tabulavelRemovida === true };
+  } catch (erro) {
+    console.warn('[UI-Camadas] atualização da janela virtual falhou; redesenhando o painel.', erro);
+    return falha;
   }
 }

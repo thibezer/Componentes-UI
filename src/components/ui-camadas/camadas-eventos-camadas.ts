@@ -56,6 +56,8 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       }
       definirRotuloControle(btn, isExp ? 'Recolher grupo' : 'Expandir grupo');
       atualizarIconeExpansaoGlobal(host, shadow);
+      // Camada recolhida não mantém linhas de feição no DOM: cria (ou remove) as da janela visível
+      host.atualizarArvoreVirtual?.(true);
 
       host.salvarLembrancaEstado();
     });

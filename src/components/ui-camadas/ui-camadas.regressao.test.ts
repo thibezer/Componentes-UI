@@ -1576,14 +1576,25 @@ describe('UICamadas - atualização incremental de feições', () => {
       expect(linha(el, 's1')).toBeNull();
     });
 
-    it('camada recolhida também é atualizada sem render completo', () => {
+    it('camada recolhida também é atualizada sem render completo (e sem criar linhas de feição)', () => {
       const el = criarPainel(camadasPadrao(), criarFeicoes(3));
       el.colapsarTodas();
-      const antiga = linha(el, 'f0');
+      // Camada recolhida não mantém linhas de feição no DOM (lista virtual)
+      expect(linha(el, 'f0')).toBeNull();
+      const linhaCamada = q(el, '[data-layer-row="c0"]');
       el.adicionarFeicao(nova('f9'));
-      expect(linha(el, 'f0')).toBe(antiga);
-      expect(linha(el, 'f9')).not.toBeNull();
+      expect(q(el, '[data-layer-row="c0"]')).toBe(linhaCamada);
+      expect(linha(el, 'f9')).toBeNull();
+      expect(q(el, '[data-layer-row="c0"] .ui-count-chip').textContent).toBe('4');
       igualAoCompleto(el);
+      // Ao expandir no lugar, as linhas aparecem iguais às do render completo
+      q(el, '[data-layer-expand="c0"]').click();
+      expect(linha(el, 'f9')).not.toBeNull();
+      expect(sr(el).querySelectorAll('[data-feat-row]')).toHaveLength(4);
+      const filhos = () => normalizar(q(el, '[data-layer-id="c0"] > .ui-children-container').innerHTML);
+      const noLugar = filhos();
+      el.solicitarRenderizacao();
+      expect(filhos()).toBe(noLugar);
     });
 
     it('feição movida de camada por atualizarFeicao atualiza as duas camadas', () => {
