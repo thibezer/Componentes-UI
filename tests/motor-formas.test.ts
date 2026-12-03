@@ -461,7 +461,8 @@ describe('pontos, clusters e marcadores DOM', () => {
 });
 
 describe('delta = completo (sequências aleatórias)', () => {
-  function sequencia(zoom: number, inicial: number, rodadas: number, opcoes: { versoes?: boolean } = {}) {
+  /** `lista`: cada rodada manda a lista inteira (`definirFeicoes`), que com poucas mudanças vira delta internamente. */
+  function sequencia(zoom: number, inicial: number, rodadas: number, opcoes: { versoes?: boolean; lista?: boolean } = {}) {
     const r = semente(31 + zoom);
     const gerar = (id: string): Feicao => {
       const lat = -23.5 + (r() - 0.5) * 0.04;
@@ -488,7 +489,8 @@ describe('delta = completo (sequências aleatórias)', () => {
       ];
       const idsMud = new Set(mudadas.map((m) => m.id));
       const nova = [...atual.filter((f) => !remover.includes(f.id) && !idsMud.has(f.id)), ...mudadas];
-      a.aplicarDelta('c', nova, { base: atual, mudadas, removidas: remover });
+      if (opcoes.lista) a.definirFeicoes('c', nova);
+      else a.aplicarDelta('c', nova, { base: atual, mudadas, removidas: remover });
       atual = nova;
       if (k % 3 === 0) a.selecionar('c', atual.filter(() => r() < 0.05).map((f) => f.id));
     }
@@ -508,6 +510,30 @@ describe('delta = completo (sequências aleatórias)', () => {
   it('com oficial × prévia e oculta', () => {
     const { a, b } = sequencia(12, 160, 12, { versoes: true });
     expect(resumo(a.listaDesenho(v(12)))).toEqual(resumo(b.listaDesenho(v(12))));
+  });
+
+  it.each([12, 14, 17])('zoom %i: a lista inteira com poucas mudanças (sincronizar incremental) concorda com o completo', (zoom) => {
+    const { a, b } = sequencia(zoom, 150, 12, { lista: true });
+    expect(resumo(a.listaDesenho(v(zoom)))).toEqual(resumo(b.listaDesenho(v(zoom))));
+  });
+
+  it('lista inteira com oficial × prévia e oculta (sincronizar incremental)', () => {
+    const { a, b } = sequencia(12, 160, 12, { versoes: true, lista: true });
+    expect(resumo(a.listaDesenho(v(12)))).toEqual(resumo(b.listaDesenho(v(12))));
+  });
+
+  it('lista inteira com 1 mudança: o agrupador mantido incrementalmente dá os mesmos clusters do motor novo', () => {
+    const pts = Array.from({ length: 60 }, (_, i) => ponto(`p${i}`, -23.5 + (i % 6) * 1e-5, -46.6 + Math.floor(i / 6) * 1e-5));
+    const m = motorCom(pts);
+    m.listaDesenho(vistaEm(13));
+    const clusters = ids(m.listaDesenho(vistaEm(13)), 'cluster');
+    expect(clusters.length).toBeGreaterThan(0);
+    const nova = pts.slice();
+    nova[3] = ponto('p3', -23.5 + 2e-5, -46.6);
+    m.definirFeicoes('c', nova);
+    const l = m.listaDesenho(vistaEm(13));
+    expect(ids(l, 'cluster')).toEqual(clusters);
+    expect(resumo(l)).toEqual(resumo(motorCom(nova).listaDesenho(vistaEm(13))));
   });
 
   it('delta que não parte da lista sincronizada cai no caminho completo e continua certo', () => {

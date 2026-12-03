@@ -8,6 +8,9 @@ import type { EstiloVetor } from '../motor/estilo';
  *   definidos UMA vez por grupo; cada forma é um caminho próprio. Caminhos gigantes com milhares de subcaminhos
  *   (um `stroke` por estilo) são patológicos no Canvas 2D: medido, 10 mil polígonos levam ~100 ms forma a forma e
  *   segundos num caminho só. As marcas de LOD saem num `fillRect` por marca, com a cor definida uma vez por grupo.
+ * - Forma miúda (`caixa`, polígono ou círculo de poucos px abaixo do zoom 16): um `fillRect` do envelope alargado por
+ *   meio traço, alinhado ao pixel, na cor do traço (ou do preenchimento, sem traço). Rasterizar um retângulo inteiro
+ *   custa ~1/20 de um caminho com fill + stroke antisserrilhado; nesse tamanho o resultado na tela é o mesmo borrão.
  * - Preenchimento translúcido é forma a forma, então sobreposições dentro da camada escurecem (como no Leaflet).
  * - Coordenadas de mundo menos a origem da lista, em dupla precisão, antes de chegar ao canvas (float32 do canvas não
  *   aguenta pixels de mundo em zoom alto).
@@ -76,6 +79,8 @@ export interface OpcoesDesenho {
 export interface EstatisticasPintura {
   itens: number;
   marcas: number;
+  /** Formas miúdas pintadas como retângulo do envelope. */
+  caixas?: number;
   preenchimentos: number;
   tracos: number;
   chamadas: number;
@@ -100,7 +105,7 @@ export function parseDash(dash: string | undefined): number[] {
 
 const finito = (v: number): boolean => Number.isFinite(v);
 
-const FORMAS_CANVAS = new Set<ItemDesenho['forma']>(['marca', 'poligono', 'circulo', 'linha', 'ponto']);
+const FORMAS_CANVAS = new Set<ItemDesenho['forma']>(['marca', 'caixa', 'poligono', 'circulo', 'linha', 'ponto']);
 
 /** Quantos itens da camada o pintor desenha no canvas (os demais são marcadores DOM e curvas). */
 export function contarItensCanvas(camada: CamadaDesenho | null | undefined): number {
@@ -139,7 +144,7 @@ export class PintorCanvas2D implements RenderizadorFormas {
   }
 
   public desenhar(lista: ListaDesenho, vista: Vista, opcoes: OpcoesDesenho = {}): EstatisticasPintura {
-    const est: EstatisticasPintura = { itens: 0, marcas: 0, preenchimentos: 0, tracos: 0, chamadas: 0 };
+    const est: EstatisticasPintura = { itens: 0, marcas: 0, caixas: 0, preenchimentos: 0, tracos: 0, chamadas: 0 };
     if (this.destruido || !lista) return est;
     const sobre = opcoes.alvo === 'sobreposicao';
     const dpr = vista && finito(vista.dpr) && vista.dpr > 0 ? vista.dpr : 1;
@@ -179,19 +184,21 @@ export class PintorCanvas2D implements RenderizadorFormas {
   private pintarCamada(sup: SuperficiePintura, camada: CamadaDesenho, origem: PontoMundo, sobreposicao: boolean, est: EstatisticasPintura): void {
     const ctx = sup.ctx;
     const marcas: ItemDesenho[] = [];
+    const caixas: ItemDesenho[] = [];
     const formas: ItemDesenho[] = [];
     const linhas: ItemDesenho[] = [];
     const pontos: ItemDesenho[] = [];
     for (const it of camada.itens) {
       switch (it.forma) {
         case 'marca': marcas.push(it); break;
+        case 'caixa': caixas.push(it); break;
         case 'poligono': case 'circulo': formas.push(it); break;
         case 'linha': linhas.push(it); break;
         case 'ponto': pontos.push(it); break;
         default: break; // marcadores DOM e curvas não são do canvas
       }
     }
-    est.itens += marcas.length + formas.length + linhas.length + pontos.length;
+    est.itens += marcas.length + caixas.length + formas.length + linhas.length + pontos.length;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     if (sobreposicao) {
@@ -199,6 +206,7 @@ export class PintorCanvas2D implements RenderizadorFormas {
       for (const it of [...formas, ...linhas, ...pontos]) if (it.destaque || this.destaques.has(it.id)) this.halo(ctx, it, origem, est);
     }
     this.pintarMarcas(ctx, marcas, origem, est);
+    this.pintarCaixas(ctx, caixas, origem, est);
     this.pintarGrupos(ctx, formas, origem, est, true);
     this.pintarGrupos(ctx, linhas, origem, est, false);
     this.pintarGrupos(ctx, pontos, origem, est, true);
@@ -232,6 +240,34 @@ export class PintorCanvas2D implements RenderizadorFormas {
         const lado = m.raioPx >= 2 ? 2 : 1;
         ctx.fillRect(Math.round(x - lado / 2), Math.round(y - lado / 2), lado, lado);
         est.marcas++;
+        est.chamadas++;
+      }
+    }
+  }
+
+  /**
+   * Formas miúdas: o envelope (`[minX, minY, maxX, maxY]` em px de mundo) alargado por meio traço e alinhado ao pixel,
+   * num `fillRect` sem antisserrilhado; lado mínimo de 1 px. Cor e opacidade do traço (sem traço: do preenchimento).
+   */
+  private pintarCaixas(ctx: ContextoFormas2D, caixas: ItemDesenho[], o: PontoMundo, est: EstatisticasPintura): void {
+    for (const [e, lista] of this.agrupar(caixas)) {
+      const tracar = e.traco && e.peso > 0;
+      const preencher = e.preencher && e.opacidadePreenchimento > 0;
+      if (!tracar && !preencher) continue;
+      ctx.fillStyle = tracar ? e.cor : e.corPreenchimento;
+      ctx.globalAlpha = tracar ? (e.opacidadeTraco ?? 1) : e.opacidadePreenchimento;
+      const meio = tracar ? e.peso / 2 : 0;
+      est.chamadas += 2;
+      for (const it of lista) {
+        const c = it.geometriaEmPx[0];
+        if (!c || c.length < 4) continue;
+        const x0 = Math.floor(c[0] - o.x - meio);
+        const y0 = Math.floor(c[1] - o.y - meio);
+        const x1 = Math.ceil(c[2] - o.x + meio);
+        const y1 = Math.ceil(c[3] - o.y + meio);
+        if (!(finito(x0) && finito(y0) && finito(x1) && finito(y1))) continue;
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+        est.caixas = (est.caixas ?? 0) + 1;
         est.chamadas++;
       }
     }

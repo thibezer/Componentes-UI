@@ -54,6 +54,34 @@ export function ehMarca(c: CaixaGeo | undefined, zoom: number, limite: number = 
   return Number.isFinite(d) && d < limite;
 }
 
+/**
+ * Forma "miúda" (só no caminho canvas): diagonal a partir de `LIMITE_MARCA_PX` e abaixo desta, em zoom menor que
+ * `ZOOM_MAX_MIUDA`. Polígono e círculo miúdos são pintados como o retângulo do envelope (um `fillRect`, ~20× mais barato
+ * de rasterizar que um caminho de fill + stroke com antisserrilhado); linha miúda é simplificada mesmo com poucos
+ * vértices. Medido no navegador: 28 mil polígonos de ~3 px custam ~340 ms como caminho e ~18 ms como retângulo.
+ */
+export const LIMITE_MIUDA_PX = 6;
+/** A partir deste zoom (os zooms de trabalho) nenhuma forma é pintada como miúda: o desenho é o de sempre. */
+export const ZOOM_MAX_MIUDA = 16;
+
+/** Nível de detalhe de uma forma na tela: marca de LOD, forma miúda (retângulo ou linha simplificada) ou forma inteira. */
+export type NivelDetalhe = 'marca' | 'miuda' | 'forma';
+
+/**
+ * Classifica pelo tamanho na tela. Caixa ausente ou inválida = `forma` (segue o caminho normal). `limiteMiuda` menor ou
+ * igual a `limiteMarca`, ou zoom ≥ `ZOOM_MAX_MIUDA`, desliga o nível miúdo.
+ */
+export function nivelDetalhe(
+  c: CaixaGeo | undefined, zoom: number, limiteMarca: number = LIMITE_MARCA_PX, limiteMiuda: number = LIMITE_MIUDA_PX
+): NivelDetalhe {
+  if (!c) return 'forma';
+  const d = diagonalPx(c, zoom);
+  if (!Number.isFinite(d)) return 'forma';
+  if (d < limiteMarca) return 'marca';
+  if (zoom < ZOOM_MAX_MIUDA && d < limiteMiuda) return 'miuda';
+  return 'forma';
+}
+
 /** Lado da marca em px: 1 para diagonais minúsculas, 2 para as demais. */
 export function ladoMarca(diagonal: number): 1 | 2 {
   return Number.isFinite(diagonal) && diagonal < 1.5 ? 1 : 2;

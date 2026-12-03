@@ -211,3 +211,40 @@ export function normalizarFeicaoEntrada(bruta: unknown, camadaId: string, opcoes
   f.status = statusDe({ ...f, status: r.status });
   return f;
 }
+
+/** Profundidade máxima da comparação (feição > geometria > anéis > vértice > número, com folga para propriedades). */
+const PROFUNDIDADE_COMPARACAO = 8;
+
+function valoresIguais(a: unknown, b: unknown, prof: number): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || prof <= 0) return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!valoresIguais(a[i], b[i], prof - 1)) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const oa = a as Record<string, unknown>;
+  const ob = b as Record<string, unknown>;
+  let na = 0;
+  for (const k in oa) {
+    if (!Object.prototype.hasOwnProperty.call(oa, k)) continue;
+    na++;
+    if (!valoresIguais(oa[k], ob[k], prof - 1)) return false;
+  }
+  let nb = 0;
+  for (const k in ob) if (Object.prototype.hasOwnProperty.call(ob, k)) nb++;
+  return na === nb;
+}
+
+/**
+ * As duas feições (já normalizadas) têm o mesmo conteúdo? Comparação estrutural de dados simples (números, textos,
+ * arrays e objetos), com profundidade limitada: além dela, ou com `NaN`, responde "diferentes" (o seguro: a feição é
+ * tratada como mudada). Serve para reaproveitar o objeto já guardado quando a lista inteira é reenviada, e assim o
+ * motor das formas só vê o que mudou de verdade (caches de projeção e índice preservados).
+ */
+export function feicoesEquivalentes(a: Feicao | null | undefined, b: Feicao | null | undefined): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return valoresIguais(a, b, PROFUNDIDADE_COMPARACAO);
+}

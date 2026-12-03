@@ -21,6 +21,10 @@ export interface ResultadoMudanca {
   removidas: string[];
   /** O conjunto de entidades com oficial mudou (com prévias na camada): a visibilidade de outras feições pode mudar. */
   oficiaisMudou: boolean;
+  /** `sincronizar` aplicou as mudanças como delta (o conjunto não foi refeito). */
+  incremental?: boolean;
+  /** Só no incremental: id -> a feição antes da mudança (`undefined` = não existia). */
+  antigas?: Map<string, Feicao | undefined>;
 }
 
 export class DadosCamada {
@@ -58,16 +62,39 @@ export class DadosCamada {
     return !this.regra || this.regra(f, this.oficiais);
   }
 
-  /** Troca total: diferencia contra a loja, mantém o índice e a contabilidade de versões. */
+  /**
+   * Troca total: diferencia contra a loja, mantém o índice e a contabilidade de versões. Com poucas mudanças (até
+   * `FRACAO_REMONTAR_INDICE` da camada) vira um delta: só as feições mudadas e removidas são tocadas no índice, na loja
+   * e na contagem de versões, e o resultado sai `incremental` com as feições antigas (o motor mantém agrupamento e
+   * contagem de pontos sem refazer a camada). Antes, trocar 1 feição numa lista de 10 mil refazia a loja e recontava
+   * as versões de todas (~20 ms por camada).
+   */
   public sincronizar(lista: Feicao[]): ResultadoMudanca {
     const novas = lista.filter((f) => utilizavel(f) && !f.excluida);
     const mudadas = new Set<string>();
     const vistos = new Set<string>();
+    let novosIds = 0;
     for (const f of novas) {
-      vistos.add(f.id);
+      if (!vistos.has(f.id)) {
+        vistos.add(f.id);
+        if (!this.loja.has(f.id)) novosIds++;
+      }
       if (this.loja.get(f.id) !== f) mudadas.add(f.id);
     }
-    const removidas = [...this.loja.keys()].filter((id) => !vistos.has(id));
+    // quantos da loja não vieram: sem nenhum, nem varre a loja
+    const nRemovidas = this.loja.size - (vistos.size - novosIds);
+    const removidas = nRemovidas > 0 ? [...this.loja.keys()].filter((id) => !vistos.has(id)) : [];
+
+    const incremental = this.loja.size > 0 && this.listaSincronizada !== null && (mudadas.size > 0 || removidas.length > 0) &&
+      mudadas.size + removidas.length <= novas.length * FRACAO_REMONTAR_INDICE;
+    if (incremental) {
+      const antigas = new Map<string, Feicao | undefined>();
+      for (const id of mudadas) antigas.set(id, this.loja.get(id));
+      for (const id of removidas) antigas.set(id, this.loja.get(id));
+      const delta: DeltaMotor = { base: this.listaSincronizada as Feicao[], mudadas: novas.filter((f) => mudadas.has(f.id)), removidas };
+      const r = this.aplicarDelta(lista, delta);
+      if (r) return { ...r, incremental: true, antigas };
+    }
 
     if (mudadas.size > 0 || removidas.length > 0) {
       this.revisao++;

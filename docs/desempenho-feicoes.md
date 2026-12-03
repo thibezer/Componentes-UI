@@ -270,6 +270,55 @@ Protocolo completo do bench (`__bench.protocoloGPU()`), Chrome 155. Tabelas comp
   GPU a perda na faixa 180–500 é de ~15–20 ms, sem GPU repintar é 3× melhor. Algumas células da medição de limite saíram com
   0 ms (janela sem foco naquele trecho) e foram descartadas.
 
+### 50 mil formas no canvas: nível "miúda", cache por zoom e folga no pan (2026-12-02)
+
+Cenário: 50 mil formas em 5 camadas num bloco de ~13 km (50% polígonos de 14 vértices de ~90 m, 25% linhas de 8, 25%
+pontos). Antes, cada mudança de vista custava 172 ms em z12, 57 em z15 e 6 em z18.
+
+Onde ia o tempo em z12: projetar e simplificar cada forma a cada mudança de zoom (~185 ms), a passada "dom" varrendo as
+50 mil feições a cada pan (~55 ms), os marcadores de cluster recriados (~44 ms) e a rasterização de ~28 mil caminhos de
+14 vértices com preenchimento e traço (~340 ms na GPU; um `fillRect` custa ~18 ms para o mesmo número).
+
+O que mudou:
+
+- **Nível "miúda"** (`nivelDetalhe` em `feature_lod.ts`): abaixo do zoom 16, uma forma com diagonal menor que
+  `limiteMiudaPx` (perfil `alta` 6 px, `media` 10, `baixa` 16) vira o seu envelope, desenhado com **um `fillRect`** inteiro
+  (forma `'caixa'`); uma linha miúda é simplificada até o mínimo. A partir do zoom 16 tudo volta em detalhe: sem diferença
+  visível. Abaixo de 3 px continua a marca de antes.
+- **Projeção simplificada numa passada** (`projetarSimplificado` em `motor/geometria-px.ts`): poda radial de vértices a
+  menos da tolerância e Douglas-Peucker iterativo com buffers reaproveitados; um anel nunca fica com menos de 3 vértices.
+- **Cache por zoom** (os 3 últimos zooms, LRU): geometria projetada, nível de detalhe, item pronto e agrupador de pontos.
+  Ir de z12 a z13 e voltar não reprojeta nada. Mudar uma feição limpa só aquela feição em todos os zooms guardados.
+- **Lista guardada:** quando a vista cobre a camada inteira e nada mudou (dados, estilo, seleção, destaque, regra de
+  versão), a lista de desenho do zoom é reaproveitada.
+- **Passada "dom" só nas candidatas** (ícone, texto, curva, rótulo): o pan não varre mais as 50 mil.
+- **Folga no pan:** o canvas já é pintado com 10% de margem; um pan que cabe na margem só reposiciona o canvas (sem
+  repintar). Acima disso continua o deslocamento do bitmap com a pintura só das faixas novas.
+- **Clusters reaproveitados:** marcadores que saem da vista ficam numa reserva e são reutilizados (posição, texto e
+  tooltip trocados) em vez de recriados.
+- **`setLayerData` incremental:** com até 30% da camada mudada, `DadosCamada.sincronizar` aplica um delta (índice, loja e
+  contagem de versões só nas mudadas) e o motor mantém caches e agrupamento. No componente, `definirFeicoes` reaproveita o
+  objeto já guardado quando a feição normalizada é igual (`feicoesEquivalentes`), e assim reenviar a lista inteira com 1
+  mudança custa ~2–3 ms no motor (antes ~25 ms, sempre refazendo tudo). A normalização das feições de entrada (~5 µs por
+  feição) continua.
+- `_update` do canvas limpa com `clearRect` em vez de reatribuir `width` quando o tamanho não muda (~11 ms por camada).
+
+Medições no navegador (RTX 4050, variação de ±30%):
+
+| Operação | Antes | Agora |
+| --- | --- | --- |
+| Pan de 120 px, z12 | 55–119 ms | 2–4 ms |
+| Pan de 120 px, z15 | 55–100 ms | ~2 ms |
+| Pan de 120 px, z18 | ~6 ms | ~0,3 ms |
+| Pan de 300 px, z12 | — | ~25 ms |
+| Pan de 300 px, z15 | — | ~45 ms (JS ~7 ms; o resto é rasterizar a faixa) |
+| Zoom 13 → 12 | ~600 ms | ~100 ms (qualidade `media`: ~89 ms) |
+| Zoom 16 → 15 | — | ~140 ms |
+
+Metas (< 50 ms em z12, < 20 ms em z15): **atingidas no pan dentro da folga e no pan de 300 px em z12**. Ainda acima: o
+pan de 300 px em z15 e as trocas de zoom. Nelas o gargalo é rasterizar traços de 1,5 px (~3,5× mais lentos que 1 px), e
+não o JS do motor. O hit-test, a seleção, o snap e a edição de vértices continuam usando a geometria original.
+
 ## Painel de camadas (`<ui-camadas>`): mutação de feição
 
 Antes, `adicionarFeicao`, `atualizarFeicao`, `removerFeicao` e `definirFeicoes` redesenhavam o painel inteiro (`innerHTML` da
@@ -383,6 +432,10 @@ Motor de formas (Fases 2 e 3):
 - `tests/feicoes-renderizadores-paridade.test.ts`: a mesma suíte nos dois caminhos e equivalência por sequências aleatórias;
 - `tests/ui-canvas-cad-renderizador.test.ts`: atributo `renderizador`, troca em execução, `estatisticasFeicoes`, reconexão;
 - `tests/feicoes-desempenho.test.ts`: orçamentos do motor com 100 mil feições (`listaDesenho`, faixa do pan, hover).
+- `tests/motor-formas-zoom.regressao.test.ts`: simplificação por zoom (`projetarSimplificado`, `nivelDetalhe`, caixa em z12 e
+  polígono completo em z16, geometria original no hit-test e na seleção, cache por zoom, lista guardada) e
+  `tests/feicoes-identidade.regressao.test.ts` (`definirFeicoes` reenviado mantém os objetos e cai no delta);
+  `tests/feicoes-desempenho.test.ts` ganhou o cenário de 50 mil formas.
 
 ## Dicas de uso
 

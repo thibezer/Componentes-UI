@@ -23,6 +23,11 @@ export interface PerfilQualidade {
   dprMaximo: 1 | 2;
   /** Diagonal (px) abaixo da qual a feição é desenhada como marca de 1–2 px. */
   limiteMarcaPx: number;
+  /**
+   * Caminho canvas, abaixo do zoom 16: diagonal (px) abaixo da qual a forma é miúda (polígono vira o retângulo do
+   * envelope, linha é simplificada mesmo com poucos vértices). Ver `LIMITE_MIUDA_PX` em `feature_lod.ts`.
+   */
+  limiteMiudaPx: number;
   /** Tolerância (px) do Douglas-Peucker de formas projetadas. */
   toleranciaPx: number;
   /** Desenha `dashArray` (traço tracejado). Falso = linha contínua (mais barato no Canvas 2D). */
@@ -41,15 +46,15 @@ export const NIVEIS_QUALIDADE: readonly NivelQualidade[] = ['alta', 'media', 'ba
 
 const PERFIS: Record<NivelQualidade, PerfilQualidade> = Object.freeze({
   alta: Object.freeze({
-    nivel: 'alta', renderizadorPadrao: 'leaflet', dprMaximo: 2, limiteMarcaPx: 3, toleranciaPx: 1.2,
+    nivel: 'alta', renderizadorPadrao: 'leaflet', dprMaximo: 2, limiteMarcaPx: 3, limiteMiudaPx: 6, toleranciaPx: 1.2,
     tracejado: true, animacoes: true, inercia: true, zoomSnap: 0.25, zoomDelta: 0.5, keepBuffer: 16
   } as const),
   media: Object.freeze({
-    nivel: 'media', renderizadorPadrao: 'canvas', dprMaximo: 2, limiteMarcaPx: 6, toleranciaPx: 2,
+    nivel: 'media', renderizadorPadrao: 'canvas', dprMaximo: 2, limiteMarcaPx: 6, limiteMiudaPx: 10, toleranciaPx: 2,
     tracejado: true, animacoes: true, inercia: true, zoomSnap: 0.5, zoomDelta: 0.5, keepBuffer: 8
   } as const),
   baixa: Object.freeze({
-    nivel: 'baixa', renderizadorPadrao: 'canvas', dprMaximo: 1, limiteMarcaPx: 10, toleranciaPx: 3,
+    nivel: 'baixa', renderizadorPadrao: 'canvas', dprMaximo: 1, limiteMarcaPx: 10, limiteMiudaPx: 16, toleranciaPx: 3,
     tracejado: false, animacoes: false, inercia: false, zoomSnap: 1, zoomDelta: 1, keepBuffer: 4
   } as const)
 });

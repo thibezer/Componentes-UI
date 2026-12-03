@@ -10,7 +10,8 @@ import type { RegiaoPx } from './renderizador_formas';
  * com folga, retina, escala durante a animação de zoom e remoção limpa. No pan o canvas se move por CSS junto com o
  * mapa (zero repintura durante o arraste). Ao fim do movimento o Leaflet recentra o canvas; aqui o bitmap já pintado é
  * DESLOCADO para o novo quadro e só as faixas expostas são repintadas (pan incremental): o custo do pan passa a ser
- * proporcional à faixa nova, não à vista inteira. Mudança de zoom, de tamanho ou dos dados repinta tudo.
+ * proporcional à faixa nova, não à vista inteira. Pan que ainda cabe na folga (`padding`) já pintada nem recentra o
+ * canvas: não há o que deslocar nem pintar. Mudança de zoom, de tamanho ou dos dados repinta tudo.
  * Nenhuma forma é registrada no canvas do Leaflet (`_layers` fica vazio): é só a superfície.
  *
  * Usa internos do Leaflet (`_bounds`, `_ctx`, `_container`, `_update`, `_updatePaths`), como o resto do kit já faz
@@ -55,6 +56,7 @@ interface InternosCanvas {
   _container?: HTMLCanvasElement;
   _map?: L.Map & { _animatingZoom?: boolean };
   _zoom?: number;
+  _center?: L.LatLng;
 }
 
 export interface OpcoesCanvasFormas extends L.RendererOptions {
@@ -104,6 +106,8 @@ export class CanvasFormas extends L.Canvas {
   public ultimoErro: unknown = null;
   /** Teto do multiplicador de retina (perfil `qualidade`): 1 pinta 4× menos pixels num monitor retina. */
   private dprTeto: 1 | 2 = 2;
+  /** Tamanho do mapa (px) no último reposicionamento: a folga só vale enquanto ele não muda. */
+  private tamanhoMapa: { x: number; y: number } | null = null;
 
   constructor(opcoes: OpcoesCanvasFormas, aoPintar: PintarQuadro) {
     super(opcoes);
@@ -164,6 +168,7 @@ export class CanvasFormas extends L.Canvas {
     const map = i._map;
     if (!map || (map._animatingZoom && i._bounds)) return;
     const antes = i._bounds ? { mundo: this.mundoMin, x: i._bounds.getSize().x, y: i._bounds.getSize().y, zoom: i._zoom } : null;
+    if (this.manterPosicao(map, antes)) return;
     (L.Renderer.prototype as unknown as { _update(): void })._update.call(this);
 
     const b = i._bounds!;
@@ -199,10 +204,14 @@ export class CanvasFormas extends L.Canvas {
       }
     }
     if (!regioes && !repintar) {
-      // redimensionar apaga o canvas (como no L.Canvas); em branco e do mesmo tamanho, já está apagado
-      if (!this.branco || container.width !== m * tamanho.x || container.height !== m * tamanho.y) {
+      // Tamanho novo: redimensionar (apaga o canvas, como no L.Canvas). Mesmo tamanho (troca de zoom, salto): só apagar;
+      // reatribuir `width` realoca o bitmap inteiro (~10 ms por camada medidos no viewreset). Em branco: já está apagado.
+      if (container.width !== m * tamanho.x || container.height !== m * tamanho.y) {
         container.width = m * tamanho.x;
         container.height = m * tamanho.y;
+      } else if (!this.branco) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, container.width, container.height);
       }
       this.branco = true;
       container.style.width = `${tamanho.x}px`;
@@ -211,8 +220,36 @@ export class CanvasFormas extends L.Canvas {
     }
     this.regioesDaVez = regioes;
     this.mundoMin = mundo;
+    const tamanhoMapa = map.getSize();
+    this.tamanhoMapa = { x: tamanhoMapa.x, y: tamanhoMapa.y };
     ctx.setTransform(1, 0, 0, 1, 0, 0); // a pintura define a própria transformação (retina)
     this.fire('update');
+  }
+
+  /**
+   * Pan dentro da folga: se a vista nova cabe inteira no canvas atual (pintado com `padding` de sobra em volta), o
+   * canvas fica onde está no MUNDO e só é reposicionado na referência de camada do Leaflet: nada a deslocar nem a pintar
+   * (as faixas da vez ficam vazias; os marcadores DOM ainda acompanham a vista). `_center` passa a ser o centro do
+   * canvas, para a transformação da animação de zoom do Leaflet continuar certa. Só no modo incremental, com um quadro
+   * completo válido, no mesmo zoom e com o mapa do mesmo tamanho.
+   */
+  private manterPosicao(map: L.Map, antes: { mundo: PontoMundo | null; x: number; y: number; zoom: number | undefined } | null): boolean {
+    if (!this.incremental || !this.conteudoValido || !antes?.mundo || antes.zoom !== map.getZoom()) return false;
+    const tam = map.getSize();
+    if (!this.tamanhoMapa || tam.x !== this.tamanhoMapa.x || tam.y !== this.tamanhoMapa.y) return false;
+    const vista = map.getPixelBounds();
+    const m0 = antes.mundo;
+    if (!vista.min || !vista.max) return false;
+    if (!(vista.min.x >= m0.x && vista.min.y >= m0.y && vista.max.x <= m0.x + antes.x && vista.max.y <= m0.y + antes.y)) return false;
+    const i = this as unknown as InternosCanvas;
+    const origem = map.getPixelOrigin();
+    const min = L.point(m0.x - origem.x, m0.y - origem.y);
+    i._bounds = L.bounds(min, min.add(L.point(antes.x, antes.y)));
+    i._center = map.unproject(L.point(m0.x + antes.x / 2, m0.y + antes.y / 2), antes.zoom);
+    L.DomUtil.setPosition(i._container!, min);
+    this.regioesDaVez = [];
+    this.fire('update');
+    return true;
   }
 
   /** O Leaflet chama isto depois de cada `update` do canvas (moveend, zoomend, resize); aqui vai a pintura. */

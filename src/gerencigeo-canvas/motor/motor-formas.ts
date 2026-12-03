@@ -2,14 +2,14 @@ import { partesDaLinha, type Feicao, type LatLonPar } from '../feature_types';
 import type { CaixaGeo } from '../feature_indice';
 import { caixasSeTocam } from '../feature_indice';
 import { AgrupadorCluster, deveAgrupar } from '../feature_cluster';
-import { LIMITE_MARCA_PX, OPACIDADE_MARCA, diagonalPx, ehMarca, ladoMarca } from '../feature_lod';
+import { LIMITE_MARCA_PX, LIMITE_MIUDA_PX, OPACIDADE_MARCA, diagonalPx, ladoMarca, nivelDetalhe, type NivelDetalhe } from '../feature_lod';
 import { MIN_VERTICES_SIMPLIFICAR, ZOOM_SEM_SIMPLIFICACAO } from '../feature_simplificacao';
 import { nosDaGeometria } from '../feature_curvas';
 import { textoRotulo } from '../feature_metricas';
 import { entidadeDe } from '../feature_versoes';
 import { DadosCamada } from './dados-camada';
 import { COR_PADRAO, InternadorEstilos, corSegura, estiloVetorDe, raioPontoPx, type EstiloVetor } from './estilo';
-import { projetarCentro, projetarVertices, raioCirculoPx, simplificarPx } from './geometria-px';
+import { projetarCentro, projetarSimplificado, projetarVertices, raioCirculoPx } from './geometria-px';
 import type {
   CamadaDesenho, DefCamadaMotor, DeltaMotor, EstatisticasCamada, ItemDesenho, ListaDesenho, PontoMundo, RegraVisivel, Vista
 } from './tipos';
@@ -30,14 +30,44 @@ const TOLERANCIA_PX = 1.2;
 const LIMITE_RECORTE_CAIXA = 1e-9;
 /** Folga (px) na consulta por envelope para o traço de feições logo fora da vista. */
 const FOLGA_TRACO_PX = 6;
+/**
+ * Quantos zooms guardam geometria projetada, LOD e itens prontos (o atual e os últimos visitados). Ir e voltar de zoom
+ * (roda do mouse, zoom em passos) não reprojeta nem resimplifica. O cache de cada zoom só tem o que já apareceu na vista,
+ * então o consumo de memória acompanha o que o usuário viu, não a camada inteira.
+ */
+const ZOOMS_EM_CACHE = 3;
+/**
+ * A passada só de marcadores DOM (pan) percorre as candidatas a DOM da camada em vez de consultar o índice, se elas forem
+ * menos que esta fração da camada: com poucas (ou nenhuma) candidatas, o pan não varre dezenas de milhares de formas.
+ */
+const FRACAO_CANDIDATAS_DOM = 0.25;
+
+/**
+ * Lista de uma camada guardada para o zoom: vale enquanto nada que entra nela mudou (`chave`) e a vista cobre a camada
+ * inteira (então o conjunto de itens não depende de onde a vista está: zoom 12 com a camada toda na tela).
+ */
+interface ListaGuardada {
+  chave: string;
+  camada: CamadaDesenho;
+}
+/** Listas guardadas por camada, uma por (zoom, parte) dos zooms em cache (saem junto com o zoom). */
+const LISTAS_GUARDADAS = 3 * ZOOMS_EM_CACHE;
 
 interface EntradaGeom {
   rev: number;
-  /** Polígono/linha: um array por anel/parte. Círculo e marca: `[x, y]` do centro. */
+  /**
+   * Polígono/linha: um array por anel/parte. Círculo e marca: `[x, y]` do centro. Caixa (polígono ou círculo miúdo):
+   * `[minX, minY, maxX, maxY]` do envelope.
+   */
   partes: Float64Array[];
   raioPx: number;
   marca: boolean;
-  /** Marca: o item pronto, reaproveitado no pan enquanto feição, estilo da camada, seleção e destaque não mudam. */
+  /** Geometria do nível miúdo (caixa do envelope ou linha simplificada sem mínimo de vértices). */
+  miuda?: boolean;
+  /**
+   * O item pronto (marca, forma ou ponto), reaproveitado em toda vista do mesmo zoom enquanto feição, estilo da camada,
+   * seleção e destaque não mudam: a troca de vista não aloca um item por forma.
+   */
   item?: ItemDesenho;
   revEstilo?: number;
 }
@@ -48,14 +78,27 @@ interface EstiloGuardado {
   estilo: EstiloVetor;
 }
 
+interface CacheZoom {
+  geom: Map<string, EntradaGeom>;
+  lod: Map<string, NivelDetalhe>;
+  /** Agrupador de pontos deste zoom (`agRev` = `revisaoBase` dos dados quando foi montado). */
+  ag: AgrupadorCluster | null;
+  agRev: number;
+}
+
 interface EstadoCamada {
   def: DefCamadaMotor;
   dados: DadosCamada;
   zoomCache: number;
+  /** Caches por zoom, do menos para o mais recente (`geom` e `lod` apontam para o do zoom atual). */
+  zooms: Map<number, CacheZoom>;
+  /** Feições que geram marcador DOM (ícone, texto, curva, rótulo), recontadas quando os dados mudam. */
+  candidatasDom: string[];
+  candidatasRev: number;
   geom: Map<string, EntradaGeom>;
   estilos: Map<string, EstiloGuardado>;
-  /** Feição -> é marca neste zoom? (reavaliado ao mudar de zoom ou de geometria, não a cada pan). */
-  lod: Map<string, boolean>;
+  /** Feição -> nível de detalhe neste zoom (reavaliado ao mudar de zoom ou de geometria, não a cada pan). */
+  lod: Map<string, NivelDetalhe>;
   avaliacoesLOD: number;
   agrupador: AgrupadorCluster | null;
   agrupadorRev: number;
@@ -65,6 +108,10 @@ interface EstadoCamada {
   previas: Map<string, Feicao>;
   destaques: Set<string>;
   revEstilo: number;
+  /** Muda com seleção, destaque, prévia de edição e definição da camada (o que a lista guardada não enxerga sozinha). */
+  revLista: number;
+  /** Chave `zoom|parte` -> lista guardada (ver `ListaGuardada`), da mais antiga para a mais recente. */
+  listasGuardadas: Map<string, ListaGuardada>;
   internador: InternadorEstilos;
   ultima: EstatisticasCamada;
 }
@@ -84,21 +131,27 @@ export class MotorFormas {
   private camadas = new Map<string, EstadoCamada>();
   private regra: RegraVisivel | null = null;
   private limiteMarcaPx = LIMITE_MARCA_PX;
+  private limiteMiudaPx = LIMITE_MIUDA_PX;
   private toleranciaPx = TOLERANCIA_PX;
 
   /**
-   * Ajusta o LOD (diagonal em px abaixo da qual a feição vira marca) e a tolerância da simplificação em px (perfis de
-   * `qualidade.ts`). Valor inválido (NaN, <= 0) mantém o atual. Ao mudar de verdade, os caches por zoom são descartados.
+   * Ajusta o LOD (diagonal em px abaixo da qual a feição vira marca, e abaixo da qual é miúda) e a tolerância da
+   * simplificação em px (perfis de `qualidade.ts`). Valor inválido (NaN, <= 0) mantém o atual. Ao mudar de verdade, os
+   * caches por zoom são descartados.
    */
-  public definirQualidade(opcoes: { limiteMarcaPx?: number; toleranciaPx?: number }): void {
-    const limite = Number.isFinite(opcoes?.limiteMarcaPx) && (opcoes.limiteMarcaPx as number) > 0 ? (opcoes.limiteMarcaPx as number) : this.limiteMarcaPx;
-    const tol = Number.isFinite(opcoes?.toleranciaPx) && (opcoes.toleranciaPx as number) > 0 ? (opcoes.toleranciaPx as number) : this.toleranciaPx;
-    if (limite === this.limiteMarcaPx && tol === this.toleranciaPx) return;
+  public definirQualidade(opcoes: { limiteMarcaPx?: number; limiteMiudaPx?: number; toleranciaPx?: number }): void {
+    const valido = (v: number | undefined, atual: number): number => (Number.isFinite(v) && (v as number) > 0 ? (v as number) : atual);
+    const limite = valido(opcoes?.limiteMarcaPx, this.limiteMarcaPx);
+    const miuda = valido(opcoes?.limiteMiudaPx, this.limiteMiudaPx);
+    const tol = valido(opcoes?.toleranciaPx, this.toleranciaPx);
+    if (limite === this.limiteMarcaPx && miuda === this.limiteMiudaPx && tol === this.toleranciaPx) return;
     this.limiteMarcaPx = limite;
+    this.limiteMiudaPx = miuda;
     this.toleranciaPx = tol;
     for (const est of this.camadas.values()) {
-      est.geom.clear();
-      est.lod.clear();
+      est.zooms.clear();
+      est.geom = new Map();
+      est.lod = new Map();
       est.zoomCache = -1;
       est.dados.revisao++; // a lista de desenho em cache (se houver) deixa de valer
     }
@@ -112,10 +165,10 @@ export class MotorFormas {
     let est = this.camadas.get(def.id);
     if (!est) {
       est = {
-        def, dados: new DadosCamada(), zoomCache: -1, geom: new Map(), estilos: new Map(), lod: new Map(), avaliacoesLOD: 0,
+        def, dados: new DadosCamada(), zoomCache: -1, zooms: new Map(), candidatasDom: [], candidatasRev: -1, geom: new Map(), estilos: new Map(), lod: new Map(), avaliacoesLOD: 0,
         agrupador: null, agrupadorRev: -1, nPontos: 0, nPontosRev: -1, previas: new Map(), destaques: new Set(),
-        revEstilo: 0, internador: new InternadorEstilos(),
-        ultima: { total: 0, desenhadas: 0, marcasLOD: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: 0 }
+        revEstilo: 0, revLista: 0, listasGuardadas: new Map(), internador: new InternadorEstilos(),
+        ultima: { total: 0, desenhadas: 0, marcasLOD: 0, miudas: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: 0 }
       };
       est.dados.regra = this.regra;
       this.camadas.set(def.id, est);
@@ -123,10 +176,16 @@ export class MotorFormas {
     }
     const estiloMudou = JSON.stringify(est.def.estilo) !== JSON.stringify(def.estilo);
     est.def = def;
+    est.revLista++; // zIndex, opacidade e visibilidade vão na lista
     if (estiloMudou) {
       est.revEstilo++;
       est.estilos.clear();
       est.internador.limpar();
+      // o raio do ponto (e o item pronto) dependem do estilo da camada: a geometria em px é refeita
+      est.zooms.clear();
+      est.geom = new Map();
+      est.lod = new Map();
+      est.zoomCache = -1;
     }
   }
 
@@ -140,7 +199,10 @@ export class MotorFormas {
 
   public definirRegra(regra: RegraVisivel | null): void {
     this.regra = regra;
-    for (const est of this.camadas.values()) est.dados.regra = regra;
+    for (const est of this.camadas.values()) {
+      est.dados.regra = regra;
+      est.revLista++;
+    }
   }
 
   /** A regra de versões mudou (prévias ligadas/desligadas): o conjunto desenhado e o agrupamento precisam ser refeitos. */
@@ -159,6 +221,17 @@ export class MotorFormas {
     if (!est) return;
     const l = Array.isArray(lista) ? lista : [];
     const r = est.dados.sincronizar(l);
+    if (r.incremental && r.antigas) {
+      // poucas mudanças: como no delta, contagem de pontos e agrupamento em O(mudanças)
+      let nPontos = est.nPontos;
+      for (const [id, antiga] of r.antigas) {
+        nPontos += (this.pontoVisivel(est, est.dados.loja.get(id)) ? 1 : 0) - (this.pontoVisivel(est, antiga) ? 1 : 0);
+      }
+      est.nPontos = Math.max(0, nPontos);
+      this.aposMudanca(est, r.mudadas, r.removidas, r.oficiaisMudou);
+      if (!r.oficiaisMudou) this.manterAgrupador(est, r.mudadas, r.removidas);
+      return;
+    }
     this.aposMudanca(est, r.mudadas, r.removidas, true);
   }
 
@@ -196,15 +269,21 @@ export class MotorFormas {
   }
 
   private aposMudanca(est: EstadoCamada, mudadas: string[], removidas: string[], conjuntoMudou: boolean): void {
+    // o cache de TODOS os zooms guardados (o atual está entre eles): voltar a um zoom não pode trazer geometria velha
+    const caches = [...est.zooms.values()];
     for (const id of mudadas) {
-      est.lod.delete(id);
-      est.geom.delete(id);
+      for (const c of caches) {
+        c.lod.delete(id);
+        c.geom.delete(id);
+      }
       est.estilos.delete(id);
       est.previas.delete(id); // a feição real chegou: a geometria provisória da edição acabou
     }
     for (const id of removidas) {
-      est.lod.delete(id);
-      est.geom.delete(id);
+      for (const c of caches) {
+        c.lod.delete(id);
+        c.geom.delete(id);
+      }
       est.estilos.delete(id);
       est.previas.delete(id);
       est.destaques.delete(id);
@@ -215,6 +294,8 @@ export class MotorFormas {
   /** O agrupador do zoom atual acompanha os pontos que mudaram (células afetadas, sem reagrupar a camada). */
   private manterAgrupador(est: EstadoCamada, mudadas: string[], removidas: string[]): void {
     const ag = est.agrupador;
+    // os agrupadores guardados de outros zooms não acompanham o delta: saem (o do zoom atual é mantido abaixo)
+    for (const c of est.zooms.values()) if (c.ag !== ag) c.ag = null;
     if (!ag) return;
     for (const id of removidas) ag.remover(id);
     for (const id of mudadas) {
@@ -238,6 +319,7 @@ export class MotorFormas {
     for (const id of est.dados.selecionadas) if (!novo.has(id)) saiu.push(id);
     est.dados.selecionadas.clear();
     for (const id of novo) est.dados.selecionadas.add(id);
+    if (entrou.length > 0 || saiu.length > 0) est.revLista++;
     return { entrou, saiu };
   }
 
@@ -250,6 +332,7 @@ export class MotorFormas {
     const est = this.camadas.get(camadaId);
     if (!est || !f || typeof f.id !== 'string' || !est.dados.loja.has(f.id)) return;
     est.previas.set(f.id, f);
+    est.revLista++;
   }
 
   public temPrevia(camadaId: string, id: string): boolean {
@@ -261,6 +344,7 @@ export class MotorFormas {
     const est = this.camadas.get(camadaId);
     if (!est) return;
     est.destaques = new Set(ids);
+    est.revLista++;
   }
 
   // ---------------------------------------------------------------- consultas (geometria original)
@@ -337,16 +421,25 @@ export class MotorFormas {
   private camadaVazia(est: EstadoCamada): CamadaDesenho {
     return {
       camadaId: est.def.id, zIndex: est.def.zIndex, opacidade: est.def.opacidade, itens: [],
-      estatisticas: { total: est.dados.loja.size, desenhadas: 0, marcasLOD: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: est.avaliacoesLOD }
+      estatisticas: { total: est.dados.loja.size, desenhadas: 0, marcasLOD: 0, miudas: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: est.avaliacoesLOD }
     };
   }
 
+  /** Torna atual o cache do zoom (reaproveitando o de um zoom visitado há pouco) e descarta os mais antigos. */
   private prepararZoom(est: EstadoCamada, zoom: number): void {
-    if (zoom !== est.zoomCache) {
-      est.geom.clear();
-      est.lod.clear();
-      est.zoomCache = zoom;
+    if (zoom === est.zoomCache) return;
+    let c = est.zooms.get(zoom);
+    if (c) est.zooms.delete(zoom); // reentra no fim: o mais recente
+    else c = { geom: new Map(), lod: new Map(), ag: null, agRev: -1 };
+    est.zooms.set(zoom, c);
+    while (est.zooms.size > ZOOMS_EM_CACHE) {
+      const antigo = est.zooms.keys().next().value as number;
+      est.zooms.delete(antigo);
+      for (const parte of ['tudo', 'canvas', 'dom'] as const) est.listasGuardadas.delete(`${antigo}|${parte}`);
     }
+    est.geom = c.geom;
+    est.lod = c.lod;
+    est.zoomCache = zoom;
   }
 
   private estiloDe(est: EstadoCamada, f: Feicao): EstiloVetor {
@@ -365,18 +458,19 @@ export class MotorFormas {
   }
 
   /**
-   * Vira marca? Sempre em detalhe completo: com rótulo e em par oficial × prévia; ponto e texto nunca. A seleção NÃO
-   * entra aqui: o canvas base não depende dela (a sobreposição desenha a selecionada em detalhe completo por cima).
+   * Nível de detalhe (marca, miúda ou forma inteira). Sempre forma inteira: com rótulo e em par oficial × prévia; ponto
+   * e texto nunca entram no LOD. A seleção NÃO entra aqui: o canvas base não depende dela (a sobreposição desenha a
+   * selecionada em detalhe completo por cima).
    */
-  private comoMarca(est: EstadoCamada, f: Feicao, zoom: number): boolean {
+  private nivel(est: EstadoCamada, f: Feicao, zoom: number): NivelDetalhe {
     const tipo = f.geometria.tipo;
-    if (tipo === 'Point' || tipo === 'Text') return false;
-    if (f.estilo?.mostrarRotulo) return false;
-    if (this.emPar(est, f)) return false;
+    if (tipo === 'Point' || tipo === 'Text') return 'forma';
+    if (f.estilo?.mostrarRotulo) return 'forma';
+    if (this.emPar(est, f)) return 'forma';
     const guardado = est.lod.get(f.id);
     if (guardado !== undefined) return guardado;
     est.avaliacoesLOD++;
-    const r = ehMarca(est.dados.indice.caixaDe(f.id), zoom, this.limiteMarcaPx);
+    const r = nivelDetalhe(est.dados.indice.caixaDe(f.id), zoom, this.limiteMarcaPx, this.limiteMiudaPx);
     est.lod.set(f.id, r);
     return r;
   }
@@ -385,22 +479,47 @@ export class MotorFormas {
   private geometriaProjetada(est: EstadoCamada, f: Feicao, zoom: number): EntradaGeom | null {
     const rev = est.dados.revisaoDaFeicao(f.id);
     const c = est.geom.get(f.id);
-    if (c && c.rev === rev) return c;
+    if (c && c.rev === rev && !c.marca && !c.miuda) return c;
     const g = this.construirGeometria(est, f, zoom, rev);
     if (g) est.geom.set(f.id, g);
     return g;
   }
 
-  private construirGeometria(est: EstadoCamada, f: Feicao, zoom: number, rev: number): EntradaGeom | null {
+  /**
+   * Geometria do nível miúdo, em cache como a projetada: polígono e círculo viram o envelope em px (`[minX, minY, maxX,
+   * maxY]`, pintado como um retângulo); linha é simplificada mesmo com menos de `MIN_VERTICES_SIMPLIFICAR` vértices.
+   */
+  private geometriaMiuda(est: EstadoCamada, f: Feicao, zoom: number): EntradaGeom | null {
+    const rev = est.dados.revisaoDaFeicao(f.id);
+    const c = est.geom.get(f.id);
+    if (c && c.rev === rev && c.miuda) return c;
+    let entrada: EntradaGeom | null;
+    if (f.geometria.tipo === 'LineString') {
+      entrada = this.construirGeometria(est, f, zoom, rev, true);
+    } else {
+      const caixa = est.dados.indice.caixaDe(f.id);
+      if (!caixa) return null;
+      const a = projetarCentro(caixa.maxLat, caixa.minLon, zoom); // canto superior esquerdo (y cresce para o sul)
+      const b = projetarCentro(caixa.minLat, caixa.maxLon, zoom);
+      if (!(Number.isFinite(a[0]) && Number.isFinite(a[1]) && Number.isFinite(b[0]) && Number.isFinite(b[1]))) return null;
+      entrada = { rev, partes: [Float64Array.of(a[0], a[1], b[0], b[1])], raioPx: 0, marca: false };
+    }
+    if (!entrada) return null;
+    entrada.miuda = true;
+    est.geom.set(f.id, entrada);
+    return entrada;
+  }
+
+  /** `simplificarSempre`: linha miúda, simplificada mesmo abaixo de `MIN_VERTICES_SIMPLIFICAR`. */
+  private construirGeometria(est: EstadoCamada, f: Feicao, zoom: number, rev: number, simplificarSempre = false): EntradaGeom | null {
     const g = f.geometria;
     const tol = zoom < ZOOM_SEM_SIMPLIFICACAO ? this.toleranciaPx : 0;
+    const minimo = simplificarSempre ? 3 : MIN_VERTICES_SIMPLIFICAR;
     if (g.tipo === 'Polygon') {
       const partes: Float64Array[] = [];
       for (const anel of g.aneis ?? []) {
         if (!Array.isArray(anel) || anel.length < 3) continue;
-        let px = projetarVertices(anel, zoom);
-        if (tol > 0 && anel.length >= MIN_VERTICES_SIMPLIFICAR) px = simplificarPx(px, tol, true);
-        partes.push(px);
+        partes.push(tol > 0 && anel.length >= minimo ? projetarSimplificado(anel, zoom, tol, true) : projetarVertices(anel, zoom));
       }
       return partes.length > 0 ? { rev, partes, raioPx: 0, marca: false } : null;
     }
@@ -408,9 +527,7 @@ export class MotorFormas {
       const partes: Float64Array[] = [];
       for (const parte of partesDaLinha(g)) {
         if (!Array.isArray(parte) || parte.length < 2) continue;
-        let px = projetarVertices(parte, zoom);
-        if (tol > 0 && parte.length >= MIN_VERTICES_SIMPLIFICAR) px = simplificarPx(px, tol, false);
-        partes.push(px);
+        partes.push(tol > 0 && parte.length >= minimo ? projetarSimplificado(parte, zoom, tol, false) : projetarVertices(parte, zoom));
       }
       return partes.length > 0 ? { rev, partes, raioPx: 0, marca: false } : null;
     }
@@ -430,7 +547,7 @@ export class MotorFormas {
   private marcaDe(est: EstadoCamada, f: Feicao, zoom: number): EntradaGeom | null {
     const rev = est.dados.revisaoDaFeicao(f.id);
     const c = est.geom.get(f.id);
-    if (c && c.rev === rev) return c;
+    if (c && c.rev === rev && c.marca) return c;
     const caixa = est.dados.indice.caixaDe(f.id);
     if (!caixa) return null;
     const centro = projetarCentro((caixa.minLat + caixa.maxLat) / 2, (caixa.minLon + caixa.maxLon) / 2, zoom);
@@ -476,6 +593,13 @@ export class MotorFormas {
     }
     const ag = est.agrupador;
     if (ag && ag.zoom === zoom && est.agrupadorRev === dados.revisaoBase) return ag;
+    // o agrupador de um zoom visitado há pouco (ir e voltar de zoom não reagrupa a camada)
+    const cz = est.zooms.get(zoom);
+    if (cz?.ag && cz.ag.zoom === zoom && cz.agRev === dados.revisaoBase) {
+      est.agrupador = cz.ag;
+      est.agrupadorRev = cz.agRev;
+      return cz.ag;
+    }
     const novo = new AgrupadorCluster(zoom, (p: LatLonPar) => {
       const c = projetarCentro(p[0], p[1], zoom);
       return { x: c[0], y: c[1] };
@@ -485,7 +609,57 @@ export class MotorFormas {
     }
     est.agrupador = novo;
     est.agrupadorRev = dados.revisaoBase;
+    if (cz) {
+      cz.ag = novo;
+      cz.agRev = dados.revisaoBase;
+    }
     return novo;
+  }
+
+  /**
+   * Item de forma ou ponto montado sobre a geometria em cache, reaproveitado enquanto feição, estilo da camada, seleção
+   * e destaque não mudam. Em par oficial × prévia o item não é guardado (o caminho quente não o confere).
+   */
+  private itemPronto(est: EstadoCamada, f: Feicao, geo: EntradaGeom, forma: 'poligono' | 'circulo' | 'linha' | 'ponto' | 'caixa'): ItemDesenho {
+    const it = geo.item;
+    if (it && it.feicao === f && it.forma === forma && geo.revEstilo === est.revEstilo && it.selecionada === est.dados.selecionadas.has(f.id) &&
+      (it.destaque === true) === est.destaques.has(f.id)) return it;
+    const raio = forma === 'circulo' || forma === 'ponto' ? geo.raioPx : 0;
+    const novo = this.itemBase(est, f, forma, geo.partes, raio, this.estiloDe(est, f));
+    if (!this.emPar(est, f)) {
+      geo.item = novo;
+      geo.revEstilo = est.revEstilo;
+    }
+    return novo;
+  }
+
+  /** Gera marcador DOM (ícone, texto, curva) ou rótulo? Pontos sem ícone e formas comuns são só do canvas. */
+  private candidataDom(f: Feicao): boolean {
+    const g = f.geometria;
+    if (f.estilo?.mostrarRotulo || g.tipo === 'Text') return true;
+    if (g.tipo === 'Point') return !!f.estilo?.icone;
+    return !!nosDaGeometria(g);
+  }
+
+  /**
+   * Ids para a passada só de DOM: as candidatas cujo envelope toca a vista, quando são poucas; senão o índice. Clusters
+   * não dependem disto (vêm do agrupador). Recontadas quando os dados mudam (uma varredura por mudança, não por pan).
+   */
+  private idsDom(est: EstadoCamada, caixa: CaixaGeo): string[] {
+    const { dados } = est;
+    if (est.candidatasRev !== dados.revisao) {
+      const lista: string[] = [];
+      for (const f of dados.loja.values()) if (this.candidataDom(f)) lista.push(f.id);
+      est.candidatasDom = lista;
+      est.candidatasRev = dados.revisao;
+    }
+    if (est.candidatasDom.length > dados.loja.size * FRACAO_CANDIDATAS_DOM) return dados.indice.consultar(caixa);
+    const ids: string[] = [];
+    for (const id of est.candidatasDom) {
+      const c = dados.indice.caixaDe(id);
+      if (c && caixasSeTocam(c, caixa)) ids.push(id);
+    }
+    return ids;
   }
 
   private itemBase(est: EstadoCamada, f: Feicao, forma: ItemDesenho['forma'], geometriaEmPx: Float64Array[], raioPx: number, estilo: EstiloVetor): ItemDesenho {
@@ -514,15 +688,29 @@ export class MotorFormas {
     const querDom = parte !== 'canvas';
     const zoom = vista.zoom;
     this.prepararZoom(est, zoom);
-    const ids = dados.indice.consultar(this.caixaComFolga(vista));
-    const ag = this.agrupadorAtivo(est, zoom);
+    const caixaVista = this.caixaComFolga(vista);
+    const ag = this.agrupadorAtivo(est, zoom); // antes do atalho: o agrupador atual serve ao hit-test e aos clusters
+    // camada inteira na vista e nada mudou desde a última lista deste zoom: a mesma lista (zero iteração)
+    const envelope = dados.indice.envelope();
+    const cobre = !!envelope && caixaVista.minLat <= envelope.minLat && caixaVista.maxLat >= envelope.maxLat &&
+      caixaVista.minLon <= envelope.minLon && caixaVista.maxLon >= envelope.maxLon;
+    const chaveGuardada = `${zoom}|${parte}`;
+    const versao = `${dados.revisao}|${dados.revisaoBase}|${est.revEstilo}|${est.revLista}`;
+    const guardada = est.listasGuardadas.get(chaveGuardada);
+    if (cobre && guardada && guardada.chave === versao) {
+      if (parte === 'tudo') est.ultima = guardada.camada.estatisticas;
+      return guardada.camada;
+    }
+    const ids = parte === 'dom' ? this.idsDom(est, caixaVista) : dados.indice.consultar(caixaVista);
 
     const marcas: ItemDesenho[] = [];
+    const caixas: ItemDesenho[] = [];
+    let nMiudas = 0;
     const areas: ItemDesenho[] = [];
     const linhas: ItemDesenho[] = [];
     const pontos: ItemDesenho[] = [];
     const dom: ItemDesenho[] = [];
-    const st: EstatisticasCamada = { total: dados.loja.size, desenhadas: 0, marcasLOD: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: 0 };
+    const st: EstatisticasCamada = { total: dados.loja.size, desenhadas: 0, marcasLOD: 0, miudas: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: 0 };
 
     const adicionarRotulo = (f: Feicao): void => {
       if (!querDom || !f.estilo?.mostrarRotulo || f.geometria.tipo === 'Text') return;
@@ -548,7 +736,7 @@ export class MotorFormas {
       if (!querCanvas) return;
       const geo = this.geometriaProjetada(est, f, zoom);
       if (!geo) return;
-      pontos.push(this.itemBase(est, f, 'ponto', geo.partes, geo.raioPx, this.estiloDe(est, f)));
+      pontos.push(this.itemPronto(est, f, geo, 'ponto'));
       st.desenhadas++;
     };
 
@@ -584,17 +772,27 @@ export class MotorFormas {
         adicionarRotulo(f); // só o rótulo: não projeta nem simplifica a forma
         continue;
       }
-      // caminho quente do pan em zoom baixo: a marca já montada neste zoom. A entrada sai do cache quando a feição muda
-      // (`aposMudanca`), então o mesmo objeto `f` dispensa conferir LOD e revisão de novo.
+      // caminho quente da troca de vista: o item (marca ou forma) já montado neste zoom. A entrada sai do cache quando a
+      // feição muda (`aposMudanca`), então o mesmo objeto `f` dispensa conferir LOD e revisão de novo. Item em par
+      // oficial × prévia nunca é guardado (o par pode desfazer-se e a forma virar marca).
       const pronta = est.geom.get(id);
       const item = pronta?.item;
       if (item && item.feicao === f && pronta.revEstilo === est.revEstilo && !this.emPar(est, f) &&
         item.selecionada === dados.selecionadas.has(id) && (item.destaque === true) === est.destaques.has(id)) {
-        marcas.push(item);
-        st.marcasLOD++;
+        if (item.forma === 'marca') {
+          marcas.push(item);
+          st.marcasLOD++;
+          continue;
+        }
+        if (item.forma === 'caixa') caixas.push(item);
+        else (item.forma === 'linha' ? linhas : areas).push(item);
+        st.desenhadas++;
+        if (pronta.miuda) nMiudas++;
+        adicionarRotulo(f);
         continue;
       }
-      if (this.comoMarca(est, f, zoom)) {
+      const nivel = this.nivel(est, f, zoom);
+      if (nivel === 'marca') {
         const item = this.itemMarca(est, f, zoom);
         if (item) {
           marcas.push(item);
@@ -602,24 +800,32 @@ export class MotorFormas {
         }
         continue;
       }
-      const geo = this.geometriaProjetada(est, f, zoom);
+      const miuda = nivel === 'miuda';
+      const geo = miuda ? this.geometriaMiuda(est, f, zoom) : this.geometriaProjetada(est, f, zoom);
       if (!geo) continue;
-      const estilo = this.estiloDe(est, f);
-      if (g.tipo === 'LineString') linhas.push(this.itemBase(est, f, 'linha', geo.partes, 0, estilo));
-      else if (g.tipo === 'Circle') areas.push(this.itemBase(est, f, 'circulo', geo.partes, geo.raioPx, estilo));
-      else areas.push(this.itemBase(est, f, 'poligono', geo.partes, 0, estilo));
+      if (g.tipo === 'LineString') linhas.push(this.itemPronto(est, f, geo, 'linha'));
+      else if (miuda) caixas.push(this.itemPronto(est, f, geo, 'caixa'));
+      else areas.push(this.itemPronto(est, f, geo, g.tipo === 'Circle' ? 'circulo' : 'poligono'));
       st.desenhadas++;
+      if (miuda) nMiudas++;
       adicionarRotulo(f);
     }
 
     if (ag && querDom) this.listarClusters(est, vista, ag, dom, st, querDom);
 
     st.avaliacoesLOD = est.avaliacoesLOD;
+    st.miudas = nMiudas;
     if (parte === 'tudo') est.ultima = st;
     // as marcas (até 100 mil) ficam no próprio array; só os grupos menores são copiados atrás delas
     const itens = marcas;
-    for (const grupo of [areas, linhas, pontos, dom]) for (const it of grupo) itens.push(it);
-    return { camadaId: def.id, zIndex: def.zIndex, opacidade: def.opacidade, itens, estatisticas: st };
+    for (const grupo of [caixas, areas, linhas, pontos, dom]) for (const it of grupo) itens.push(it);
+    const camada: CamadaDesenho = { camadaId: def.id, zIndex: def.zIndex, opacidade: def.opacidade, itens, estatisticas: st };
+    est.listasGuardadas.delete(chaveGuardada);
+    if (cobre) {
+      est.listasGuardadas.set(chaveGuardada, { chave: versao, camada });
+      while (est.listasGuardadas.size > LISTAS_GUARDADAS) est.listasGuardadas.delete(est.listasGuardadas.keys().next().value as string);
+    }
+    return camada;
   }
 
   /**
@@ -731,7 +937,7 @@ export class MotorFormas {
     }
     return {
       camadaId, zIndex: est.def.zIndex, opacidade: est.def.opacidade, itens,
-      estatisticas: { total: est.dados.loja.size, desenhadas: itens.length, marcasLOD: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: est.avaliacoesLOD }
+      estatisticas: { total: est.dados.loja.size, desenhadas: itens.length, marcasLOD: 0, miudas: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: est.avaliacoesLOD }
     };
   }
 
