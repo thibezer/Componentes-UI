@@ -1528,3 +1528,17 @@
   --ui-camadas-fundo: var(--ui-gradiente-superficie);
   --ui-camadas-toggle-fundo: var(--ui-gradiente-superficie);
 }
+
+/* Usabilidade (WCAG 2.5.8): área de clique mínima de ~24px sem alterar o visual denso dos ícones */
+.ui-col-eye,
+.ui-col-lock,
+.ui-micro-btn {
+  position: relative;
+}
+.ui-col-eye::after,
+.ui-col-lock::after,
+.ui-micro-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px -3px;
+}

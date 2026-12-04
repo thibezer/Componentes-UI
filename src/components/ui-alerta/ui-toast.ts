@@ -162,6 +162,12 @@ export class UIToast extends UIAlerta {
         container.style.right = '20px';
         container.style.flexDirection = 'column-reverse';
       }
+      // Telas estreitas: modais viram bottom-sheet e o botão principal fica embaixo; o toast sobe para não cobri-lo.
+      if (posicao.startsWith('bottom') && typeof window !== 'undefined' && window.innerWidth <= 640) {
+        container.style.bottom = 'auto';
+        container.style.top = '12px';
+        container.style.flexDirection = 'column';
+      }
       document.body.appendChild(container);
     }
     return container;
