@@ -166,7 +166,7 @@ mesa.definirFeicoes('rios', [{
   "Partes"), simplificação por zoom (por parte), envelope, `obterFeicoes` e `duplicarFeicao` (desloca todas).
 - Recusas com motivo claro: `editarVertices` → `cad-edicao-recusada` `multiparte` (como o polígono com furos);
   `juntarFeicoes` → `cad-uniao-falhou` `multiparte`; `dividir` só atua em polígonos (com só multilinhas selecionadas,
-  `cad-divisao-falhou` `multiparte`); `gerarBuffer` de multilinha devolve `null` (exigiria união de polígonos).
+  `cad-divisao-falhou` `multiparte`); `gerarBuffer` de multilinha devolve `null` (exigiria união de polígonos). Offset paralelo (CAD): `offsetFeicao(camada, id, metros, 'esquerda'|'direita')` / `offsetParalelo(...)`; linha ou polígono sem furos.
 
 ## Lote e ordem das feições
 

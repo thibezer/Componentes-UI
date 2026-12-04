@@ -342,6 +342,98 @@ export function gerarBuffer(g: GeometriaFeicao, distanciaM: number, espaco: Espa
   return null;
 }
 
+// ---------- offset paralelo ----------
+
+export type LadoOffset = 'esquerda' | 'direita';
+
+/**
+ * Caminho paralelo a `dist` (unidade do espaço) do lado `lado` do sentido do traçado, como o OFFSET do CAD.
+ * Cada vértice é a interseção dos dois segmentos deslocados vizinhos; se eles são quase paralelos (< 1°) ou a
+ * interseção foge a mais de max(2,5×dist, 1) do vértice original (canto agudo), usa o ponto médio das pontas.
+ * Vértices consecutivos coincidentes (e o fecho repetido do anel) são descartados antes; devolve `null` se
+ * sobrarem menos de 2 pontos (linha) ou 3 (anel) ou houver coordenada não finita.
+ */
+function offsetParaleloXY(bruto: XY[], dist: number, lado: LadoOffset, fechado: boolean): XY[] | null {
+  if (bruto.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return null;
+  const pts = bruto.filter((p, i) => i === 0 || dXY(p, bruto[i - 1]) >= 1e-9);
+  if (fechado && pts.length > 1 && dXY(pts[0], pts[pts.length - 1]) < 1e-9) pts.pop();
+  const n = pts.length;
+  if (n < (fechado ? 3 : 2)) return null;
+  const sinal = lado === 'esquerda' ? 1 : -1;
+  const nSeg = fechado ? n : n - 1;
+  const segs: [XY, XY][] = [];
+  for (let i = 0; i < nSeg; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const len = dXY(a, b);
+    if (!Number.isFinite(len) || len < 1e-9) return null;
+    const ox = (-(b[1] - a[1]) / len) * dist * sinal;
+    const oy = ((b[0] - a[0]) / len) * dist * sinal;
+    segs.push([[a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy]]);
+  }
+
+  const canto = (s1: [XY, XY], s2: [XY, XY], orig: XY): XY => {
+    const media = (): XY => [(s1[1][0] + s2[0][0]) / 2, (s1[1][1] + s2[0][1]) / 2];
+    const l1 = dXY(s1[0], s1[1]);
+    const l2 = dXY(s2[0], s2[1]);
+    const dx1 = s1[1][0] - s1[0][0];
+    const dy1 = s1[1][1] - s1[0][1];
+    const dx2 = s2[1][0] - s2[0][0];
+    const dy2 = s2[1][1] - s2[0][1];
+    const den = dx1 * dy2 - dy1 * dx2;
+    if (Math.abs(den) < 1e-12 || Math.asin(Math.min(1, Math.abs(den) / (l1 * l2))) * (180 / Math.PI) < 1) return media();
+    const t = ((s2[0][0] - s1[0][0]) * dy2 - (s2[0][1] - s1[0][1]) * dx2) / den;
+    const p: XY = [s1[0][0] + t * dx1, s1[0][1] + t * dy1];
+    return dXY(p, orig) > Math.max(2.5 * Math.abs(dist), 1) ? media() : p;
+  };
+
+  const saida: XY[] = [];
+  if (fechado) {
+    for (let i = 0; i < n; i++) saida.push(canto(segs[(i - 1 + n) % n], segs[i], pts[i]));
+  } else {
+    saida.push(segs[0][0]);
+    for (let i = 1; i < n - 1; i++) saida.push(canto(segs[i - 1], segs[i], pts[i]));
+    saida.push(segs[nSeg - 1][1]);
+  }
+  if (fechado) {
+    // recuo que consome a feição: alguma aresta do anel novo inverte o sentido em relação à original
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n], c = saida[i], d = saida[(i + 1) % n];
+      if ((b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) <= 0) return null;
+    }
+  }
+  return saida;
+}
+
+/**
+ * Geometria paralela à feição (offset de CAD), `distancia` > 0 na unidade do espaço.
+ * - Linha: paralela do `lado` do sentido do traçado (em coordenadas geográficas, indo a leste a esquerda é o norte).
+ * - Polígono (sem furos): anel deslocado; independe do sentido do anel: `esquerda` = para dentro, `direita` = para fora.
+ *   Devolve `null` se o recuo consome a feição (alguma aresta do anel novo inverte o sentido).
+ * - Ponto, círculo, texto e multilinha: `null`.
+ * Aproximação por interseção de cantos: boa para distâncias pequenas frente à feição.
+ */
+export function offsetParalelo(g: GeometriaFeicao, distancia: number, lado: LadoOffset, espaco: Espaco = ESPACO_GEOGRAFICO): GeometriaFeicao | null {
+  if (!Number.isFinite(distancia) || distancia <= 0) return null;
+  if (g.tipo === 'LineString') {
+    if (ehMultilinha(g) || g.coordenadas.length < 2) return null;
+    const pl = espaco.planoLocal(g.coordenadas[0]);
+    const r = offsetParaleloXY(emXY(g.coordenadas, pl), distancia, lado, false);
+    return r ? { tipo: 'LineString', coordenadas: deXYTodos(r, pl) } : null;
+  }
+  if (g.tipo === 'Polygon') {
+    const anel = g.aneis[0];
+    if (!anel || anel.length < 3 || g.aneis.length > 1) return null;
+    const pl = espaco.planoLocal(anel[0]);
+    let pts = emXY(anel, pl);
+    if (orientacaoHoraria(pts)) pts = [...pts].reverse(); // anti-horário: esquerda = dentro, em qualquer anel
+    const r = offsetParaleloXY(pts, distancia, lado, true);
+    if (!r) return null;
+    return { tipo: 'Polygon', aneis: [deXYTodos(r, pl)] };
+  }
+  return null;
+}
+
 // ---------- deslocamento ----------
 
 /**

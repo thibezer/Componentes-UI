@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  dividirPoligonoComLinha, juntarLinhas, juntarPoligonos, gerarBuffer, deslocarGeometria,
+  dividirPoligonoComLinha, juntarLinhas, juntarPoligonos, gerarBuffer, deslocarGeometria, offsetParalelo,
   converterComprimento, converterArea, ddParaDms, dmsParaDd, pontoNoPoligono
 } from '../src/gerencigeo-canvas/feature_algoritmos';
 import { areaMetros2, distanciaMetros, comprimentoMetros } from '../src/gerencigeo-canvas/feature_metricas';
@@ -103,6 +103,84 @@ describe('junção', () => {
     expect(juntarPoligonos(a, longe, 100)).toBeNull();
     const sobreposto: LatLonPar[] = [[0.15, 0.15], [0.15, 0.25], [0.25, 0.25], [0.25, 0.15]];
     expect(juntarPoligonos(a, sobreposto, 1e9)).toBeNull();
+  });
+});
+
+describe('offset paralelo', () => {
+  const L0: LatLonPar = [-23.5, -46.6];
+  const leste = (m: number): LatLonPar => [L0[0], L0[1] + m / 102200];
+  const norte = (p: LatLonPar, m: number): LatLonPar => [p[0] + m / 111320, p[1]];
+
+  it('linha reta: paralela a N m, esquerda = norte quando o traçado vai a leste', () => {
+    const g = { tipo: 'LineString' as const, coordenadas: [L0, leste(100)] };
+    const e = offsetParalelo(g, 10, 'esquerda')!;
+    const d = offsetParalelo(g, 10, 'direita')!;
+    if (e.tipo !== 'LineString' || d.tipo !== 'LineString') throw new Error('tipo');
+    expect(e.coordenadas[0][0]).toBeGreaterThan(L0[0]);
+    expect(d.coordenadas[0][0]).toBeLessThan(L0[0]);
+    expect(distanciaMetros(L0, e.coordenadas[0])).toBeCloseTo(10, 0);
+    expect(distanciaMetros(leste(100), e.coordenadas[1])).toBeCloseTo(10, 0);
+  });
+
+  it('canto em L: o vértice vira a interseção (distância N nos dois lados)', () => {
+    const p1 = leste(100);
+    const g = { tipo: 'LineString' as const, coordenadas: [L0, p1, norte(p1, 100)] };
+    const r = offsetParalelo(g, 10, 'direita')!;
+    if (r.tipo !== 'LineString') throw new Error('tipo');
+    expect(r.coordenadas).toHaveLength(3);
+    // direita do traçado leste→norte fica para fora do L: canto em (+10 leste, -10 norte)
+    expect(distanciaMetros(p1, r.coordenadas[1])).toBeCloseTo(Math.hypot(10, 10), 0);
+  });
+
+  it('polígono: anel deslocado; recusa ponto, distância <= 0 e polígono com furo', () => {
+    const lado = 100 / 111320;
+    const anel: LatLonPar[] = [[-23.5, -46.6], [-23.5, -46.6 + lado], [-23.5 + lado, -46.6 + lado], [-23.5 + lado, -46.6]];
+    const r = offsetParalelo({ tipo: 'Polygon', aneis: [anel] }, 10, 'esquerda')!;
+    expect(r.tipo).toBe('Polygon');
+    expect(offsetParalelo({ tipo: 'Polygon', aneis: [anel, anel] }, 10, 'esquerda')).toBeNull();
+    expect(offsetParalelo({ tipo: 'Point', coordenada: L0 }, 10, 'esquerda')).toBeNull();
+    expect(offsetParalelo({ tipo: 'LineString', coordenadas: [L0, leste(10)] }, 0, 'esquerda')).toBeNull();
+  });
+
+  it('vértice repetido é descartado (degrada); só pontos iguais ou NaN/Infinity recusam', () => {
+    const r = offsetParalelo({ tipo: 'LineString', coordenadas: [L0, L0, leste(50)] }, 5, 'direita')!;
+    if (r.tipo !== 'LineString') throw new Error('tipo');
+    expect(r.coordenadas).toHaveLength(2);
+    expect(offsetParalelo({ tipo: 'LineString', coordenadas: [L0, L0] }, 5, 'direita')).toBeNull();
+    expect(offsetParalelo({ tipo: 'LineString', coordenadas: [L0, [NaN, 0]] }, 5, 'direita')).toBeNull();
+    expect(offsetParalelo({ tipo: 'LineString', coordenadas: [L0, leste(50)] }, Infinity, 'direita')).toBeNull();
+    expect(offsetParalelo({ tipo: 'LineString', coordenadas: [L0, leste(50)] }, NaN, 'direita')).toBeNull();
+  });
+
+  describe('polígono: esquerda = dentro, direita = fora, em qualquer sentido do anel', () => {
+    const lado = 100 / 111320;
+    const anti: LatLonPar[] = [[-23.5, -46.6], [-23.5, -46.6 + lado], [-23.5 + lado, -46.6 + lado], [-23.5 + lado, -46.6]];
+    const horario = [...anti].reverse();
+    const area = (g: ReturnType<typeof offsetParalelo>): number => (g && g.tipo === 'Polygon' ? areaMetros2(g.aneis) : NaN);
+    const base = areaMetros2([anti]);
+    const w = distanciaMetros(anti[0], anti[1]);
+    const h = distanciaMetros(anti[0], anti[3]);
+    const dentro = (w - 20) * (h - 20);
+    const fora = (w + 20) * (h + 20);
+
+    for (const [nome, anel] of [['anti-horário', anti], ['horário', horario]] as const) {
+      it(nome, () => {
+        const g = { tipo: 'Polygon' as const, aneis: [anel as LatLonPar[]] };
+        expect(area(offsetParalelo(g, 10, 'esquerda'))).toBeCloseTo(dentro, -2);
+        expect(area(offsetParalelo(g, 10, 'direita'))).toBeCloseTo(fora, -2);
+        expect(area(offsetParalelo(g, 10, 'direita'))).toBeGreaterThan(base);
+      });
+    }
+
+    it('anel com fecho repetido funciona; recuo maior que a feição recusa', () => {
+      const fechado = { tipo: 'Polygon' as const, aneis: [[...anti, anti[0]]] };
+      expect(area(offsetParalelo(fechado, 10, 'direita'))).toBeCloseTo(fora, -2);
+      expect(offsetParalelo(fechado, 80, 'esquerda')).toBeNull();
+    });
+
+    it('ponta e furo: recusa', () => {
+      expect(offsetParalelo({ tipo: 'Polygon', aneis: [anti.slice(0, 2)] }, 5, 'direita')).toBeNull();
+    });
   });
 });
 

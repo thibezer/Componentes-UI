@@ -389,6 +389,24 @@ describe('utilitários da API', () => {
     expect(g.gerarBuffer('c', 'nada', 5)).toBeNull();
   });
 
+  it('offsetFeicao cria a paralela na camada de destino e mantém a original; ponto e id inexistente recusam', () => {
+    const { g, ev } = novo();
+    g.definirFeicoes('c', [
+      { id: 'l', geometria: { tipo: 'LineString', coordenadas: [[-23.5, -46.6], [-23.5, -46.59]] }, propriedades: { nome: 'eixo' } },
+      ponto('p', -23.5, -46.6)
+    ]);
+    const o = g.offsetFeicao('c', 'l', 10, 'esquerda', { camadaDestino: 'offsets' })!;
+    expect(o.geometria.tipo).toBe('LineString');
+    expect(o.propriedades.nome).toBe('eixo');
+    expect((o.geometria as { coordenadas: LatLonPar[] }).coordenadas[0][0]).toBeGreaterThan(-23.5);
+    expect(g.obterFeicoes('offsets')).toHaveLength(1);
+    expect(g.obterFeicoes('c')).toHaveLength(2);
+    expect(ev('cad-feicao-criada')).toHaveLength(1);
+    expect(g.offsetFeicao('c', 'p', 10, 'direita')).toBeNull();
+    expect(g.offsetFeicao('c', 'l', 0, 'direita')).toBeNull();
+    expect(g.offsetFeicao('c', 'nada', 10, 'direita')).toBeNull();
+  });
+
   it('duplicarFeicao desloca a cópia e mantém a original', () => {
     const { g } = novo();
     g.definirFeicoes('c', [ponto('p', -23.5, -46.6)]);

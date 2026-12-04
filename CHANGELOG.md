@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.32.0 — 2026-12-04
+
+> No app: `npm install @thibezer/ui-components-kit@2.32.0`.
+
+### Offset paralelo (estilo OFFSET do CAD)
+
+- **`offsetParalelo(geometria, distancia, lado, espaco?)`** (`feature_algoritmos.ts`, exportado por `./canvas`): linha → linha paralela à esquerda/direita do sentido do traçado; polígono sem furos → anel deslocado (`esquerda` = para dentro, `direita` = para fora, em qualquer sentido do anel). Cada vértice é a interseção dos segmentos deslocados vizinhos, com fallback para o ponto médio em cantos quase paralelos (< 1°) ou agudos. Vértices repetidos e o fecho repetido do anel são descartados; recuo que consome o polígono, coordenada não finita, distância <= 0, ponto, círculo, texto, multilinha e polígono com furos devolvem `null`.
+- **`<ui-canvas-cad>.offsetFeicao(camadaId, id, metros, lado, { camadaDestino?, id? })`**: cria a feição paralela (mantém estilo e propriedades) e emite `cad-feicao-criada`. Lógica trazida do GerenciGeo.
+
 ## 2.31.4 — 2026-12-04
 
 > No app: `npm install @thibezer/ui-components-kit@2.31.4`.

@@ -675,6 +675,11 @@ export class GerenciadorFeicoes {
     return this.operacoes.gerarBuffer(camadaId, id, metros, opcoes);
   }
 
+  /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado. */
+  public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes: { camadaDestino?: string; id?: string } = {}): Feicao | null {
+    return this.operacoes.offsetFeicao(camadaId, id, metros, lado, opcoes);
+  }
+
   /** Copia a feição deslocada (em metros para leste/norte). */
   public duplicarFeicao(camadaId: string, id: string, deslocamento: { lesteM?: number; norteM?: number } = {}, opcoes: { id?: string } = {}): Feicao | null {
     return this.operacoes.duplicarFeicao(camadaId, id, deslocamento, opcoes);

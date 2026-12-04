@@ -8,7 +8,7 @@ import type { Feicao, GeometriaFeicao } from '../../gerencigeo-canvas/feature_ty
 import { criarLinha, ehMultilinha, type LatLonPar } from '../../gerencigeo-canvas/feature_types';
 import type { RefFeicao } from '../../gerencigeo-canvas/feature_selecao';
 import {
-  clonarFeicao, deslocarGeometria, dividirPoligonoComLinha, gerarBuffer as gerarBufferGeo, juntarLinhas, juntarPoligonos
+  clonarFeicao, deslocarGeometria, dividirPoligonoComLinha, gerarBuffer as gerarBufferGeo, juntarLinhas, juntarPoligonos, offsetParalelo, type LadoOffset
 } from '../../gerencigeo-canvas/feature_algoritmos';
 import { TIPO_CAMADA_FEICOES } from './cad-feicoes-tipos';
 
@@ -100,6 +100,18 @@ export class OperacoesFeicoes {
       estilo: f.estilo ? { ...f.estilo } : undefined,
       propriedades: { ...f.propriedades, origem: id }
     });
+    if (criada) this.p.emitir('cad-feicao-criada', { camadaId: destino, feicao: criada });
+    return criada;
+  }
+
+  /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado; linha ou polígono sem furos. */
+  public offsetFeicao(camadaId: string, id: string, metros: number, lado: LadoOffset, opcoes: { camadaDestino?: string; id?: string } = {}): Feicao | null {
+    const f = this.p.buscar(camadaId, id);
+    if (!f) return null;
+    const geometria = offsetParalelo(f.geometria, metros, lado);
+    if (!geometria) return null;
+    const destino = opcoes.camadaDestino ?? camadaId;
+    const criada = this.p.adicionarFeicao(destino, clonarFeicao(f, opcoes.id ?? this.p.idLivre(destino, `${id}-offset`), geometria));
     if (criada) this.p.emitir('cad-feicao-criada', { camadaId: destino, feicao: criada });
     return criada;
   }
