@@ -15,7 +15,7 @@ import {
   areaDaGeometria, distanciaMetros, extensaoDaGeometria, formatarArea, formatarExtensao
 } from './feature_metricas';
 import type { ResultadoSnap } from './feature_snap';
-import { CSS_POSICAO_HUD } from './feature_hud';
+import { CSS_BARRA_HUD, CSS_POSICAO_HUD, cssBotaoHud, ligarHoverHud } from './feature_hud';
 
 /*
  * Editor visual de vértices (Leaflet): uma alça arrastável por vértice, alças-fantasma nos pontos
@@ -1006,10 +1006,7 @@ export class EditorVertices {
     const container = this.dep.map.getContainer();
     const hud = document.createElement('div');
     hud.id = ID_HUD_EDICAO;
-    hud.style.cssText =
-      CSS_POSICAO_HUD + 'gap:8px;align-items:center;' +
-      'padding:4px 10px;border-radius:8px;background:rgba(15,23,42,.92);color:#fff;font:11px var(--ui-fonte-base,sans-serif);' +
-      'border:1px solid rgba(255,255,255,.2);pointer-events:auto';
+    hud.style.cssText = CSS_POSICAO_HUD + CSS_BARRA_HUD;
     const campo = (nome: string): HTMLElement => {
       const s = document.createElement('span');
       s.dataset.campo = nome;
@@ -1021,7 +1018,8 @@ export class EditorVertices {
       b.dataset.acao = acao;
       b.textContent = rotulo;
       b.title = titulo;
-      b.style.cssText = `padding:2px 8px;font-size:11px;border-radius:4px;border:1px solid ${destaque ? COR : 'rgba(255,255,255,.3)'};background:${destaque ? COR : 'transparent'};color:${destaque ? '#111' : '#fff'};font-weight:600;cursor:pointer`;
+      b.style.cssText = cssBotaoHud(destaque);
+      ligarHoverHud(b);
       b.addEventListener('click', aoClicar);
       return b;
     };
@@ -1047,7 +1045,10 @@ export class EditorVertices {
     aviso.style.color = '#fbbf24';
     aviso.setAttribute('role', 'status');
 
-    hud.append(titulo, campo('nos'), campo('medida'), snap, dica, aviso);
+    const nosEl = campo('nos');
+    const medidaEl = campo('medida');
+    for (const e of [nosEl, medidaEl]) e.style.color = 'var(--cad-hud-suave,#888899)';
+    hud.append(titulo, nosEl, medidaEl, snap, dica, aviso);
     hud.append(botao('desfazer', 'Desfazer', 'Desfazer o último gesto (Ctrl+Z)', () => this.desfazer()));
     hud.append(botao('refazer', 'Refazer', 'Refazer (Ctrl+Shift+Z ou Ctrl+Y)', () => this.refazer()));
     if (geom === 'LineString' || geom === 'Polygon') {

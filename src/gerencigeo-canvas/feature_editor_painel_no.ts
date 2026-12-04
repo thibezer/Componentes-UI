@@ -2,6 +2,7 @@ import type { GeometriaFeicao, LatLonPar } from './feature_types';
 import { tipoDoNo, type TipoNo } from './feature_curvas';
 import { nosOuVertices, type QualAlca } from './feature_edicao_ops';
 import { alcaPolar } from './feature_edicao_nos';
+import { CSS_CAMPO_HUD, HUD_COR, cssBotaoHud, ligarHoverHud } from './feature_hud';
 
 /*
  * Painel do nó selecionado no editor de vértices: tipo do nó, coordenadas e alças por número, segmento reto/curvo,
@@ -38,9 +39,9 @@ export function lerNumero(texto: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-const ESTILO_BOTAO = 'padding:2px 7px;font-size:11px;border-radius:4px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;cursor:pointer';
-const ESTILO_CAMPO = 'width:84px;padding:1px 4px;font-size:11px;border-radius:4px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff';
-const COR_TIPO_ATIVO = '#22d3ee';
+const ESTILO_BOTAO = cssBotaoHud();
+const ESTILO_CAMPO = CSS_CAMPO_HUD + ';width:84px';
+const COR_TIPO_ATIVO = HUD_COR.destaque;
 
 export class PainelNo {
   public readonly el: HTMLElement;
@@ -51,7 +52,7 @@ export class PainelNo {
   constructor(private readonly acoes: AcoesPainelNo) {
     const el = document.createElement('div');
     el.dataset.painelNo = '';
-    el.style.cssText = 'display:none;flex:0 0 100%;flex-wrap:wrap;gap:6px 10px;align-items:center;padding-top:4px;border-top:1px solid rgba(255,255,255,.15)';
+    el.style.cssText = 'display:none;flex:0 0 100%;flex-wrap:wrap;gap:6px 10px;align-items:center;padding-top:4px;border-top:1px solid '+HUD_COR.borda;
     this.el = el;
     this.montar();
   }
@@ -59,7 +60,8 @@ export class PainelNo {
   private rotulo(texto: string): HTMLElement {
     const s = document.createElement('span');
     s.textContent = texto;
-    s.style.opacity = '.75';
+    s.style.color = HUD_COR.suave;
+    s.style.fontSize = '11px';
     return s;
   }
 
@@ -94,6 +96,7 @@ export class PainelNo {
     b.textContent = rotulo;
     b.title = titulo;
     b.style.cssText = ESTILO_BOTAO;
+    ligarHoverHud(b);
     b.addEventListener('click', aoClicar);
     this.botoes.set(acao, b);
     return b;
@@ -196,7 +199,8 @@ export class PainelNo {
     for (const [t, b] of this.botoesTipo) {
       const ativo = t === tipo;
       b.style.background = ativo ? COR_TIPO_ATIVO : 'transparent';
-      b.style.color = ativo ? '#111' : '#fff';
+      b.style.color = ativo ? '#0b0b0d' : HUD_COR.suave;
+      b.style.fontWeight = ativo ? '600' : '400';
       b.setAttribute('aria-pressed', String(ativo));
     }
     const ponha = (nome: string, valor: string, habilitado = true): void => {

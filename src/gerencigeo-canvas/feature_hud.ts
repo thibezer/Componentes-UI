@@ -60,3 +60,36 @@ export function aplicarMargensHud(conteiner: HTMLElement, margens: Partial<Marge
     else conteiner.style.removeProperty(PROPRIEDADES_HUD[k]);
   }
 }
+
+/*
+ * Visual dos HUDs (barra de edição e painel do nó): superfície escura, borda fina, botões "fantasmas" (sem borda até o hover).
+ * Cada cor vem de uma custom property `--cad-hud-*` no host, com padrão neutro; o app só mapeia as suas.
+ */
+export const HUD_COR = {
+  superficie: 'var(--cad-hud-superficie,#141417)',
+  borda: 'var(--cad-hud-borda,rgba(255,255,255,.1))',
+  texto: 'var(--cad-hud-texto,#e1e1e6)',
+  suave: 'var(--cad-hud-suave,#888899)',
+  destaque: 'var(--cad-hud-destaque,#00e08a)',
+  campo: 'var(--cad-hud-campo,rgba(255,255,255,.06))'
+} as const;
+
+export const CSS_BARRA_HUD =
+  `gap:2px 6px;align-items:center;padding:3px 8px;border-radius:6px;background:${HUD_COR.superficie};color:${HUD_COR.texto};` +
+  `font:12px var(--ui-fonte-base,sans-serif);border:1px solid ${HUD_COR.borda};box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:auto`;
+
+/** Botão fantasma de 24 px; `destaque` pinta o texto com a cor de destaque (ação principal). */
+export function cssBotaoHud(destaque = false): string {
+  return `display:inline-flex;align-items:center;height:24px;padding:0 8px;font:inherit;font-size:11.5px;border-radius:4px;border:0;background:transparent;` +
+    `color:${destaque ? HUD_COR.destaque : HUD_COR.suave};${destaque ? 'font-weight:600;' : ''}cursor:pointer;white-space:nowrap`;
+}
+
+export const CSS_CAMPO_HUD =
+  `height:22px;box-sizing:border-box;padding:0 6px;font:inherit;font-size:11px;border-radius:4px;border:1px solid ${HUD_COR.borda};` +
+  `background:${HUD_COR.campo};color:${HUD_COR.texto};outline:none`;
+
+/** Hover e foco dos botões fantasmas, sem CSS global: liga os eventos no próprio elemento. */
+export function ligarHoverHud(b: HTMLElement): void {
+  b.addEventListener('mouseenter', () => { if (!(b as HTMLButtonElement).disabled) b.style.background = 'rgba(255,255,255,.08)'; });
+  b.addEventListener('mouseleave', () => { if (b.getAttribute('aria-pressed') !== 'true') b.style.background = 'transparent'; });
+}

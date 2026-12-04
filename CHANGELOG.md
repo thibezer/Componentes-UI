@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.31.4 — 2026-12-04
+
+> No app: `npm install @thibezer/ui-components-kit@2.31.4`.
+
+### Editor de vértices: HUD no padrão das barras flutuantes
+
+- **Barra "Editando" e painel do nó:** superfície escura com borda fina e raio de 6 px, botões fantasmas de 24 px (sem borda até o hover), "Concluir" e tipo de nó ativo na cor de destaque, rótulos e medidas em cinza suave.
+- **Cores por custom property** (`--cad-hud-superficie`, `--cad-hud-borda`, `--cad-hud-texto`, `--cad-hud-suave`, `--cad-hud-destaque`, `--cad-hud-campo`), com padrões neutros. Tokens e helpers em `feature_hud.ts`.
+
 ## 2.31.3 — 2026-12-04
 
 > No app: `npm install @thibezer/ui-components-kit@2.31.3`.
