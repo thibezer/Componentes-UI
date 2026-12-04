@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.32.1 — 2026-12-04
+
+> No app: `npm install @thibezer/ui-components-kit@2.32.1`.
+
+### Offset paralelo sem Leaflet
+
+- **`offsetParalelo` e `LadoOffset` também saem de `@thibezer/ui-components-kit/prancha/nucleo`**, o entry puro (sem Leaflet nem DOM), para uso em serviços e testes Node.
+
 ## 2.32.0 — 2026-12-04
 
 > No app: `npm install @thibezer/ui-components-kit@2.32.0`.
