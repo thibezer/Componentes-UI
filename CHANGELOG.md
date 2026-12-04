@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.31.3 — 2026-12-04
+
+> No app: `npm install @thibezer/ui-components-kit@2.31.3`.
+
+### Usabilidade
+
+- **`<ui-toast>` em telas estreitas (≤ 640px):** posições `bottom-*` sobem para o topo, para não cobrir o botão principal de modais em formato bottom-sheet.
+- **`<ui-camadas>`:** olho, cadeado e micro-botões ganham área de clique de ~24px (WCAG 2.5.8) sem mudar o visual denso.
+
 ## 2.31.2 — 2026-12-03
 
 > No app: `npm install @thibezer/ui-components-kit@2.31.2`. Inclui a 2.31.1, que ficou só no GitHub (a publicação parou no teste abaixo).
