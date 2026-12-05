@@ -1,8 +1,8 @@
 # Changelog
 
-## 2.31.5 — 2026-12-04
+## 2.33.1 — 2026-12-04
 
-> No app: `npm install @thibezer/ui-components-kit@2.31.5`.
+> No app: `npm install @thibezer/ui-components-kit@2.33.1`.
 
 ### Editor de vértices: painel do nó mais organizado
 
