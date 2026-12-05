@@ -10,7 +10,7 @@ const ROTULO: Record<Ferramenta, string> = {
   ponto: 'Ponto', linha: 'Linha', poligono: 'Polígono', retangulo: 'Retângulo', elipse: 'Elipse',
   'poligono-regular': 'Hexágono', estrela: 'Estrela', circulo: 'Círculo',
   texto: 'Texto', caneta: 'Caneta', 'medir-distancia': 'Medir', 'medir-area': 'Área',
-  dividir: 'Dividir', 'selecao-laco': 'Laço', 'conta-gotas': 'Cor'
+  dividir: 'Dividir', offset: 'Offset', 'selecao-laco': 'Laço', 'conta-gotas': 'Cor'
 };
 
 /** Interpreta o atributo; nomes desconhecidos são ignorados e a ordem da barra é sempre a canônica. */

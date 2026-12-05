@@ -11,7 +11,7 @@ import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 
 export const FERRAMENTAS = [
   'ponto', 'linha', 'poligono', 'retangulo', 'elipse', 'poligono-regular', 'estrela', 'circulo', 'texto', 'caneta',
-  'medir-distancia', 'medir-area', 'dividir', 'selecao-laco', 'conta-gotas'
+  'medir-distancia', 'medir-area', 'dividir', 'offset', 'selecao-laco', 'conta-gotas'
 ] as const;
 
 export type Ferramenta = (typeof FERRAMENTAS)[number];

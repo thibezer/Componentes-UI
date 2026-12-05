@@ -104,15 +104,25 @@ export class OperacoesFeicoes {
     return criada;
   }
 
-  /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado; linha ou polígono sem furos. */
-  public offsetFeicao(camadaId: string, id: string, metros: number, lado: LadoOffset, opcoes: { camadaDestino?: string; id?: string } = {}): Feicao | null {
+  /** A feição ou a camada dela estão bloqueadas? */
+  public bloqueada(f: Feicao): boolean {
+    return !!f.bloqueada || !!this.p.obterLayerManager().getLayerDef(f.camadaId)?.bloqueada;
+  }
+
+  /**
+   * Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado; linha ou polígono sem furos.
+   * `apagarOrigem` remove a original (só depois de a nova existir). Feição ou camada bloqueada: recusa (`null`).
+   */
+  public offsetFeicao(camadaId: string, id: string, metros: number, lado: LadoOffset, opcoes: { camadaDestino?: string; id?: string; apagarOrigem?: boolean } = {}): Feicao | null {
     const f = this.p.buscar(camadaId, id);
-    if (!f) return null;
+    if (!f || this.bloqueada(f)) return null;
     const geometria = offsetParalelo(f.geometria, metros, lado);
     if (!geometria) return null;
     const destino = opcoes.camadaDestino ?? camadaId;
     const criada = this.p.adicionarFeicao(destino, clonarFeicao(f, opcoes.id ?? this.p.idLivre(destino, `${id}-offset`), geometria));
-    if (criada) this.p.emitir('cad-feicao-criada', { camadaId: destino, feicao: criada });
+    if (!criada) return null;
+    this.p.emitir('cad-feicao-criada', { camadaId: destino, feicao: criada });
+    if (opcoes.apagarOrigem) this.p.removerFeicao(camadaId, id);
     return criada;
   }
 

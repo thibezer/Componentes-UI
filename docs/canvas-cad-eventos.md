@@ -33,7 +33,7 @@ com nomes em português seguindo o restante da API; o mapeamento exato está em 
 ## Ordem dos eventos nas ferramentas de desenho (garantias)
 
 Vale para **todas** as ferramentas (`ponto`, `linha`, `poligono`, `retangulo`, `elipse`, `poligono-regular`, `estrela`,
-`circulo`, `texto`, `caneta`, `medir-distancia`, `medir-area`, `dividir`, `selecao-laco`, `conta-gotas`); há um teste
+`circulo`, `texto`, `caneta`, `medir-distancia`, `medir-area`, `dividir`, `offset`, `selecao-laco`, `conta-gotas`); há um teste
 parametrizado para cada uma (`tests/feicoes-ferramentas-lacunas.test.ts`).
 
 1. Quando o evento de conclusão sai (`cad-feicao-criada`, `cad-medicao`, `cad-feicao-dividida`, `cad-selecao` do laço,

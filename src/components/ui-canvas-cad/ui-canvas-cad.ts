@@ -685,7 +685,7 @@ export class UICanvasCAD extends SafeHTMLElement {
   public definirAtalhoSnap(ligado: boolean): void { this.feicoes.definirAtalhoSnap(ligado); }
   public gerarBuffer(camadaId: string, id: string, metros: number, opcoes?: { camadaDestino?: string; id?: string }): Feicao | null { return this.feicoes.gerarBuffer(camadaId, id, metros, opcoes); }
   /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado; linha ou polígono sem furos. */
-  public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes?: { camadaDestino?: string; id?: string }): Feicao | null { return this.feicoes.offsetFeicao(camadaId, id, metros, lado, opcoes); }
+  public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes?: { camadaDestino?: string; id?: string; apagarOrigem?: boolean }): Feicao | null { return this.feicoes.offsetFeicao(camadaId, id, metros, lado, opcoes); }
   public duplicarFeicao(camadaId: string, id: string, deslocamento?: { lesteM?: number; norteM?: number }, opcoes?: { id?: string }): Feicao | null { return this.feicoes.duplicarFeicao(camadaId, id, deslocamento, opcoes); }
   public juntarFeicoes(camadaId: string, ids: string[], opcoes?: { toleranciaM?: number; id?: string }): Feicao | null { return this.feicoes.juntarFeicoes(camadaId, ids, opcoes); }
   public zoomParaFeicao(camadaId: string, id: string): boolean { return this.feicoes.zoomParaFeicao(camadaId, id); }

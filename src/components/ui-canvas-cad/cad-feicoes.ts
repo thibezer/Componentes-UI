@@ -15,6 +15,7 @@ import { OperacoesFeicoes } from './cad-feicoes-operacoes';
 import { VersoesFeicoes } from './cad-feicoes-versoes';
 import { CameraFeicoes } from './cad-feicoes-camera';
 import { FerramentasDesenho } from './cad-feicoes-desenho';
+import type { ControleOffset } from '../../gerencigeo-canvas/feature_offset_controle';
 import { RepositorioFeicoes } from './cad-feicoes-dados';
 import { EdicaoFeicoes } from './cad-feicoes-edicao';
 import { ConsultaEspacialFeicoes } from './cad-feicoes-consulta';
@@ -180,7 +181,13 @@ export class GerenciadorFeicoes {
       normalizarCoordenada: (b) => normalizarCoordenada(b, this.opcoesNormalizacao()),
       dividirComLinha: (l) => this.dividirComLinha(l),
       selecionarNoLaco: (l) => this.selecionarNoLaco(l),
-      candidatasEm: (c, t) => this.candidatasEm(c, t)
+      candidatasEm: (c, t) => this.candidatasEm(c, t),
+      podeDeslocar: (f) => !this.operacoes.bloqueada(f),
+      offsetFeicao: (c, i, m, l, o) => this.offsetFeicao(c, i, m, l, o),
+      selecaoUnica: () => {
+        const s = this.selecao.obter();
+        return s.length === 1 ? s[0] : null;
+      }
     });
     this.camera = new CameraFeicoes({
       obterMapa: () => this.contexto.obterMapa(),
@@ -595,6 +602,11 @@ export class GerenciadorFeicoes {
 
   // ---- ferramentas de desenho ----
 
+  /** @internal Controle do offset (usado pelos testes). */
+  public get desenhoOffset(): ControleOffset | null {
+    return this.ferramentas.controleOffset;
+  }
+
   /** @internal Controle de desenho (usado pelos testes de caracterização). */
   public get desenho(): ControleDesenho | null {
     return this.ferramentas.controle;
@@ -676,7 +688,7 @@ export class GerenciadorFeicoes {
   }
 
   /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado. */
-  public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes: { camadaDestino?: string; id?: string } = {}): Feicao | null {
+  public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes: { camadaDestino?: string; id?: string; apagarOrigem?: boolean } = {}): Feicao | null {
     return this.operacoes.offsetFeicao(camadaId, id, metros, lado, opcoes);
   }
 

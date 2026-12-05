@@ -8,6 +8,9 @@ import type L from 'leaflet';
 import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import type { Feicao, EstiloFeicao, LatLonPar, GeometriaFeicao } from '../../gerencigeo-canvas/feature_types';
 import { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
+import { ControleOffset } from '../../gerencigeo-canvas/feature_offset_controle';
+import { aceitaOffset } from '../../gerencigeo-canvas/feature_offset';
+import type { LadoOffset } from '../../gerencigeo-canvas/feature_algoritmos';
 import { ehFerramenta, type Ferramenta } from '../../gerencigeo-canvas/feature_desenho';
 import { feicaoNoPonto } from '../../gerencigeo-canvas/feature_amostra';
 import type { buscarSnap } from '../../gerencigeo-canvas/feature_snap';
@@ -35,10 +38,17 @@ export interface PortasDesenho {
   dividirComLinha: (linha: LatLonPar[]) => boolean;
   selecionarNoLaco: (laco: LatLonPar[]) => void;
   candidatasEm: (coord: LatLonPar, tolPx: number) => Feicao[];
+  /** A feição pode ser deslocada pelo offset (feição e camada desbloqueadas)? */
+  podeDeslocar: (f: Feicao) => boolean;
+  /** Cria o offset da feição (ver `OperacoesFeicoes.offsetFeicao`). */
+  offsetFeicao: (camadaId: string, id: string, metros: number, lado: LadoOffset, opcoes: { apagarOrigem?: boolean }) => Feicao | null;
+  /** Feição selecionada que o offset usa como objeto inicial (exatamente uma), ou `null`. */
+  selecaoUnica: () => Feicao | null;
 }
 
 export class FerramentasDesenho {
   private desenho: ControleDesenho | null = null;
+  private offset: ControleOffset | null = null;
   private camadaDesenho: string | null = null;
   private estiloDesenho: EstiloFeicao = {};
   private sequenciaId = 0;
@@ -52,22 +62,30 @@ export class FerramentasDesenho {
 
   /** Há uma ferramenta ativa? (o clique e o botão direito são dela) */
   public get ativo(): boolean {
-    return !!this.desenho?.ativo;
+    return !!this.desenho?.ativo || !!this.offset?.ativo;
   }
 
   /** Botão direito com ferramenta ativa: conclui, desfaz o último vértice ou sai. */
   public botaoDireito(): void {
-    this.desenho?.botaoDireito();
+    if (this.offset?.ativo) this.offset.botaoDireito();
+    else this.desenho?.botaoDireito();
   }
 
   /** Encerra a ferramenta e solta o controle (que guarda o mapa; após reconectar o mapa é outro). */
   public destruir(): void {
     this.desenho?.desativar();
     this.desenho = null;
+    this.offset?.desativar();
+    this.offset = null;
   }
 
   public get ferramentaAtiva(): Ferramenta | null {
-    return this.desenho?.ferramenta ?? null;
+    return this.offset?.ativo ? 'offset' : (this.desenho?.ferramenta ?? null);
+  }
+
+  /** Controle do offset (nasce na primeira ativação; `null` antes ou após `destruir`). */
+  public get controleOffset(): ControleOffset | null {
+    return this.offset;
   }
 
   /** Camada que recebe o que for desenhado. Não existe camada padrão: o consumidor escolhe. */
@@ -89,8 +107,8 @@ export class FerramentasDesenho {
   }
 
   public alternarFerramenta(nome: string): ResultadoFerramenta {
-    if (this.desenho?.ferramenta === nome) {
-      this.desenho.desativar();
+    if (this.ferramentaAtiva === nome) {
+      this.desativarFerramenta();
       return { ok: true };
     }
     return this.ativarFerramenta(nome);
@@ -100,6 +118,8 @@ export class FerramentasDesenho {
     if (!ehFerramenta(nome)) return { ok: false, motivo: 'ferramenta-invalida' };
     const map = this.p.obterMapa();
     if (!map) return { ok: false, motivo: 'sem-mapa' };
+    if (nome === 'offset') return this.ativarOffset(map);
+    this.offset?.desativar();
 
     if (FERRAMENTAS_DE_CRIACAO.has(nome)) {
       const motivo = this.motivoCamadaDesenhoInvalida();
@@ -136,6 +156,38 @@ export class FerramentasDesenho {
 
   public desativarFerramenta(): void {
     this.desenho?.desativar();
+    this.offset?.desativar();
+  }
+
+  /** Liga o offset (CAD): desliga o desenho, usa a seleção única como objeto inicial e emite os eventos de ferramenta. */
+  private ativarOffset(map: L.Map): ResultadoFerramenta {
+    this.desenho?.desativar();
+    this.p.prepararDesenho();
+    if (!this.offset) {
+      this.offset = new ControleOffset({
+        map,
+        escolher: (coord) => this.escolherParaOffset(coord),
+        criar: (origem, lado, metros, apagar) => this.p.offsetFeicao(origem.camadaId, origem.id, metros, lado, { apagarOrigem: apagar }),
+        aoDesativar: () => {
+          this.p.emitir('cad-ferramenta', { ferramenta: null });
+          this.p.aoFerramenta?.(null);
+        }
+      });
+    }
+    const sel = this.p.selecaoUnica();
+    this.offset.ativar({ feicao: sel && this.p.podeDeslocar(sel) && aceitaOffset(sel.geometria) ? sel : null });
+    this.p.emitir('cad-ferramenta', { ferramenta: 'offset' });
+    this.p.aoFerramenta?.('offset');
+    return { ok: true };
+  }
+
+  /** Feição sob o cursor que o offset pode deslocar (linha ou polígono simples, desbloqueada). */
+  private escolherParaOffset(coord: LatLonPar): Feicao | null {
+    const map = this.p.obterMapa();
+    if (!map) return null;
+    const px = map.latLngToContainerPoint(coord);
+    const candidatas = this.p.candidatasEm(coord, 8).filter((f) => aceitaOffset(f.geometria) && this.p.podeDeslocar(f));
+    return feicaoNoPonto({ x: px.x, y: px.y }, candidatas, (p) => map.latLngToContainerPoint(p));
   }
 
   public limparMedicao(): void {

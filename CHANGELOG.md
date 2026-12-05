@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.0 — 2026-12-04
+
+> No app: `npm install @thibezer/ui-components-kit@2.34.0`.
+
+### Ferramenta Offset interativa (estilo CAD)
+
+- **Nova ferramenta `offset`** (`definirFerramenta('offset')`, também na barra com `ferramentas="todas"`): escolha o objeto (linha ou polígono de um anel, desbloqueado), mova o cursor e um **fantasma tracejado** mostra o offset do lado do cursor, com a distância no rótulo; um clique cria a feição. Depois volta a pedir o próximo objeto (como o OFFSET do CAD), até **Esc**, **Enter**, botão direito ou **Sair**. Com **uma feição selecionada** ao ligar, ela já vem escolhida.
+- **Dois modos no HUD:** **Distância** (a digitada; o cursor só escolhe o lado) e **Através** (o offset passa pelo ponto clicado). Opção **Apagar origem** (a original só sai depois de a nova existir). Esc solta o objeto; Esc de novo sai.
+- **Partes puras:** `aceitaOffset`, `ladoEDistancia`, `previaOffset` (`feature_offset.ts`) e `ControleOffset` (`feature_offset_controle.ts`). `offsetFeicao` ganhou `apagarOrigem` e recusa feição ou camada bloqueada.
+- **Visual** no padrão das barras flutuantes (`--cad-hud-*`), com campo de distância e alternadores acessíveis (`aria-pressed`).
+
 ## 2.33.1 — 2026-12-04
 
 > No app: `npm install @thibezer/ui-components-kit@2.33.1`.
