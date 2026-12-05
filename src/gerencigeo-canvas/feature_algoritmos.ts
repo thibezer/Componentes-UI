@@ -221,8 +221,10 @@ export function juntarPoligonos(a: LatLonPar[], b: LatLonPar[], toleranciaM = 0,
   if (a.length < 3 || b.length < 3) return null;
   const pl = espaco.planoLocal(a[0]);
   const A = emXY(a, pl);
-  const B = emXY(b, pl);
+  let B = emXY(b, pl);
   if (aneisSeCruzam(A, B)) return null;
+  // mesmo sentido nos dois anéis: com sentidos opostos as áreas com sinal se anulariam no anel costurado
+  if (orientacaoHoraria(A) !== orientacaoHoraria(B)) B = [...B].reverse();
 
   let melhor = { i: 0, j: 0, d: Infinity };
   for (let i = 0; i < A.length; i++) {

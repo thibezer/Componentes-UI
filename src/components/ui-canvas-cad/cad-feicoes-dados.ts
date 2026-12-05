@@ -81,6 +81,8 @@ export class RepositorioFeicoes {
     (Array.isArray(brutas) ? brutas : []).forEach((b, i) => {
       const f = normalizarFeicaoEntrada(b, camadaId, this.p.opcoesNormalizacao());
       if (f) {
+        // id repetido no mesmo envio: vale o último, mas o app é avisado de que o anterior foi sobrescrito
+        if (vistos.has(f.id)) recusadas.push(`${f.id} (duplicado)`);
         const atual = atuais.get(f.id);
         vistos.set(f.id, atual && feicoesEquivalentes(atual, f) ? atual : f);
       }

@@ -6,6 +6,7 @@
 
 import type { CanvasLayerDef, ScaleMode } from '../../gerencigeo-canvas/types';
 import { ListenerBag } from '../../core/listener-bag';
+import { escapeHtml } from '../../gerencigeo-canvas/utils';
 
 export interface PainelCamadasCallbacks {
   setLayerVisibility: (id: string, visivel: boolean) => void;
@@ -26,7 +27,7 @@ export function renderizarPainelCamadas(
   const existingItems = container.querySelectorAll('.layer-item');
   if (existingItems.length === layers.length) {
     layers.forEach(layer => {
-      const item = container.querySelector(`.layer-item[data-layer-id="${layer.id}"]`);
+      const item = Array.from(container.querySelectorAll<HTMLElement>(".layer-item")).find((el) => el.getAttribute("data-layer-id") === layer.id) ?? null; // sem seletor: o id é dado externo
       if (item) {
         const chk = item.querySelector('.layer-chk-visibility') as HTMLInputElement | null;
         if (chk && chk.checked !== layer.visivel) chk.checked = layer.visivel;
@@ -54,20 +55,20 @@ export function renderizarPainelCamadas(
 
   container.innerHTML = `
     ${layers.map(layer => `
-      <div class="layer-item" data-layer-id="${layer.id}">
+      <div class="layer-item" data-layer-id="${escapeHtml(layer.id)}">
         <div class="layer-item-row">
           <label class="layer-item-label">
-            <input type="checkbox" class="layer-chk-visibility" data-layer-id="${layer.id}" ${layer.visivel ? 'checked' : ''} />
-            <span>${layer.nome}</span>
+            <input type="checkbox" class="layer-chk-visibility" data-layer-id="${escapeHtml(layer.id)}" ${layer.visivel ? 'checked' : ''} />
+            <span>${escapeHtml(layer.nome)}</span>
           </label>
           <div class="layer-item-actions">
-            <button class="btn-layer-action btn-lock-layer ${layer.bloqueada ? 'active' : ''}" data-layer-id="${layer.id}" type="button" title="${layer.bloqueada ? 'Desbloquear Camada' : 'Bloquear Camada'}">
+            <button class="btn-layer-action btn-lock-layer ${layer.bloqueada ? 'active' : ''}" data-layer-id="${escapeHtml(layer.id)}" type="button" title="${layer.bloqueada ? 'Desbloquear Camada' : 'Bloquear Camada'}">
               ${layer.bloqueada 
                 ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`
                 : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`}
             </button>
             ${layer.estilo?.scaleMode ? `
-              <span class="scale-mode-pill btn-toggle-scale-mode" data-layer-id="${layer.id}" title="Alternar modo de escala">
+              <span class="scale-mode-pill btn-toggle-scale-mode" data-layer-id="${escapeHtml(layer.id)}" title="Alternar modo de escala">
                 ${layer.estilo?.scaleMode === 'world' ? 'Métrico' : 'Tela'}
               </span>
             ` : ''}
@@ -75,7 +76,7 @@ export function renderizarPainelCamadas(
         </div>
         <div class="layer-controls-row">
           <span>Opacidade</span>
-          <input type="range" min="0" max="100" value="${Math.round(layer.opacidade * 100)}" class="layer-opacity-slider" data-layer-id="${layer.id}" />
+          <input type="range" min="0" max="100" value="${Math.round(layer.opacidade * 100)}" class="layer-opacity-slider" data-layer-id="${escapeHtml(layer.id)}" />
           <span class="opacity-percent-label" style="font-family:var(--ui-fonte-codigo, monospace); font-size:9px; width:28px; text-align:right;">${Math.round(layer.opacidade * 100)}%</span>
         </div>
       </div>

@@ -1,5 +1,14 @@
 # Changelog
 
+## Não publicado
+
+### Correções da revisão adversarial do canvas
+
+- **Segurança:** o painel de camadas do `<ui-canvas-cad>` escapa `nome` e `id` da camada (antes entravam como HTML).
+- Id de camada com aspas ou sinais não derruba mais o painel (a busca do item não usa mais seletor CSS).
+- `juntarPoligonos` normaliza o sentido dos anéis: com sentidos opostos a área do resultado dava ~0.
+- `definirFeicoes` lista em `recusadas` os ids repetidos no mesmo envio (`"id (duplicado)"`); o último continua valendo.
+
 ## 2.39.1 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.39.1`.
