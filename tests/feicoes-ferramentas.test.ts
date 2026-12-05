@@ -402,6 +402,7 @@ describe('utilitários da API', () => {
     expect(g.obterFeicoes('offsets')).toHaveLength(1);
     expect(g.obterFeicoes('c')).toHaveLength(2);
     expect(ev('cad-feicao-criada')).toHaveLength(1);
+    expect(ev('cad-feicao-offset')).toMatchObject([{ origem: { id: 'l' }, criada: { id: o.id }, lado: 'esquerda', metros: 10, origemApagada: false }]);
     expect(g.offsetFeicao('c', 'p', 10, 'direita')).toBeNull();
     expect(g.offsetFeicao('c', 'l', 0, 'direita')).toBeNull();
     expect(g.offsetFeicao('c', 'nada', 10, 'direita')).toBeNull();

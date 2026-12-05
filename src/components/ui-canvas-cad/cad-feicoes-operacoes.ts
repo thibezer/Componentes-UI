@@ -123,6 +123,7 @@ export class OperacoesFeicoes {
     if (!criada) return null;
     this.p.emitir('cad-feicao-criada', { camadaId: destino, feicao: criada });
     if (opcoes.apagarOrigem) this.p.removerFeicao(camadaId, id);
+    this.p.emitir('cad-feicao-offset', { origem: f, criada, lado, metros, origemApagada: !!opcoes.apagarOrigem });
     return criada;
   }
 
