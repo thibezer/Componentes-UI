@@ -313,7 +313,7 @@ export function moverAlca(g: GeometriaFeicao, indice: number, qual: QualAlca, co
 
 /**
  * Alterna o nó entre canto (sem alças) e suave. Ao suavizar, as alças seguem a direção entre os vizinhos
- * (Catmull-Rom: um sexto da corda); nas pontas de uma linha, apontam para o único vizinho. Numa linha/polígono
+ * (direção entre os vizinhos, cada alça com um terço do trecho que ela serve); nas pontas de uma linha, apontam para o único vizinho. Numa linha/polígono
  * comum, converte em curva.
  */
 export function alternarSuavidade(g: GeometriaFeicao, indice: number): GeometriaFeicao {
@@ -331,17 +331,23 @@ export function alternarSuavidade(g: GeometriaFeicao, indice: number): Geometria
   const prox = indice < n - 1 ? nos[indice + 1] : fechada ? nos[0] : null;
   if (!ant && !prox) return g;
   const p = no.ponto;
-  let dLat: number;
-  let dLon: number;
   if (ant && prox) {
-    dLat = (prox.ponto[0] - ant.ponto[0]) / 6;
-    dLon = (prox.ponto[1] - ant.ponto[1]) / 6;
-  } else {
-    const v = (prox ?? ant)!.ponto;
-    const sinal = prox ? 1 : -1; // a alça de saída aponta para frente; na ponta final, a de entrada aponta para trás
-    dLat = ((v[0] - p[0]) / 3) * sinal;
-    dLon = ((v[1] - p[1]) / 3) * sinal;
+    // direção entre os vizinhos; cada alça tem 1/3 do trecho que ela serve (vértices irregulares não "estouram")
+    const dx = prox.ponto[0] - ant.ponto[0];
+    const dy = prox.ponto[1] - ant.ponto[1];
+    const dn = Math.hypot(dx, dy);
+    const lSaida = Math.hypot(prox.ponto[0] - p[0], prox.ponto[1] - p[1]) / 3;
+    const lEntrada = Math.hypot(p[0] - ant.ponto[0], p[1] - ant.ponto[1]) / 3;
+    if (!(dn > 0) || !Number.isFinite(dn)) return g;
+    const ux = dx / dn;
+    const uy = dy / dn;
+    lista[indice] = { ponto: p, saida: [p[0] + ux * lSaida, p[1] + uy * lSaida], entrada: [p[0] - ux * lEntrada, p[1] - uy * lEntrada] };
+    return comNos(g, lista);
   }
+  const v = (prox ?? ant)!.ponto;
+  const sinal = prox ? 1 : -1; // a alça de saída aponta para frente; na ponta final, a de entrada aponta para trás
+  const dLat = ((v[0] - p[0]) / 3) * sinal;
+  const dLon = ((v[1] - p[1]) / 3) * sinal;
   lista[indice] = { ponto: p, saida: [p[0] + dLat, p[1] + dLon], entrada: [p[0] - dLat, p[1] - dLon] };
   return comNos(g, lista);
 }

@@ -1,12 +1,13 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import L from 'leaflet';
 import {
-  amostrarCurva, caminhoSvg, normalizarNos, passosDaCurva, pontoDaCubica, temAlcas
+  amostrarCurva, caminhoSvg, tipoDoNo, normalizarNos, passosDaCurva, pontoDaCubica, temAlcas
 } from '../src/gerencigeo-canvas/feature_curvas';
 import { SessaoDesenho, nosDeAncoras } from '../src/gerencigeo-canvas/feature_desenho';
 import { normalizarFeicaoEntrada } from '../src/gerencigeo-canvas/feature_adapters';
 import { deslocarGeometria } from '../src/gerencigeo-canvas/feature_algoritmos';
 import { alternarSuavidade, comPontos, inserirPonto, moverAlca, pontosDe, removerPonto } from '../src/gerencigeo-canvas/feature_edicao_ops';
+import { endireitarTodosNos, removerNoPreservandoForma, suavizarTodosNos } from '../src/gerencigeo-canvas/feature_edicao_nos';
 import { simplificarGeometria } from '../src/gerencigeo-canvas/feature_simplificacao';
 import { FeicoesLayerRenderer } from '../src/gerencigeo-canvas/renderers/feicoes_renderer';
 import { LinhaCurva, PoligonoCurvo } from '../src/gerencigeo-canvas/curva_leaflet';
@@ -276,8 +277,8 @@ describe('alças: operações', () => {
   it('no polígono o primeiro nó suaviza usando o último como vizinho', () => {
     const quad: GeometriaFeicao = { tipo: 'Polygon', aneis: [[[0, 0], [0, 1], [1, 1], [1, 0]]] };
     const r = alternarSuavidade(quad, 0) as { curva: NoCurva[] };
-    expect(r.curva[0].saida![0]).toBeCloseTo(-1 / 6); // (vizinho seguinte − anterior) / 6
-    expect(r.curva[0].saida![1]).toBeCloseTo(1 / 6);
+    expect(r.curva[0].saida![0]).toBeCloseTo(-1 / 3 / Math.SQRT2); // um terço do trecho, na direção anterior→seguinte
+    expect(r.curva[0].saida![1]).toBeCloseTo(1 / 3 / Math.SQRT2);
   });
 });
 
@@ -344,5 +345,69 @@ describe('alças: editor', () => {
     editor(g).arrastarAlcaPara(0, 'saida', [-23.49, -46.597]);
     expect(nosDe(g)![0].saida).toEqual([-23.49, -46.597]);
     expect(editor(g).totalAlcasBezier).toBe(2);
+  });
+});
+
+describe('curva inteira: excluir preservando a forma, suavizar e endireitar', () => {
+  const curva = (): GeometriaFeicao => {
+    const nos = [A, B, { ponto: [0, 2] as LatLonPar, entrada: [-1, 1.7] as LatLonPar, saida: [-1, 2.3] as LatLonPar }];
+    return { tipo: 'LineString', coordenadas: amostrarCurva(nos), curva: nos };
+  };
+
+  it('inserir e excluir o nó novo devolve o traçado original', () => {
+    const g = curva();
+    const ins = inserirPonto(g, 0, [0.35, 0.5]);
+    const volta = removerNoPreservandoForma(ins, 1) as { curva: NoCurva[] };
+    expect(volta.curva).toHaveLength(3);
+    const antes = (g as { curva: NoCurva[] }).curva;
+    for (const t of [0.2, 0.5, 0.8]) {
+      const p0 = pontoDaCubica(antes[0].ponto, antes[0].saida!, antes[1].entrada!, antes[1].ponto, t);
+      const p1 = pontoDaCubica(volta.curva[0].ponto, volta.curva[0].saida!, volta.curva[1].entrada!, volta.curva[1].ponto, t);
+      expect(p1[0]).toBeCloseTo(p0[0], 3);
+      expect(p1[1]).toBeCloseTo(p0[1], 3);
+    }
+  });
+
+  it('é hostil-seguro: índice ruim, mínimo de nós e nó de canto', () => {
+    const g = curva();
+    expect(removerNoPreservandoForma(g, 99)).toBeNull();
+    expect(removerNoPreservandoForma(g, -1)).toBeNull();
+    const dois: GeometriaFeicao = { tipo: 'LineString', coordenadas: [[0, 0], [0, 1]], curva: [A, B] };
+    expect(removerNoPreservandoForma(dois, 0)).toBeNull();
+    const reta: GeometriaFeicao = { tipo: 'LineString', coordenadas: [[0, 0], [0, 1], [0, 2]] };
+    expect((removerNoPreservandoForma(reta, 1) as { coordenadas: LatLonPar[] }).coordenadas).toHaveLength(2);
+  });
+
+  it('nós coincidentes (comprimento zero) não geram NaN', () => {
+    const nos: NoCurva[] = [{ ponto: [0, 0], saida: [0, 0] }, { ponto: [0, 0], entrada: [0, 0], saida: [0, 0] }, { ponto: [0, 0], entrada: [0, 0] }];
+    const r = removerNoPreservandoForma({ tipo: 'LineString', coordenadas: amostrarCurva(nos), curva: nos }, 1) as { curva: NoCurva[] };
+    expect(JSON.stringify(r.curva)).not.toContain('null');
+    expect(r.curva).toHaveLength(2);
+  });
+
+  it('suavizarTodosNos dá alças aos cantos e endireitarTodosNos as tira', () => {
+    const quad: GeometriaFeicao = { tipo: 'Polygon', aneis: [[[0, 0], [0, 1], [1, 1], [1, 0]]] };
+    const s = suavizarTodosNos(quad) as { curva: NoCurva[] };
+    expect(s.curva.every((n) => n.entrada && n.saida)).toBe(true);
+    expect(suavizarTodosNos(s as unknown as GeometriaFeicao)).toEqual(s);
+    const r = endireitarTodosNos(s as unknown as GeometriaFeicao) as { curva: NoCurva[] };
+    expect(r.curva.every((n) => !n.entrada && !n.saida)).toBe(true);
+    expect(endireitarTodosNos(quad)).toBe(quad);
+    const ponto: GeometriaFeicao = { tipo: 'Point', coordenada: [0, 0] } as GeometriaFeicao;
+    expect(suavizarTodosNos(ponto)).toBe(ponto);
+  });
+});
+
+describe('suavizar com vértices irregulares', () => {
+  it('cada alça mede um terço do trecho que serve e ficam alinhadas', () => {
+    const g: GeometriaFeicao = { tipo: 'LineString', coordenadas: [[0, 0], [0, 1], [0, 10]] };
+    const r = alternarSuavidade(g, 1) as { curva: NoCurva[] };
+    expect(r.curva[1].saida![1] - 1).toBeCloseTo(9 / 3);
+    expect(1 - r.curva[1].entrada![1]).toBeCloseTo(1 / 3);
+    expect(tipoDoNo(r.curva[1])).toBe('suave');
+  });
+  it('vizinhos coincidentes não geram NaN', () => {
+    const g: GeometriaFeicao = { tipo: 'LineString', coordenadas: [[0, 0], [1, 1], [0, 0]] };
+    expect(alternarSuavidade(g, 1)).toBe(g);
   });
 });

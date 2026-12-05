@@ -212,7 +212,15 @@ describe('edição de âncoras (seleção direta)', () => {
     expect(alcasDoElemento(converterAncora(suave, 1)!)[1]).toEqual({});
     const movida = moverAlcaDaAncora(suave, 1, 'saida', [30, 5])!;
     const [ax, ay] = ancorasDoElemento(movida)[1];
-    perto(alcasDoElemento(movida)[1].entrada!, [2 * ax - 30, 2 * ay - 5]);
+    // o nó nasce suave (alças de comprimentos diferentes): a de entrada fica oposta à de saída e mantém o próprio comprimento
+    const ent = alcasDoElemento(movida)[1].entrada!;
+    const ex = ent[0] - ax;
+    const ey = ent[1] - ay;
+    const sx = 30 - ax;
+    const sy = 5 - ay;
+    expect(ex * sy - ey * sx).toBeCloseTo(0, 6);
+    expect(ex * sx + ey * sy).toBeLessThan(0);
+    expect(Math.hypot(ex, ey)).toBeCloseTo(Math.hypot(alca.entrada![0] - ax, alca.entrada![1] - ay), 6);
     const livre = moverAlcaDaAncora(suave, 1, 'saida', [30, 5], false)!;
     perto(alcasDoElemento(livre)[1].entrada!, alca.entrada!);
   });

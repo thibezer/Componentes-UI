@@ -3,11 +3,11 @@ import { focoEmCampoDeTexto, focoEmControleAcionavel } from '../core/alvo-digita
 import type { Feicao, GeometriaFeicao, LatLonPar } from './feature_types';
 import {
   alcaLatente, alternarSuavidade, comPontos, MAX_NOS_COM_ALCA_LATENTE, inserirPonto, minimoVertices, moverAlca, nosDe, nosOuVertices, pontoMedioDoSegmento, pontosDe,
-  removerPonto, segmentosDoEditor, type QualAlca
+  segmentosDoEditor, type QualAlca
 } from './feature_edicao_ops';
 import {
-  arcoNoSegmento, concordarNo, curvarSegmento, definirAlcaPolar, definirTipoDoNo, endireitarSegmento, moldarSegmento,
-  moverNoPara, pontoMaisProximoNoSegmento, restringirAngulo, T_MOLDE_MAX, T_MOLDE_MIN
+  arcoNoSegmento, concordarNo, curvarSegmento, definirAlcaPolar, definirTipoDoNo, endireitarSegmento, endireitarTodosNos, moldarSegmento,
+  moverNoPara, removerNoPreservandoForma, suavizarTodosNos, pontoMaisProximoNoSegmento, restringirAngulo, T_MOLDE_MAX, T_MOLDE_MIN
 } from './feature_edicao_nos';
 import type { TipoNo } from './feature_curvas';
 import { PainelNo } from './feature_editor_painel_no';
@@ -688,7 +688,7 @@ export class EditorVertices {
     const f = this.feicaoAtual;
     if (!f) return false;
     const g = this.geometriaAtual();
-    const nova = removerPonto(g, indice);
+    const nova = removerNoPreservandoForma(g, indice);
     if (!nova) {
       if (g.tipo === 'Circle') this.avisar('Círculo: mova o centro ou a borda (não há nós para excluir).');
       else if (g.tipo === 'Point') this.avisar('Um ponto tem um único nó.');
@@ -1054,6 +1054,10 @@ export class EditorVertices {
     if (geom === 'LineString' || geom === 'Polygon') {
       hud.append(botao('excluir-no', 'Excluir nó', 'Exclui o nó selecionado (Delete); clique num nó para selecioná-lo', () => this.excluirSelecionado()));
     }
+    if (geom === 'LineString' || geom === 'Polygon') {
+      hud.append(botao('suavizar-tudo', 'Suavizar', 'Suaviza todos os nós de canto (alças pela direção dos vizinhos)', () => this.suavizarTudo()));
+      hud.append(botao('endireitar-tudo', 'Retas', 'Tira as alças de todos os nós (volta a poligonal)', () => this.endireitarTudo()));
+    }
     hud.append(botao('cancelar', 'Cancelar', 'Descartar tudo o que foi alterado nesta edição', () => this.cancelar()));
     hud.append(botao('concluir', 'Concluir', 'Concluir a edição (Enter ou Esc)', () => this.parar(), true));
     if (geom === 'LineString' || geom === 'Polygon') {
@@ -1147,6 +1151,18 @@ export class EditorVertices {
     a.marker.setLatLng(coord);
     this.aoArrastarAlca(a, !independente);
     this.confirmar(this.feicaoAtual!);
+  }
+
+  /** Suaviza todos os nós de canto num gesto só. */
+  public suavizarTudo(): boolean {
+    const g = this.geometriaAtual();
+    return this.aplicarGeometria(suavizarTodosNos(g), this.selecionado, 'Nada a suavizar: todos os nós já têm alças.');
+  }
+
+  /** Tira as alças de todos os nós num gesto só. */
+  public endireitarTudo(): boolean {
+    const g = this.geometriaAtual();
+    return this.aplicarGeometria(endireitarTodosNos(g), this.selecionado, 'Nenhum nó tem alças.');
   }
 
   /** Para os testes/API: mesma operação do duplo clique no nó. */

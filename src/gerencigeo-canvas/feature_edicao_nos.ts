@@ -1,8 +1,8 @@
 import type { GeometriaFeicao, LatLonPar, NoCurva } from './feature_types';
 import { controlesDoSegmento, pontoDaCubica, tipoDoNo, type TipoNo } from './feature_curvas';
 import {
-  alcaLatente, alternarSuavidade, comAlcaMovida, comNos, comPontos, deMetros, moverAlca, nosOuVertices, paraMetros, planoLocal,
-  pontosDe, type PlanoLocal, type QualAlca
+  alcaLatente, alternarSuavidade, comAlcaMovida, comNos, comPontos, deMetros, minimoVertices, moverAlca, nosOuVertices, paraMetros,
+  planoLocal, pontosDe, removerPonto, type PlanoLocal, type QualAlca
 } from './feature_edicao_ops';
 
 /*
@@ -378,4 +378,79 @@ export function concordarNo(g: GeometriaFeicao, indice: number, raioM: number): 
   const lista = nos.slice();
   lista.splice(indice, 1, arco.a, ...arco.meio, arco.b);
   return comNos(g, lista);
+}
+
+// ---- operações na curva inteira ----
+
+/** Comprimento aproximado (graus) do segmento cúbico, por 16 cordas. */
+function comprimentoCubica(p0: LatLonPar, c1: LatLonPar, c2: LatLonPar, p1: LatLonPar): number {
+  let total = 0;
+  let ant = p0;
+  for (let k = 1; k <= 16; k++) {
+    const q = pontoDaCubica(p0, c1, c2, p1, k / 16);
+    total += Math.hypot(q[0] - ant[0], q[1] - ant[1]);
+    ant = q;
+  }
+  return total;
+}
+
+/**
+ * Exclui o nó `indice` mantendo a forma da curva: os dois segmentos que se encontravam nele viram um só, e as alças dos
+ * vizinhos são reescalonadas (reparametrização pelo comprimento de cada trecho), de modo que inserir e depois excluir um
+ * nó devolve o traçado original. Nó sem alças, ponta de linha ou geometria sem curva caem na exclusão comum.
+ * `null` abaixo do mínimo de nós.
+ */
+export function removerNoPreservandoForma(g: GeometriaFeicao, indice: number): GeometriaFeicao | null {
+  const nos = nosOuVertices(g);
+  if (!nos || indice < 0 || indice >= nos.length || nos.length <= minimoVertices(g)) return removerPonto(g, indice);
+  const no = nos[indice];
+  const n = nos.length;
+  const fechada = g.tipo === 'Polygon';
+  const iA = indice > 0 ? indice - 1 : fechada ? n - 1 : -1;
+  const iB = indice < n - 1 ? indice + 1 : fechada ? 0 : -1;
+  if (tipoDoNo(no) === 'canto' || iA < 0 || iB < 0) return removerPonto(g, indice);
+  const a = nos[iA];
+  const b = nos[iB];
+  const [a1, n1] = controlesDoSegmento(a, no);
+  const [n2, b2] = controlesDoSegmento(no, b);
+  const l1 = comprimentoCubica(a.ponto, a1, n1, no.ponto);
+  const l2 = comprimentoCubica(no.ponto, n2, b2, b.ponto);
+  const total = l1 + l2;
+  if (!(total > 0) || !Number.isFinite(total)) return removerPonto(g, indice);
+  // num nó vindo de uma divisão (de Casteljau) as alças estão na razão t : 1−t, o que devolve o parâmetro exato
+  const hi = Math.hypot(no.ponto[0] - n1[0], no.ponto[1] - n1[1]);
+  const ho = Math.hypot(n2[0] - no.ponto[0], n2[1] - no.ponto[1]);
+  const porAlcas = no.entrada && no.saida && hi + ho > 0 ? hi / (hi + ho) : l1 / total;
+  const t0 = Math.min(0.95, Math.max(0.05, porAlcas));
+  const escala = (ponto: LatLonPar, ctl: LatLonPar, f: number): LatLonPar => [ponto[0] + (ctl[0] - ponto[0]) / f, ponto[1] + (ctl[1] - ponto[1]) / f];
+  const novoA: NoCurva = { ...a };
+  const novoB: NoCurva = { ...b };
+  if (a.saida) novoA.saida = escala(a.ponto, a.saida, t0);
+  if (b.entrada) novoB.entrada = escala(b.ponto, b.entrada, 1 - t0);
+  if (tipoDoNo(a) === 'simetrico' && a.entrada && a.saida) novoA.modo = 'suave';
+  if (tipoDoNo(b) === 'simetrico' && b.entrada && b.saida) novoB.modo = 'suave';
+  const lista = nos.slice();
+  lista[iA] = novoA;
+  lista[iB] = iB === iA ? novoA : novoB;
+  lista.splice(indice, 1);
+  return comNos(g, lista);
+}
+
+/** Suaviza todos os nós de canto (os que já têm alças ficam como estão), como o duplo clique em cada um. */
+export function suavizarTodosNos(g: GeometriaFeicao): GeometriaFeicao {
+  const nos = nosOuVertices(g);
+  if (!nos) return g;
+  let atual = g;
+  for (let i = 0; i < nos.length; i++) {
+    // `alternarSuavidade` olha só a posição dos vizinhos, então a ordem não importa
+    if (tipoDoNo(nos[i]) === 'canto') atual = alternarSuavidade(atual, i);
+  }
+  return atual;
+}
+
+/** Tira as alças de todos os nós: a curva volta a ser uma poligonal pelos mesmos nós. */
+export function endireitarTodosNos(g: GeometriaFeicao): GeometriaFeicao {
+  const nos = nosOuVertices(g);
+  if (!nos || !nos.some((no) => no.entrada || no.saida)) return g;
+  return comNos(g, nos.map((no) => ({ ponto: no.ponto })));
 }

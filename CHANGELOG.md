@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.33.0 — 2026-12-04
+
+> No app: `npm install @thibezer/ui-components-kit@2.33.0`.
+
+### Edição de curvas
+
+- **Suavizar nó por trecho:** `alternarSuavidade` (duplo clique, Suavizar) passa a dar a cada alça um terço do trecho que ela serve, na direção anterior→seguinte (antes: um sexto da corda, igual nos dois lados). Vértices irregulares não geram alça gigante. Golden de caracterização regenerado.
+- **Excluir nó mantém a forma:** em nó com alças, Delete/botão direito junta os dois segmentos em um e reescalona as alças dos vizinhos (`removerNoPreservandoForma`, `feature_edicao_nos.ts`); inserir e excluir devolve o traçado original. Nó de canto e ponta de linha seguem a exclusão comum.
+- **`suavizarTodosNos` / `endireitarTodosNos`** e botões **Suavizar** e **Retas** no HUD do editor (`EditorVertices.suavizarTudo()` / `endireitarTudo()`), num gesto só no histórico.
+
 ## 2.32.1 — 2026-12-04
 
 > No app: `npm install @thibezer/ui-components-kit@2.32.1`.
