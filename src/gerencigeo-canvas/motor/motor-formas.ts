@@ -890,9 +890,12 @@ export class MotorFormas {
     };
 
     for (const id of ids) { // o índice devolve cada id uma vez (o item atualizado fica obsoleto na árvore e só vale no delta)
-      const f = dados.loja.get(id);
-      if (!f || !dados.desenhavel(f)) continue;
-      if (est.previas.has(id)) continue; // em edição: a sobreposição desenha
+      const oficial = dados.loja.get(id);
+      if (!oficial || !dados.desenhavel(oficial)) continue;
+      const previa = est.previas.get(id);
+      // em edição: a sobreposição desenha, exceto curvas (camada Leaflet própria, que só o passo DOM atualiza): essas seguem a prévia
+      if (previa && !nosDaGeometria(previa.geometria)) continue;
+      const f = previa ?? oficial;
       const g = f.geometria;
       if (g.tipo === 'Point') {
         if (ag && ag.emCluster(id)) {

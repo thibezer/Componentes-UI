@@ -455,6 +455,20 @@ describe('renderizador canvas: marcadores DOM e curvas (híbrido)', () => {
   });
 });
 
+describe('renderizador canvas: prévia de curva (arrasto de alça)', () => {
+  it('previsualizar uma curva mantém a linha no mapa e a atualiza com a geometria nova', async () => {
+    const { g, grupo, renderer } = novo(16);
+    const curva = (saida: [number, number]) => ({ tipo: 'LineString' as const, coordenadas: [[-23.5, -46.6], [-23.5, -46.599]] as [number, number][], curva: [{ ponto: [-23.5, -46.6] as [number, number], saida }, { ponto: [-23.5, -46.599] as [number, number] }] });
+    g.definirFeicoes('c', [{ id: 'cv', geometria: curva([-23.4995, -46.6]) }]);
+    await quadro();
+    const linhas = () => grupo().getLayers().filter((l) => l instanceof L.Polyline);
+    expect(linhas()).toHaveLength(1);
+    renderer().previsualizar(grupo(), { ...(g.buscar('c', 'cv')!), geometria: curva([-23.499, -46.6]), camadaId: 'c' } as never);
+    await quadro();
+    expect(linhas()).toHaveLength(1); // a linha não some durante o arrasto
+  });
+});
+
 describe('renderizador canvas: clique e consultas pela geometria original', () => {
   const noCentro = (dx: number, dy: number) => L.latLng(-23.5 + dy * mLat, -46.6 + dx * mLon);
 

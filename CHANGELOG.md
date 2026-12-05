@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.37.0 — 2026-12-05
+
+> No app: `npm install @thibezer/ui-components-kit@2.37.0`.
+
+### Editor de nós: visual estilo Illustrator/Affinity e curva que não some ao arrastar a alça
+
+- **Nós e alças redesenhados** no editor de vértices: um só azul de acento; nó = quadrado branco de 8 px com halo (cheio quando selecionado); alça de Bézier = bolinha azul com anel branco e haste fina contínua; alças latentes menores e translúcidas; fantasma de ponto médio = bolinha branca pequena. A área de clique segue confortável (14–16 px).
+- **Correção:** ao puxar uma alça de Bézier a linha desaparecia durante o arrasto (a base pulava a feição em prévia e a sobreposição pulava curvas). Agora a prévia de curva segue na camada própria e é atualizada a cada movimento.
+
 ## 2.36.0 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.36.0`.

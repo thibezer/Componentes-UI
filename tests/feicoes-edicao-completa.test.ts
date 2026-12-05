@@ -230,7 +230,7 @@ describe('nó selecionado e exclusão', () => {
     ed.alcas[1].fire('click', { originalEvent: new MouseEvent('click') } as never);
     expect(ed.noSelecionado).toBe(1);
     expect(botao('excluir-no').disabled).toBe(false);
-    expect(ed.alcas[1].getElement()?.innerHTML ?? '').toContain('22d3ee'); // destaque
+    expect(ed.alcas[1].getElement()?.innerHTML ?? '').toContain('background:#0d99ff'); // destaque: nó cheio
 
     expect(tecla('Delete').defaultPrevented).toBe(true);
     expect(geo(g).aneis[0]).toHaveLength(3);

@@ -27,9 +27,11 @@ import { CSS_BARRA_HUD, CSS_POSICAO_HUD, cssBotaoHud, ligarHoverHud, separadorHu
 
 export const ID_HUD_EDICAO = 'cm-vertex-edit-hud';
 const PANE_EDICAO = 'cad-edicao-vertices';
-const COR = '#facc15';
-const COR_ALCA = '#f472b6';
-const COR_SELECIONADA = '#22d3ee';
+/** Visual estilo Illustrator/Affinity: um só azul de acento; nó = quadrado pequeno (cheio quando selecionado), alça = bolinha ligada por haste fina. */
+const COR = '#0d99ff';
+const COR_ALCA = '#0d99ff';
+const COR_SELECIONADA = '#0d99ff';
+const HALO = '0 0 0 1px rgba(255,255,255,.95),0 1px 3px rgba(0,0,0,.45)';
 /** Um duplo clique que começou inserindo um vértice (no fantasma) não converte o nó novo em curva dentro deste prazo. */
 const JANELA_DUPLO_CLIQUE_MS = 600;
 /** Gestos guardados para desfazer. */
@@ -299,20 +301,24 @@ export class EditorVertices {
     if (this.feicaoAtual && this.arrastando === 0) this.reconstruir();
   };
 
-  private icone(classe: string, tam: number, estilo: string): L.DivIcon {
+  /** Área de clique de `tam` px com o desenho de `visivel` px centralizado (o alvo fica confortável, o ponto fino). */
+  private icone(classe: string, tam: number, estilo: string, visivel = tam): L.DivIcon {
     return L.divIcon({
       className: `custom-leaflet-marker ${classe}`,
       iconSize: [tam, tam],
-      html: `<div style="width:${tam}px;height:${tam}px;box-sizing:border-box;${estilo}"></div>`
+      html: `<div style="width:${tam}px;height:${tam}px;display:flex;align-items:center;justify-content:center"><div style="width:${visivel}px;height:${visivel}px;box-sizing:border-box;${estilo}"></div></div>`
     });
   }
 
   private iconeAlca(indice: number): L.DivIcon {
     const borda = this.ehCirculo && indice === 1;
     const selecionada = this.selecionado === indice;
-    const fundo = selecionada ? COR_SELECIONADA : COR;
-    const contorno = selecionada ? '2px solid #fff;box-shadow:0 0 0 2px #0e7490' : '2px solid #111';
-    return this.icone('cad-vertex-handle', 12, `background:${fundo};border:${contorno};border-radius:${borda ? '50%' : '2px'};cursor:${borda ? 'ew-resize' : 'move'}`);
+    const fundo = selecionada ? COR_SELECIONADA : '#fff';
+    return this.icone(
+      'cad-vertex-handle', 16,
+      `background:${fundo};border:1.5px solid ${COR};box-shadow:${HALO};border-radius:${borda ? '50%' : '1px'};cursor:${borda ? 'ew-resize' : 'move'}`,
+      selecionada ? 9 : 8
+    );
   }
 
   private criarAlca(p: LatLonPar, indice: number): L.Marker {
@@ -426,10 +432,11 @@ export class EditorVertices {
 
   private iconeDaAlca(latente: boolean): L.DivIcon {
     return this.icone(
-      'cad-bezier-handle', 10,
+      'cad-bezier-handle', 14,
       latente
-        ? `background:rgba(255,255,255,.3);border:2px dashed ${COR_ALCA};box-shadow:0 0 0 1px rgba(0,0,0,.55);opacity:.9;border-radius:50%;cursor:move`
-        : `background:#fff;border:2px solid ${COR_ALCA};border-radius:50%;cursor:move`
+        ? `background:rgba(255,255,255,.55);border:1px solid ${COR_ALCA};box-shadow:${HALO};opacity:.75;border-radius:50%;cursor:move`
+        : `background:${COR_ALCA};border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);border-radius:50%;cursor:move`,
+      latente ? 6 : 8
     );
   }
 
@@ -442,7 +449,7 @@ export class EditorVertices {
       const p = this.posicaoDaAlca(g, i, qual);
       if (!p || !this.alcaVisivel(i, qual, p.latente) || this.alcasBezier.some((a) => a.i === i && a.qual === qual)) continue;
       const haste = L.polyline([no.ponto, p.pos], {
-        pane: PANE_EDICAO, color: COR_ALCA, weight: 1, opacity: p.latente ? 0.35 : 0.8, dashArray: p.latente ? '3 3' : undefined, interactive: false
+        pane: PANE_EDICAO, color: COR_ALCA, weight: 1, opacity: p.latente ? 0.4 : 1, dashArray: undefined, interactive: false
       });
       const marker = L.marker(p.pos, { icon: this.iconeDaAlca(p.latente), draggable: true, pane: PANE_EDICAO, keyboard: false });
       const entrada = { marker, haste, i, qual, latente: p.latente };
@@ -481,7 +488,7 @@ export class EditorVertices {
       if (a.latente !== p.latente) {
         a.latente = p.latente;
         a.marker.setIcon(this.iconeDaAlca(p.latente));
-        a.haste.setStyle({ opacity: p.latente ? 0.35 : 0.8, dashArray: p.latente ? '3 3' : undefined });
+        a.haste.setStyle({ opacity: p.latente ? 0.4 : 1, dashArray: undefined });
       }
     }
   }
@@ -530,7 +537,7 @@ export class EditorVertices {
 
   private criarFantasma(i: number, j: number): { marker: L.Marker; i: number; j: number } {
     const marker = L.marker(pontoMedioDoSegmento(this.geometriaAtual(), i, j), {
-      icon: this.icone('cad-vertex-ghost', 9, `background:${COR};opacity:.45;border:1px solid #111;border-radius:50%;cursor:copy`),
+      icon: this.icone('cad-vertex-ghost', 14, `background:#fff;opacity:.8;border:1.5px solid ${COR};box-shadow:${HALO};border-radius:50%;cursor:copy`, 6),
       draggable: true,
       pane: PANE_EDICAO,
       keyboard: false

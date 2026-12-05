@@ -286,7 +286,8 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     const id = estado.layerDef.id;
     const primeira = !estado.motor.temPrevia(id, f.id);
     estado.motor.previsualizar(id, f);
-    if (primeira) this.pedirBase(estado);
+    // curva em prévia é um item DOM da base: cada geometria nova precisa de um passe da base (forma comum só na primeira vez)
+    if (primeira || nosDaGeometria(f.geometria)) this.pedirBase(estado);
     const sob = sobreposicoes.get(estado.map);
     if (sob) pedirSobreposicao(sob);
   }
