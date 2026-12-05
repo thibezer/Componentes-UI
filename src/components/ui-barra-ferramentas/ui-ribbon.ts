@@ -398,10 +398,11 @@ export class UIRibbon extends SafeHTMLElement {
     // O consumidor costuma mandar o item inteiro: só o que mudou de fato (por valor) conta
     const alteradas = chavesAlteradas(item, parcial);
     if (!alteradas.length) return;
+    // busca a aba antes de aplicar: o parcial pode trocar o próprio `id`
+    const doItem = this._abas.find(a => acharItem(a.grupos.flatMap(g => g.itens), id));
     alteradas.forEach(k => Object.assign(item, { [k]: parcial[k] }));
     const soEstado = soMudouEstado(alteradas);
 
-    const doItem = this._abas.find(a => acharItem(a.grupos.flatMap(g => g.itens), id));
     // rótulo/ícone/filhos podem mudar a largura dos grupos: a medida dessa aba deixa de valer
     if (!soEstado && doItem) this.medidas.delete(doItem.id);
 

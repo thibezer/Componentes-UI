@@ -572,6 +572,13 @@ describe('<ui-ribbon> desempenho — medida juntada por quadro (regressão: 300�
     expect(medidas()).toBe(1);
   });
 
+  it('parcial que troca o id do item na aba ativa redesenha o painel com o id novo', () => {
+    const r = montar();
+    r.atualizarItem('a1', { id: 'a1-novo' });
+    expect(r.shadowRoot!.querySelector('.ui-ferr-btn[data-id="a1-novo"]')).not.toBeNull();
+    expect(r.shadowRoot!.querySelector('.ui-ferr-btn[data-id="a1"]')).toBeNull();
+  });
+
   it('foco preservado: botão focado continua focado após mudança real e a medida do quadro', async () => {
     const r = montar();
     await proximoQuadro();
