@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.38.0 — 2026-12-05
+
+> No app: `npm install @thibezer/ui-components-kit@2.38.0`.
+
+### Offset: prévia mais visível e já ao escolher o objeto
+
+- **Prévia (fantasma) em laranja**, traço de 3 px tracejado com contorno branco translúcido por baixo: não se confunde com o objeto escolhido (ciano) e lê bem sobre mapa claro, escuro e satélite.
+- **Aparece assim que o objeto é escolhido**, sem mover o mouse (modo Distância: distância digitada, lado direito); ao mover, passa para o lado do cursor.
+
 ## 2.37.0 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.37.0`.
