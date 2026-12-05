@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.39.1 — 2026-12-05
+
+> No app: `npm install @thibezer/ui-components-kit@2.39.1`.
+
+### Offset de curvas: bem menos nós
+
+- A tolerância da subdivisão passou de 1% para 5% da distância do offset (diferença invisível na tela). Numa curva suave de 8 nós com recuo pequeno, o offset sai com 8 a 10 nós em vez de 14 ou mais; arcos de círculo continuam com o mesmo número de nós.
+
 ## 2.39.0 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.39.0`.

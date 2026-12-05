@@ -134,7 +134,7 @@ function deslocarCubica(c: Cubica, d: number, nivel: number): Cubica[] | null {
   } else {
     erro = Infinity; // perto de cúspide: subdivide
   }
-  if (erro <= Math.max(Math.abs(d) * 0.01, 1e-7)) return [cand];
+  if (erro <= Math.max(Math.abs(d) * 0.05, 1e-7)) return [cand];
   const [a, b] = dividir(c, 0.5);
   const ra = deslocarCubica(a, d, nivel + 1);
   const rb = deslocarCubica(b, d, nivel + 1);

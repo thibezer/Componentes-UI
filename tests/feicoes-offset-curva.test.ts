@@ -182,4 +182,19 @@ describe('offset interativo: Múltiplo e distância digitada', () => {
     tecla('7');
     expect(c.distanciaAtual).toBe(10);
   });
+
+  it('não multiplica os nós: curva suave de 8 nós, recuo pequeno, fica com poucos nós a mais', () => {
+    const pts: Array<[number, number]> = [];
+    for (let i = 0; i <= 7; i++) { const t = (Math.PI * 1.1 * i) / 7 - 0.3; pts.push([200 * Math.cos(t), 100 * Math.sin(t)]); }
+    const nos: NoCurva[] = pts.map((p, i) => {
+      const a = pts[Math.max(i - 1, 0)], b = pts[Math.min(i + 1, pts.length - 1)];
+      const tx = (b[0] - a[0]) / 6, ty = (b[1] - a[1]) / 6;
+      return { ponto: xy(p[0], p[1]), entrada: xy(p[0] - tx, p[1] - ty), saida: xy(p[0] + tx, p[1] + ty), modo: 'suave' };
+    });
+    const g: GeometriaFeicao = { tipo: 'LineString', coordenadas: amostrarCurva(nos, false), curva: nos };
+    for (const lado of ['esquerda', 'direita'] as const) {
+      const r = offsetParalelo(g, 3, lado)!;
+      expect(r.tipo === 'LineString' && r.curva!.length).toBeLessThanOrEqual(12);
+    }
+  });
 });
