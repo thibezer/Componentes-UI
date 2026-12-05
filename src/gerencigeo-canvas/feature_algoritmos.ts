@@ -1,5 +1,6 @@
 import { criarLinha, ehMultilinha, partesDaLinha, type Feicao, type GeometriaFeicao, type LatLonPar } from './feature_types';
-import { moverNos } from './feature_curvas';
+import { amostrarCurva, moverNos, nosDaGeometria, temAlcas } from './feature_curvas';
+import { offsetCurva } from './feature_offset_curva';
 import type { Espaco, PlanoLocal, XY } from './espaco/espaco_tipos';
 import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 
@@ -415,6 +416,15 @@ function offsetParaleloXY(bruto: XY[], dist: number, lado: LadoOffset, fechado: 
  */
 export function offsetParalelo(g: GeometriaFeicao, distancia: number, lado: LadoOffset, espaco: Espaco = ESPACO_GEOGRAFICO): GeometriaFeicao | null {
   if (!Number.isFinite(distancia) || distancia <= 0) return null;
+  const nos = nosDaGeometria(g);
+  if (nos && temAlcas(nos) && (g.tipo === 'LineString' || g.tipo === 'Polygon')) {
+    // curva de Bézier: o offset continua sendo curva (nós com alças), não uma polilinha
+    const fechada = g.tipo === 'Polygon';
+    const r = offsetCurva(nos, fechada, distancia, lado, espaco);
+    if (!r) return null;
+    const apoio = amostrarCurva(r, fechada);
+    return fechada ? { tipo: 'Polygon', aneis: [apoio], curva: r } : { tipo: 'LineString', coordenadas: apoio, curva: r };
+  }
   if (g.tipo === 'LineString') {
     if (ehMultilinha(g) || g.coordenadas.length < 2) return null;
     const pl = espaco.planoLocal(g.coordenadas[0]);

@@ -42,6 +42,8 @@ export class ControleOffset {
   private distancia = DISTANCIA_PADRAO_M;
   private modo: ModoOffset = 'distancia';
   private apagarOrigem = false;
+  private multiplo = false;
+  private ultimoCursor: LatLonPar | null = null;
   private grupo: L.LayerGroup | null = null;
   private realce: L.Layer | null = null;
   private fantasma: L.Layer | null = null;
@@ -76,11 +78,21 @@ export class ControleOffset {
     return this.apagarOrigem;
   }
 
+  /** Modo Múltiplo: o offset criado vira o objeto escolhido e cada clique gera o próximo a partir dele. */
+  public get modoMultiplo(): boolean {
+    return this.multiplo;
+  }
+
+  public definirMultiplo(ligado: boolean): void {
+    this.multiplo = !!ligado;
+    this.atualizarHud();
+  }
+
   public definirDistancia(metros: number): void {
     if (!Number.isFinite(metros) || !(metros > 0)) return;
     this.distancia = metros;
     if (this.campoDistancia && document.activeElement !== this.campoDistancia) this.campoDistancia.value = String(metros);
-    this.redesenhar();
+    this.redesenhar(this.ultimoCursor ?? undefined);
   }
 
   public definirModo(modo: ModoOffset): void {
@@ -148,6 +160,7 @@ export class ControleOffset {
     this.avisoTimer = null;
     this.escolhida = null;
     this.pendente = null;
+    this.ultimoCursor = null;
     this.hoverId = null;
     this.ativa = false;
     this.map = null;
@@ -162,6 +175,7 @@ export class ControleOffset {
 
   private aoMover = (e: L.LeafletMouseEvent): void => {
     this.pendente = [e.latlng.lat, e.latlng.lng];
+    this.ultimoCursor = this.pendente;
     if (this.quadro) return;
     this.quadro = true;
     let feito = false;
@@ -206,13 +220,30 @@ export class ControleOffset {
       this.avisar('Não foi possível gerar o offset (distância maior que o objeto, camada bloqueada ou geometria inválida).');
       return;
     }
+    const medida = formatarExtensao(prev.distancia);
+    if (this.multiplo && aceitaOffset(criada.geometria)) {
+      this.trocarEscolhida(criada, coord);
+      this.avisar(`Offset de ${medida} criado. Clique para o próximo ou Esc para parar.`);
+      return;
+    }
     this.soltar();
-    this.avisar(`Offset de ${formatarExtensao(prev.distancia)} criado. Escolha outro objeto ou Esc para sair.`);
+    this.avisar(`Offset de ${medida} criado. Escolha outro objeto ou Esc para sair.`);
+  }
+
+  /** Múltiplo: o offset recém-criado passa a ser o objeto de origem do próximo. */
+  private trocarEscolhida(f: Feicao, cursor: LatLonPar): void {
+    if (this.realce) this.grupo?.removeLayer(this.realce);
+    this.realce = null;
+    this.escolhida = f;
+    this.hoverId = null;
+    this.atualizarHud();
+    this.redesenhar(cursor);
   }
 
   /** Cursor na coordenada: sem objeto, destaca o que está sob ele; com objeto, mostra o fantasma. */
   public moverPara(coord: LatLonPar): void {
     if (!this.ativa) return;
+    this.ultimoCursor = coord;
     this.redesenhar(coord);
   }
 
@@ -225,6 +256,16 @@ export class ControleOffset {
       } else {
         this.voltar();
       }
+      e.preventDefault();
+      return;
+    }
+    if (this.escolhida && !digitando && !e.ctrlKey && !e.metaKey && !e.altKey && /^[0-9.,]$/.test(e.key) && this.campoDistancia) {
+      // digitar a distância direto, sem clicar no campo: o número vai para o campo e o Enter cria o offset
+      this.definirModo('distancia');
+      const campo = this.campoDistancia;
+      campo.focus();
+      campo.value = e.key;
+      campo.dispatchEvent(new Event('input'));
       e.preventDefault();
       return;
     }
@@ -366,10 +407,21 @@ export class ControleOffset {
       const v = parseFloat(String(campo.value).replace(',', '.'));
       if (Number.isFinite(v) && v > 0) {
         this.distancia = v;
-        this.redesenhar();
+        this.redesenhar(this.ultimoCursor ?? undefined);
       }
     });
-    campo.addEventListener('keydown', (ev) => ev.stopPropagation());
+    campo.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') {
+        // Enter no campo: aplica a distância e cria o offset do lado em que o cursor está
+        ev.preventDefault();
+        campo.blur();
+        if (this.escolhida && this.ultimoCursor) this.clicarEm(this.ultimoCursor);
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        campo.blur();
+      }
+    });
     this.campoDistancia = campo;
 
     const aviso = document.createElement('span');
@@ -388,6 +440,7 @@ export class ControleOffset {
       ),
       campoComUnidadeHud(campo, 'm'),
       botao('apagar', 'Apagar origem', () => this.definirApagarOrigem(!this.apagarOrigem)),
+      botao('multiplo', 'Múltiplo', () => this.definirMultiplo(!this.multiplo)),
       separadorHud(),
       dica,
       aviso,
@@ -413,6 +466,7 @@ export class ControleOffset {
     marcar('modo-distancia', this.modo === 'distancia');
     marcar('modo-atraves', this.modo === 'atraves');
     marcar('apagar', this.apagarOrigem);
+    marcar('multiplo', this.multiplo);
     if (this.campoDistancia) {
       this.campoDistancia.disabled = this.modo === 'atraves';
       this.campoDistancia.style.opacity = this.modo === 'atraves' ? '.45' : '1';

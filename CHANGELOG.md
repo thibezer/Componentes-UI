@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.36.0 — 2026-12-05
+
+> No app: `npm install @thibezer/ui-components-kit@2.36.0`.
+
+### Offset: curvas de Bézier, modo Múltiplo e distância digitada
+
+- **Offset de curvas continua curva:** linha ou polígono com `curva` agora gera `curva` (nós com alças) em vez de uma polilinha. Cada segmento é deslocado por Hermite e subdividido até ficar à distância pedida; nós suaves continuam suaves, cantos têm junta em esquadria (limitada a 2,5×) ou chanfro, e cantos internos são aparados na interseção. Se o recuo consome a curva, devolve `null`. Parte pura em `feature_offset_curva.ts` (`offsetCurva`), usada por `offsetParalelo`.
+- **Modo Múltiplo** (botão no HUD, `definirMultiplo`/`modoMultiplo`): o offset criado vira o objeto escolhido e cada clique gera o próximo, sem escolher de novo.
+- **Digitar a distância:** com o objeto escolhido, digitar um número foca o campo e passa para o modo Distância; **Enter** cria o offset do lado em que o cursor está. Esc no campo só sai dele.
+
 ## 2.35.0 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.35.0`.
