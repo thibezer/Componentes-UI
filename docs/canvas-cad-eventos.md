@@ -17,6 +17,7 @@ Nomes novos usam o prefixo `cad-`; os eventos já existentes no componente não 
 | (edição recusada) | `cad-edicao-recusada` | `{ motivo: 'bloqueada' \| 'tipo-nao-suportado' \| 'poligono-com-furos' \| 'multiparte' \| 'muitos-vertices' \| 'sem-selecao', feicao }` (`sem-selecao`, do botão Editar da barra, vem com `feicao: null`) | Fase 5 / 2.1.0 / 2.4.0 |
 | `onSplitFailed` | `cad-divisao-falhou` | `{ motivo: 'nenhum-poligono' \| 'sem-intersecao' \| 'bloqueada' \| 'poligono-com-furos' \| 'multiparte' \| 'geometria-invalida' }` | Fase 6 / 2.1.0 |
 | `onFeatureSplit` | `cad-feicao-dividida` | `{ origem: Feicao, partes: Feicao[] }` | Fase 6 |
+| (offset paralelo) | `cad-feicao-offset` | `{ origem: Feicao, criada: Feicao, lado: 'esquerda' \| 'direita', metros: number, origemApagada: boolean }` — vem **depois** de `cad-feicao-criada` (que também é emitido); `origem` é a feição de partida, para o consumidor herdar estilo e nome | 2.35.0 |
 | `onEyedropperSampled` | `cad-conta-gotas` | `{ cor: string, feicao: Feicao \| null, estilo }` (`cor` vazia e `feicao` nula se clicou no vazio) | Fase 6 |
 | (ferramenta ativa mudou) | `cad-ferramenta` | `{ ferramenta: string \| null }` | Fase 6 |
 | (feição desenhada, buffer ou cópia) | `cad-feicao-criada` | `{ camadaId, feicao }` | Fase 6 |

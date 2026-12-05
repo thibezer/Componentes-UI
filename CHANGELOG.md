@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.35.0 — 2026-12-05
+
+> No app: `npm install @thibezer/ui-components-kit@2.35.0`.
+
+### Offset: evento `cad-feicao-offset`
+
+- **Novo evento `cad-feicao-offset`** `{ origem, criada, lado, metros, origemApagada }`, emitido por `offsetFeicao` (e portanto pela ferramenta `offset`) depois de `cad-feicao-criada`. Serve, como `cad-feicao-dividida`, para o consumidor saber **de qual feição** veio o offset e herdar estilo e nome dela.
+
 ## 2.34.0 — 2026-12-04
 
 > No app: `npm install @thibezer/ui-components-kit@2.34.0`.
