@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado
+## 2.38.1 — 2026-12-05
+
+> No app: `npm install @thibezer/ui-components-kit@2.38.1`. A 2.38.0 não chegou ao npm: esta versão traz tudo dela (prévia do offset) mais as correções abaixo.
 
 ### `<ui-ribbon>`: correções
 
