@@ -3,6 +3,7 @@ import { focoEmCampoDeTexto, focoEmControleAcionavel } from '../core/alvo-digita
 import type { Feicao, GeometriaFeicao, LatLonPar } from './feature_types';
 import type { LadoOffset } from './feature_algoritmos';
 import { aceitaOffset, ladoEDistancia, previaOffset, type PreviaOffset } from './feature_offset';
+import { offsetParalelo } from './feature_algoritmos';
 import { formatarExtensao } from './feature_metricas';
 import { criarCamadaCurva } from './curva_leaflet';
 import {
@@ -20,6 +21,8 @@ export const ID_HUD_OFFSET = 'cm-offset-hud';
 export const CLASSE_OFFSET_ATIVO = 'cad-ferramenta-ativa';
 const PANE = 'cad-desenho';
 const COR = '#22d3ee';
+/** Cor da prévia (fantasma): laranja, para não se confundir com o objeto escolhido (ciano) sobre mapa ou satélite. */
+const COR_PREVIA = '#f59e0b';
 const AVISO_MS = 2500;
 const DISTANCIA_PADRAO_M = 10;
 
@@ -47,6 +50,7 @@ export class ControleOffset {
   private grupo: L.LayerGroup | null = null;
   private realce: L.Layer | null = null;
   private fantasma: L.Layer | null = null;
+  private contorno: L.Layer | null = null;
   private rotulo: L.Marker | null = null;
   private hud: HTMLElement | null = null;
   private campoDistancia: HTMLInputElement | null = null;
@@ -152,6 +156,7 @@ export class ControleOffset {
     this.grupo = null;
     this.realce = null;
     this.fantasma = null;
+    this.contorno = null;
     this.rotulo = null;
     this.hud?.remove();
     this.hud = null;
@@ -307,6 +312,18 @@ export class ControleOffset {
     return previaOffset(this.escolhida.geometria, coord, this.modo === 'distancia' ? this.distancia : null);
   }
 
+  /** Prévia sem cursor útil: modo Distância, lado direito, na distância digitada. */
+  private previaPadrao(): PreviaOffset | null {
+    if (!this.escolhida || this.modo !== 'distancia') return null;
+    const geometria = offsetParalelo(this.escolhida.geometria, this.distancia, 'direita');
+    return geometria ? { geometria, lado: 'direita', distancia: this.distancia } : null;
+  }
+
+  private pontoDoRotulo(g: GeometriaFeicao): LatLonPar {
+    const pts = g.tipo === 'LineString' ? g.coordenadas : g.tipo === 'Polygon' ? g.aneis[0] : [];
+    return pts[Math.floor(pts.length / 2)] ?? [0, 0];
+  }
+
   private redesenhar(cursor?: LatLonPar): void {
     const grupo = this.grupo;
     if (!grupo) return;
@@ -322,18 +339,24 @@ export class ControleOffset {
         grupo.addLayer(this.realce);
       }
       this.fantasma = limpar(this.fantasma);
+      this.contorno = limpar(this.contorno);
       this.rotulo = limpar(this.rotulo);
-      const prev = cursor ? this.previa(cursor) : null;
-      if (prev && cursor) {
-        this.fantasma = this.desenhar(prev.geometria, { weight: 2, opacity: 0.95, dashArray: '6 4' });
+      // sem lado definido (objeto recém-escolhido, cursor sobre ele ou ainda parado): mostra o lado direito como sugestão
+      const prev = (cursor ? this.previa(cursor) : null) ?? this.previaPadrao();
+      if (prev) {
+        // contorno claro por baixo + traço laranja grosso por cima: a prévia lê bem sobre mapa claro, escuro e satélite
+        this.contorno = this.desenhar(prev.geometria, { weight: 7, opacity: 0.55, color: '#ffffff', fillOpacity: 0, dashArray: undefined });
+        this.fantasma = this.desenhar(prev.geometria, { weight: 3, opacity: 1, dashArray: '8 5', color: COR_PREVIA, fillColor: COR_PREVIA, fillOpacity: 0.18 });
+        grupo.addLayer(this.contorno);
         grupo.addLayer(this.fantasma);
-        this.rotulo = this.criarRotulo(cursor, `${formatarExtensao(prev.distancia)} · ${prev.lado === 'esquerda' ? 'esq.' : 'dir.'}`);
+        this.rotulo = this.criarRotulo(cursor ?? this.pontoDoRotulo(prev.geometria), `${formatarExtensao(prev.distancia)} · ${prev.lado === 'esquerda' ? 'esq.' : 'dir.'}`);
         grupo.addLayer(this.rotulo);
       }
       return;
     }
 
     this.fantasma = limpar(this.fantasma);
+    this.contorno = limpar(this.contorno);
     this.rotulo = limpar(this.rotulo);
     const sob = cursor ? this.dep.escolher(cursor) : null;
     const id = sob && aceitaOffset(sob.geometria) ? `${sob.camadaId}\u0000${sob.id}` : null;
