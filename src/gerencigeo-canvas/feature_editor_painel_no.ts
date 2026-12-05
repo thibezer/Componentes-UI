@@ -2,7 +2,7 @@ import type { GeometriaFeicao, LatLonPar } from './feature_types';
 import { tipoDoNo, type TipoNo } from './feature_curvas';
 import { nosOuVertices, type QualAlca } from './feature_edicao_ops';
 import { alcaPolar } from './feature_edicao_nos';
-import { CSS_CAMPO_HUD, HUD_COR, cssBotaoHud, ligarHoverHud } from './feature_hud';
+import { CSS_CAMPO_HUD, HUD_COR, campoComUnidadeHud, cssBotaoHud, ligarHoverHud, segmentadoHud, separadorHud } from './feature_hud';
 
 /*
  * Painel do nó selecionado no editor de vértices: tipo do nó, coordenadas e alças por número, segmento reto/curvo,
@@ -52,7 +52,7 @@ export class PainelNo {
   constructor(private readonly acoes: AcoesPainelNo) {
     const el = document.createElement('div');
     el.dataset.painelNo = '';
-    el.style.cssText = 'display:none;flex:0 0 100%;flex-wrap:wrap;gap:6px 10px;align-items:center;padding-top:4px;border-top:1px solid '+HUD_COR.borda;
+    el.style.cssText = 'display:none;flex:0 0 100%;flex-wrap:wrap;gap:6px 10px;align-items:center;padding-top:5px;margin-top:2px;border-top:1px solid '+HUD_COR.borda;
     this.el = el;
     this.montar();
   }
@@ -105,46 +105,49 @@ export class PainelNo {
   private montar(): void {
     const grupo = (...filhos: HTMLElement[]): HTMLElement => {
       const g = document.createElement('span');
-      g.style.cssText = 'display:inline-flex;gap:4px;align-items:center';
+      g.style.cssText = 'display:inline-flex;gap:6px;align-items:center';
       g.append(...filhos);
       return g;
     };
 
-    const tipos = grupo(this.rotulo('Nó'));
-    for (const t of TIPOS) {
+    const botoesTipo = TIPOS.map((t) => {
       const b = this.botao(`tipo-${t.tipo}`, t.rotulo, t.titulo, () => this.acoes.definirTipo(t.tipo));
       this.botoesTipo.set(t.tipo, b);
-      tipos.append(b);
-    }
+      return b;
+    });
+    const tipos = grupo(this.rotulo('Nó'), segmentadoHud(...botoesTipo));
 
     const coords = grupo(
-      this.rotulo('Lat'), this.campo('lat', 'Latitude do nó (graus decimais)', () => this.confirmarCoordenada(), 92),
-      this.rotulo('Lon'), this.campo('lon', 'Longitude do nó (graus decimais)', () => this.confirmarCoordenada(), 92)
+      this.rotulo('Lat'), this.campo('lat', 'Latitude do nó (graus decimais)', () => this.confirmarCoordenada(), 88),
+      this.rotulo('Lon'), this.campo('lon', 'Longitude do nó (graus decimais)', () => this.confirmarCoordenada(), 88)
     );
 
     const alca = (qual: QualAlca, rotulo: string): HTMLElement => grupo(
       this.rotulo(rotulo),
-      this.campo(`${qual}-comp`, `Comprimento da alça de ${qual === 'saida' ? 'saída' : 'entrada'} (metros)`, () => this.confirmarAlca(qual), 56),
-      this.campo(`${qual}-az`, `Azimute da alça de ${qual === 'saida' ? 'saída' : 'entrada'} (graus, 0 = norte, horário)`, () => this.confirmarAlca(qual), 50),
-      this.rotulo('m ·°')
+      campoComUnidadeHud(this.campo(`${qual}-comp`, `Comprimento da alça de ${qual === 'saida' ? 'saída' : 'entrada'} (metros)`, () => this.confirmarAlca(qual), 62), 'm'),
+      campoComUnidadeHud(this.campo(`${qual}-az`, `Azimute da alça de ${qual === 'saida' ? 'saída' : 'entrada'} (graus, 0 = norte, horário)`, () => this.confirmarAlca(qual), 58), '°')
     );
 
     const segmento = grupo(
       this.rotulo('Segmento →'),
-      this.botao('reto', 'Reto', 'Tira as alças do trecho que sai deste nó', () => this.acoes.endireitarSegmento()),
-      this.botao('curvo', 'Curvo', 'Dá alças ao trecho que sai deste nó', () => this.acoes.curvarSegmento())
+      segmentadoHud(
+        this.botao('reto', 'Reto', 'Tira as alças do trecho que sai deste nó', () => this.acoes.endireitarSegmento()),
+        this.botao('curvo', 'Curvo', 'Dá alças ao trecho que sai deste nó', () => this.acoes.curvarSegmento())
+      )
     );
 
     const arcos = grupo(
       this.rotulo('Raio'),
-      this.campo('raio', 'Raio em metros para o arco ou a concordância', () => undefined, 52),
-      this.botao('arco-esq', 'Arco ⟲', 'Troca o trecho que sai deste nó por um arco abaulado para a esquerda', () => this.pedirArco('esquerda')),
-      this.botao('arco-dir', 'Arco ⟳', 'Troca o trecho que sai deste nó por um arco abaulado para a direita', () => this.pedirArco('direita')),
-      this.botao('concordar', 'Concordar', 'Arredonda o canto deste nó com um arco tangente aos dois trechos (raio ao lado)', () => this.pedirConcordar())
+      campoComUnidadeHud(this.campo('raio', 'Raio em metros para o arco ou a concordância', () => undefined, 58), 'm'),
+      segmentadoHud(
+        this.botao('arco-esq', 'Arco ⟲', 'Troca o trecho que sai deste nó por um arco abaulado para a esquerda', () => this.pedirArco('esquerda')),
+        this.botao('arco-dir', 'Arco ⟳', 'Troca o trecho que sai deste nó por um arco abaulado para a direita', () => this.pedirArco('direita'))
+      ),
+      segmentadoHud(this.botao('concordar', 'Concordar', 'Arredonda o canto deste nó com um arco tangente aos dois trechos (raio ao lado)', () => this.pedirConcordar()))
     );
     this.campos.get('raio')!.value = String(RAIO_PADRAO_ARCO_M);
 
-    this.el.append(tipos, coords, alca('entrada', 'Alça ←'), alca('saida', 'Alça →'), segmento, arcos);
+    this.el.append(tipos, separadorHud(), coords, separadorHud(), alca('entrada', 'Alça ←'), alca('saida', 'Alça →'), separadorHud(), segmento, separadorHud(), arcos);
   }
 
   private confirmarCoordenada(): void {

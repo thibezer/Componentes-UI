@@ -93,3 +93,36 @@ export function ligarHoverHud(b: HTMLElement): void {
   b.addEventListener('mouseenter', () => { if (!(b as HTMLButtonElement).disabled) b.style.background = 'rgba(255,255,255,.08)'; });
   b.addEventListener('mouseleave', () => { if (b.getAttribute('aria-pressed') !== 'true') b.style.background = 'transparent'; });
 }
+
+/** Divisor vertical fino entre grupos de controles. */
+export function separadorHud(): HTMLElement {
+  const d = document.createElement('span');
+  d.setAttribute('aria-hidden', 'true');
+  d.style.cssText = `flex:none;align-self:center;width:1px;height:14px;margin:0 2px;background:${HUD_COR.borda}`;
+  return d;
+}
+
+/** Agrupa botões numa pílula segmentada (borda única, cantos só nas pontas). */
+export function segmentadoHud(...botoes: HTMLElement[]): HTMLElement {
+  const g = document.createElement('span');
+  g.style.cssText = `display:inline-flex;align-items:center;border:1px solid ${HUD_COR.borda};border-radius:5px;overflow:hidden;height:24px;box-sizing:border-box`;
+  botoes.forEach((b, i) => {
+    b.style.borderRadius = '0';
+    b.style.height = '22px';
+    if (i > 0) b.style.borderLeft = `1px solid ${HUD_COR.borda}`;
+  });
+  g.append(...botoes);
+  return g;
+}
+
+/** Campo com a unidade dentro, à direita (ex.: m, °). */
+export function campoComUnidadeHud(input: HTMLInputElement, unidade: string): HTMLElement {
+  const w = document.createElement('span');
+  w.style.cssText = 'position:relative;display:inline-flex;align-items:center';
+  input.style.paddingRight = '16px';
+  const u = document.createElement('span');
+  u.textContent = unidade;
+  u.style.cssText = `position:absolute;right:5px;font-size:10px;color:${HUD_COR.suave};pointer-events:none`;
+  w.append(input, u);
+  return w;
+}

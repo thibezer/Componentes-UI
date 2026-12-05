@@ -15,7 +15,7 @@ import {
   areaDaGeometria, distanciaMetros, extensaoDaGeometria, formatarArea, formatarExtensao
 } from './feature_metricas';
 import type { ResultadoSnap } from './feature_snap';
-import { CSS_BARRA_HUD, CSS_POSICAO_HUD, cssBotaoHud, ligarHoverHud } from './feature_hud';
+import { CSS_BARRA_HUD, CSS_POSICAO_HUD, cssBotaoHud, ligarHoverHud, separadorHud } from './feature_hud';
 
 /*
  * Editor visual de vértices (Leaflet): uma alça arrastável por vértice, alças-fantasma nos pontos
@@ -1048,7 +1048,7 @@ export class EditorVertices {
     const nosEl = campo('nos');
     const medidaEl = campo('medida');
     for (const e of [nosEl, medidaEl]) e.style.color = 'var(--cad-hud-suave,#888899)';
-    hud.append(titulo, nosEl, medidaEl, snap, dica, aviso);
+    hud.append(titulo, nosEl, medidaEl, snap, dica, aviso, separadorHud());
     hud.append(botao('desfazer', 'Desfazer', 'Desfazer o último gesto (Ctrl+Z)', () => this.desfazer()));
     hud.append(botao('refazer', 'Refazer', 'Refazer (Ctrl+Shift+Z ou Ctrl+Y)', () => this.refazer()));
     if (geom === 'LineString' || geom === 'Polygon') {
@@ -1058,6 +1058,7 @@ export class EditorVertices {
       hud.append(botao('suavizar-tudo', 'Suavizar', 'Suaviza todos os nós de canto (alças pela direção dos vizinhos)', () => this.suavizarTudo()));
       hud.append(botao('endireitar-tudo', 'Retas', 'Tira as alças de todos os nós (volta a poligonal)', () => this.endireitarTudo()));
     }
+    hud.append(separadorHud());
     hud.append(botao('cancelar', 'Cancelar', 'Descartar tudo o que foi alterado nesta edição', () => this.cancelar()));
     hud.append(botao('concluir', 'Concluir', 'Concluir a edição (Enter ou Esc)', () => this.parar(), true));
     if (geom === 'LineString' || geom === 'Polygon') {

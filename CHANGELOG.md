@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.31.5 — 2026-12-04
+
+> No app: `npm install @thibezer/ui-components-kit@2.31.5`.
+
+### Editor de vértices: painel do nó mais organizado
+
+- **Grupos com divisores** (Nó, Lat/Lon, alças, segmento, arco/raio) e botões segmentados para tipo de nó, Reto/Curvo e Arco.
+- **Unidades (`m`, `°`) dentro dos campos** e campos mais estreitos; divisores também na barra superior.
+
 ## 2.33.0 — 2026-12-04
 
 > No app: `npm install @thibezer/ui-components-kit@2.33.0`.
