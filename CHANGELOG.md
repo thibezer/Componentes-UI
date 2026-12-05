@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.39.0 — 2026-12-05
+
+> No app: `npm install @thibezer/ui-components-kit@2.39.0`.
+
+### Offset de círculo
+
+- **`offsetParalelo` aceita `Circle`:** devolve um círculo concêntrico (`esquerda` = raio menor, `direita` = maior, como no polígono). Se o raio zera, devolve `null`.
+- **Ferramenta de offset (`ui-canvas-cad`):** o círculo agora pode ser escolhido; lado e distância vêm da distância do cursor à circunferência, e a prévia/modo "através" funcionam.
+- No app, a feição criada pelo evento `cad-feicao-offset` traz `geometria.raioMetros` novo (e, em linha/polígono de Bézier, `geometria.curva`: guarde-a, senão o offset vira polilinha).
+
 ## 2.38.1 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.38.1`. A 2.38.0 não chegou ao npm: esta versão traz tudo dela (prévia do offset) mais as correções abaixo.
