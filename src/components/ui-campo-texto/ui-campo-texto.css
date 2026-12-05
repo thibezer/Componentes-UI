@@ -312,3 +312,14 @@
 :host([variante="underline"][label-flutuante][tem-icone-esquerda]) .ui-campo-texto__label:not(.ui-campo-texto__label--ativa) {
   left: 22px !important;
 }
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

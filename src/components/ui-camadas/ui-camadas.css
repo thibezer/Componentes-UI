@@ -983,7 +983,7 @@
   background: var(--ui-cor-botao-destrutivo-hover, #b71c1c);
   color: var(--ui-cor-botao-destrutivo-texto, #ffffff);
   border-color: var(--ui-cor-botao-destrutivo-hover, #b71c1c);
-  animation: pulseDanger 1.2s infinite;
+  animation: pulseDanger 1.2s 3;
 }
 
 @keyframes pulseDanger {
@@ -1541,4 +1541,15 @@
   content: '';
   position: absolute;
   inset: -4px -3px;
+}
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

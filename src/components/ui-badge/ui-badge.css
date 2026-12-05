@@ -191,3 +191,14 @@
   --ui-fundo-alerta-solido: linear-gradient(135deg, var(--ui-cor-texto-alerta, #ffb86c), color-mix(in srgb, var(--ui-cor-texto-alerta, #ffb86c) 75%, #b45309));
   --ui-fundo-info-solido: linear-gradient(135deg, var(--ui-cor-texto-info, #33b5ff), color-mix(in srgb, var(--ui-cor-texto-info, #33b5ff) 75%, #0369a1));
 }
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

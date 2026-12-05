@@ -113,9 +113,12 @@ export class UIToast extends UIAlerta {
 
   private retomarTimer = () => {
     if (!this.isPausado || this.tempoRestante <= 0) return;
+    // mouse saiu mas o foco continua dentro (ou o contrário): a barra (CSS :hover/:focus-within) segue pausada, o timer também
+    if (this.matches(':hover') || this.matches(':focus-within')) return;
     this.isPausado = false;
     this.progressoBarra.style.animationPlayState = 'running';
-    this.iniciarTimer(Math.max(this.tempoRestante, 300));
+    // sem piso artificial: o timer fecha junto com o fim da barra
+    this.iniciarTimer(this.tempoRestante);
   };
 
   private static obterContainer(posicao: string): HTMLElement {

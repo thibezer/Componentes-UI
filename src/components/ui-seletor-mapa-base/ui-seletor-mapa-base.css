@@ -428,3 +428,14 @@
   --ui-basemap-popover-fundo: var(--ui-gradiente-elevado);
 }
 
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

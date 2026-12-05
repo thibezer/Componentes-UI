@@ -94,6 +94,24 @@ export class UITextoEditavel extends FormAssociatedElement {
 
   disconnectedCallback() {
     this.listeners.cleanup();
+    this.cancelarFoco();
+  }
+
+  private _rafFoco: number | null = null;
+
+  /** Um único foco pendente por vez: o último pedido vence e nada roda depois de desconectar. */
+  private agendarFoco(fn: () => void): void {
+    this.cancelarFoco();
+    if (typeof requestAnimationFrame !== 'function') { fn(); return; }
+    this._rafFoco = requestAnimationFrame(() => {
+      this._rafFoco = null;
+      if (this.isConnected) fn();
+    });
+  }
+
+  private cancelarFoco(): void {
+    if (this._rafFoco !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._rafFoco);
+    this._rafFoco = null;
   }
 
   attributeChangedCallback(nome: string, _antigo: string | null, novo: string | null) {
@@ -149,7 +167,8 @@ export class UITextoEditavel extends FormAssociatedElement {
     this.container.setAttribute('data-modo', 'edicao');
 
     // Foco imediato com seleção de texto
-    requestAnimationFrame(() => {
+    this.agendarFoco(() => {
+      if (this._modo !== 'edicao') return;
       this.inputElement.focus();
       this.inputElement.select();
     });
@@ -204,7 +223,8 @@ export class UITextoEditavel extends FormAssociatedElement {
     this.syncState();
 
     // Devolve o foco para o botão de leitura
-    requestAnimationFrame(() => {
+    this.agendarFoco(() => {
+      if (this._modo !== 'leitura') return;
       this.botaoElement.focus();
     });
 
@@ -233,7 +253,8 @@ export class UITextoEditavel extends FormAssociatedElement {
     );
 
     // Devolve foco ao botão
-    requestAnimationFrame(() => {
+    this.agendarFoco(() => {
+      if (this._modo !== 'leitura') return;
       this.botaoElement.focus();
     });
 

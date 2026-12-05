@@ -132,3 +132,14 @@
 :host([gradient]:not([gradient="false"]):not([gradient="none"]):not([gradient="0"]):not([gradient="off"])) {
   --ui-fundo-card: var(--ui-gradiente-card);
 }
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

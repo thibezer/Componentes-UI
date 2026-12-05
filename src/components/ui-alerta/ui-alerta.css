@@ -264,13 +264,7 @@
   }
 }
 
-/* Refinamento progressivo de entrada com @starting-style */
-@starting-style {
-  :host(ui-toast) {
-    opacity: 0;
-    transform: translateY(12px) scale(0.96);
-  }
-}
+/* Entrada só pela animação ui-toast-slide (evita duas animações disputando transform) */
 /* Customização Squarecircles */
 :host(.squarecircle) .ui-alerta,
 :host(.squarecircles) .ui-alerta,
@@ -294,4 +288,15 @@
   --ui-fundo-erro: var(--ui-gradiente-erro);
   --ui-fundo-alerta: var(--ui-gradiente-alerta);
   --ui-fundo-info: var(--ui-gradiente-info);
+}
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -95,6 +95,8 @@ export class UIDrawer extends SafeHTMLElement {
         this._elementoGatilho = document.activeElement as HTMLElement;
       }
       setTimeout(() => {
+        // fechou ou saiu do DOM antes do foco inicial: não move o foco
+        if (!this.isConnected || !this.aberto) return;
         this._focables = obterElementosFocaveis(this.shadowRoot!, this);
         if (this._focables.length > 0) {
           this._focables[0].focus();
@@ -148,14 +150,7 @@ export class UIDrawer extends SafeHTMLElement {
           composed: true,
         })
       );
-      setTimeout(() => {
-        this._focables = obterElementosFocaveis(this.shadowRoot!, this);
-        if (this._focables.length > 0) {
-          this._focables[0].focus();
-        } else {
-          this.painelElement.focus();
-        }
-      }, 0);
+      // o foco inicial é agendado uma única vez por attributeChangedCallback (aberto = true)
     }
   }
 

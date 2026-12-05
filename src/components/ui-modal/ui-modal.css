@@ -17,7 +17,8 @@
   z-index: calc(var(--ui-z-modal, 1000) - 1);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  /* allow-discrete: o display só some depois do fade (navegadores sem suporte caem no corte seco) */
+  transition: opacity 0.25s ease, display 0.25s allow-discrete;
 }
 
 :host([aberto]) .ui-modal__backdrop,
@@ -249,4 +250,15 @@
 :host([gradiente]:not([gradiente="false"]):not([gradiente="none"]):not([gradiente="0"]):not([gradiente="off"])),
 :host([gradient]:not([gradient="false"]):not([gradient="none"]):not([gradient="0"]):not([gradient="off"])) {
   --ui-fundo-card: var(--ui-gradiente-card);
+}
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -290,3 +290,18 @@
     filter: brightness(1.06);
   }
 }
+
+/* Acessibilidade: sem transições; o spinner continua (é feedback de carregamento), só mais lento */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    transition: none !important;
+  }
+  :host *::before,
+  :host *::after,
+  :host * {
+    animation-duration: 2.4s !important;
+  }
+}

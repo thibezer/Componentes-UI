@@ -141,3 +141,14 @@
   --ui-fundo-elevado: var(--ui-gradiente-elevado);
   --ui-fundo-primario: var(--ui-gradiente-primario);
 }
+
+/* Acessibilidade: redução de movimento (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
