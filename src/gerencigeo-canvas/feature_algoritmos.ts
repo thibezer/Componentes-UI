@@ -411,11 +411,17 @@ function offsetParaleloXY(bruto: XY[], dist: number, lado: LadoOffset, fechado: 
  * - Linha: paralela do `lado` do sentido do traçado (em coordenadas geográficas, indo a leste a esquerda é o norte).
  * - Polígono (sem furos): anel deslocado; independe do sentido do anel: `esquerda` = para dentro, `direita` = para fora.
  *   Devolve `null` se o recuo consome a feição (alguma aresta do anel novo inverte o sentido).
- * - Ponto, círculo, texto e multilinha: `null`.
+ * - Círculo: círculo concêntrico (`esquerda` = raio menor, `direita` = maior); `null` se o raio zera.
+ * - Ponto, texto e multilinha: `null`.
  * Aproximação por interseção de cantos: boa para distâncias pequenas frente à feição.
  */
 export function offsetParalelo(g: GeometriaFeicao, distancia: number, lado: LadoOffset, espaco: Espaco = ESPACO_GEOGRAFICO): GeometriaFeicao | null {
   if (!Number.isFinite(distancia) || distancia <= 0) return null;
+  if (g.tipo === 'Circle') {
+    // círculo concêntrico: `esquerda` = para dentro (raio menor), `direita` = para fora, como no polígono
+    const raio = g.raioMetros + (lado === 'esquerda' ? -distancia : distancia);
+    return Number.isFinite(raio) && Number.isFinite(g.raioMetros) && raio > 0 ? { ...g, raioMetros: raio } : null;
+  }
   const nos = nosDaGeometria(g);
   if (nos && temAlcas(nos) && (g.tipo === 'LineString' || g.tipo === 'Polygon')) {
     // curva de Bézier: o offset continua sendo curva (nós com alças), não uma polilinha

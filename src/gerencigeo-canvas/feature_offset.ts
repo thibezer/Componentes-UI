@@ -11,6 +11,7 @@ import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 
 /** Linha simples (não multilinha) ou polígono de um anel só: o que o offset sabe deslocar. */
 export function aceitaOffset(g: GeometriaFeicao): boolean {
+  if (g.tipo === 'Circle') return Number.isFinite(g.raioMetros) && g.raioMetros > 0 && g.centro.every(Number.isFinite);
   if (g.tipo === 'LineString') return g.coordenadas.length >= 2 && !ehMultilinha(g);
   if (g.tipo === 'Polygon') return g.aneis.length === 1 && g.aneis[0].length >= 3;
   return false;
@@ -48,6 +49,11 @@ function maisProximo(pts: XY[], p: XY, fechado: boolean): { dist: number; cruzad
  */
 export function ladoEDistancia(g: GeometriaFeicao, cursor: LatLonPar, espaco: Espaco = ESPACO_GEOGRAFICO): { lado: LadoOffset; distancia: number } | null {
   if (!aceitaOffset(g) || !Number.isFinite(cursor[0]) || !Number.isFinite(cursor[1])) return null;
+  if (g.tipo === 'Circle') {
+    const d = espaco.distancia(g.centro, cursor);
+    const dif = d - g.raioMetros;
+    return Number.isFinite(dif) && Math.abs(dif) > 1e-9 ? { lado: dif < 0 ? 'esquerda' : 'direita', distancia: Math.abs(dif) } : null;
+  }
   const coords = g.tipo === 'LineString' ? g.coordenadas : g.tipo === 'Polygon' ? g.aneis[0] : [];
   const pl = espaco.planoLocal(coords[0]);
   const pts = coords.map((c) => pl.paraXY(c));
