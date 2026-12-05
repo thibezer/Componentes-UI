@@ -103,6 +103,17 @@ export function pontoDaBordaDoCirculo(centro: LatLonPar, raioMetros: number, esp
   return espaco.pontoDaBorda(centro, raioMetros);
 }
 
+/** As 4 alças da borda do círculo, na ordem leste, norte, oeste, sul (a de leste é a de `pontoDaBordaDoCirculo`). */
+export function pontosDaBordaDoCirculo(centro: LatLonPar, raioMetros: number, espaco: Espaco = ESPACO_GEOGRAFICO): LatLonPar[] {
+  const norte = espaco.tipo === 'plano' ? -raioMetros : raioMetros;
+  return [
+    pontoDaBordaDoCirculo(centro, raioMetros, espaco),
+    espaco.deslocar(centro, 0, norte),
+    espaco.deslocar(centro, -raioMetros, 0),
+    espaco.deslocar(centro, 0, -norte)
+  ];
+}
+
 /** Pontos que o editor mostra como alças: os nós da curva ou, sem curva, os vértices. Círculo: centro e borda. */
 export function pontosDe(g: GeometriaFeicao, espaco: Espaco = ESPACO_GEOGRAFICO): LatLonPar[] {
   if (g.tipo === 'Circle') return [g.centro, pontoDaBordaDoCirculo(g.centro, g.raioMetros, espaco)];

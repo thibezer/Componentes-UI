@@ -70,7 +70,7 @@ describe('alça de Bézier não inicia caixa de seleção', () => {
 });
 
 describe('popup do círculo', () => {
-  it('oferece o botão de edição e ele inicia a edição de centro e borda', () => {
+  it('oferece o botão de edição e ele inicia a edição de centro e as 4 alças da borda', () => {
     const { g } = novo();
     g.definirFeicoes('c', [{ id: 'r', geometria: { tipo: 'Circle', centro: [-23.505, -46.595], raioMetros: 80 } }]);
     g.selecionarFeicoes([{ camadaId: 'c', id: 'r' }]);
@@ -79,7 +79,7 @@ describe('popup do círculo', () => {
     expect(botao.textContent).toBe('Editar');
     botao.click();
     expect(g.editando).toBe(true);
-    expect(document.querySelectorAll('.cad-vertex-handle')).toHaveLength(2);
+    expect(document.querySelectorAll('.cad-vertex-handle')).toHaveLength(5);
   });
 
   it('o texto continua sem botão de edição', () => {

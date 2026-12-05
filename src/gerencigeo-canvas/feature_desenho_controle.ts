@@ -1,7 +1,8 @@
 import L from 'leaflet';
 import { focoEmCampoDeTexto, focoEmControleAcionavel } from '../core/alvo-digitavel';
 import type { GeometriaFeicao, LatLonPar } from './feature_types';
-import { SessaoDesenho, entradaDaAncora, type Ferramenta, type QualAlcaCaneta } from './feature_desenho';
+import { SessaoDesenho, entradaDaAncora, type Ferramenta, type QualAlcaCaneta, type ResultadoClique } from './feature_desenho';
+import type { CampoEntrada } from './feature_entrada_valores';
 import {
   areaDaGeometria, comprimentoMetros, extensaoDaGeometria, formatarArea, formatarExtensao, distanciaMetros
 } from './feature_metricas';
@@ -36,6 +37,25 @@ export interface InfoMedicao {
   perimetroM?: number;
 }
 
+/**
+ * Estado da entrada de valores digitados (comprimento, ângulo, largura, raio...) da figura em andamento. Quem quiser
+ * desenhar o campo (modal, caixinha junto do cursor) usa `posicaoPx` (px do container do mapa) e devolve os valores com
+ * `definirValores`/`confirmarValores` do controle.
+ */
+export interface EstadoEntradaValores {
+  ferramenta: Ferramenta;
+  /** Campos digitáveis agora; vazio = nada a digitar (ferramenta sem entrada numérica ou ainda sem o primeiro ponto). */
+  campos: CampoEntrada[];
+  /** Ponto de partida das medidas (último vértice, centro ou 1º canto). */
+  ancora: LatLonPar | null;
+  /** Posição efetiva do próximo ponto (já com os valores digitados). */
+  cursor: LatLonPar | null;
+  /** O `cursor` em px no container do mapa, para posicionar um campo junto dele. */
+  posicaoPx: { x: number; y: number } | null;
+  /** Há valor digitado travando o próximo ponto. */
+  ativa: boolean;
+}
+
 export interface DependenciasDesenho {
   map: L.Map;
   buscarSnap: (coord: LatLonPar) => ResultadoSnap | null;
@@ -52,6 +72,14 @@ export interface DependenciasDesenho {
    * do texto (ex.: abriu um modal) e o campo inline não deve aparecer.
    */
   aoSolicitarTexto?: (coord: LatLonPar) => boolean;
+  /** A cada mudança da figura em andamento enquanto há campos digitáveis (e uma vez, vazio, quando deixam de existir). */
+  aoEntradaValores?: (estado: EstadoEntradaValores) => void;
+  /**
+   * O usuário começou a digitar um número (tecla de dígito) numa ferramenta com campos. Devolver `true` significa que o
+   * consumidor assumiu a entrada (modal próprio, campo junto do cursor): o painel padrão do HUD não abre e o consumidor
+   * chama `definirValores`/`confirmarValores`/`cancelarEntrada`.
+   */
+  aoSolicitarEntrada?: (estado: EstadoEntradaValores, primeiraTecla: string) => boolean;
 }
 
 const NOME: Record<Ferramenta, string> = {
@@ -86,6 +114,11 @@ export class ControleDesenho {
   private arrastando: { i: number; qual: QualAlcaCaneta } | null = null;
   private ultimoClique: { x: number; y: number; t: number } | null = null;
   private avisoTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Painel padrão de valores no HUD (só existe depois que o usuário digita um número e o consumidor não assume). */
+  private painelEntrada: HTMLElement | null = null;
+  private nosDoPainel = 0;
+  private emitiuEntrada = false;
+  private emitindoEntrada = false;
 
   constructor(private dep: DependenciasDesenho) {}
 
@@ -171,6 +204,8 @@ export class ControleDesenho {
     this.hud?.remove();
     this.hud = null;
     this.campoTexto = null;
+    this.painelEntrada = null;
+    this.emitiuEntrada = false;
     this.sessao = null;
     this.arrastando = null;
     this.ultimoClique = null;
@@ -217,7 +252,7 @@ export class ControleDesenho {
 
     const r = s.clicar(coord);
     if (r.concluida) {
-      if (r.concluida.tipo === 'Text') this.pedirTexto(coord);
+      if (r.concluida.tipo === 'Text') this.pedirTexto(r.concluida.coordenada);
       else this.finalizar(r.concluida);
       return;
     }
@@ -298,16 +333,23 @@ export class ControleDesenho {
     if (e.key === 'Escape') {
       if (digitando && !this.campoTexto) return;
       if (this.campoTexto) this.cancelarTexto();
+      else if (this.painelEntrada || s.temValores) this.cancelarEntrada();
       else if (s.nos > 0) this.reiniciar();
       else this.desativar();
       e.preventDefault();
       return;
     }
     if (digitando) return;
+    if (!this.campoTexto && !e.ctrlKey && !e.metaKey && !e.altKey && /^[0-9.,-]$/.test(e.key) && s.camposEntrada().length > 0) {
+      this.solicitarEntrada(e.key);
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Enter') {
       // com o foco num botão (barra de ferramentas, "Sair" do HUD), o Enter é do botão
       if (focoEmControleAcionavel(e)) return;
-      this.concluir();
+      if (s.temValores) this.confirmarValores();
+      else this.concluir();
       e.preventDefault();
     } else if (e.key === 'Backspace' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')) {
       if (s.desfazer()) this.atualizar();
@@ -357,6 +399,7 @@ export class ControleDesenho {
   private reiniciar(): void {
     const f = this.sessao?.ferramenta;
     if (!f) return;
+    this.fecharPainelEntrada();
     this.sessao = new SessaoDesenho(f, this.fechar);
     this.ultimoClique = null;
     this.arrastando = null;
@@ -368,6 +411,7 @@ export class ControleDesenho {
     const medicao = f === 'medir-distancia' || f === 'medir-area' ? this.mostrarMedicao(g, f) : null;
     // começa outra sessão da mesma ferramenta ANTES de avisar: quem escuta pode desativar ou trocar de ferramenta,
     // e nada do que roda depois pode ressuscitar a sessão
+    this.fecharPainelEntrada();
     this.sessao = new SessaoDesenho(f, this.fechar);
     this.ultimoClique = null;
     this.atualizar();
@@ -437,6 +481,157 @@ export class ControleDesenho {
       this.marcas.addLayer(L.circleMarker(p, { pane: PANE, radius: 4, color: '#111', weight: 1, fillColor: COR, fillOpacity: 1, interactive: false }));
     }
     this.atualizarHud(g);
+    this.atualizarEntrada();
+  }
+
+  // ---- valores digitados ----
+
+  /** Campos digitáveis agora (vazio sem ferramenta, sem o primeiro ponto ou em ferramenta sem entrada numérica). */
+  public camposEntrada(): CampoEntrada[] {
+    return this.sessao?.camposEntrada() ?? [];
+  }
+
+  public estadoEntrada(): EstadoEntradaValores | null {
+    const s = this.sessao;
+    if (!s) return null;
+    const cursor = s.cursor;
+    let posicaoPx: EstadoEntradaValores['posicaoPx'] = null;
+    if (cursor) {
+      const p = this.dep.map.latLngToContainerPoint(cursor);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y)) posicaoPx = { x: p.x, y: p.y };
+    }
+    return { ferramenta: s.ferramenta, campos: s.camposEntrada(), ancora: s.ancoraEntrada, cursor, posicaoPx, ativa: s.temValores };
+  }
+
+  /** Trava valores no próximo ponto (merge; `null` solta o campo). Devolve os campos já atualizados. */
+  public definirValores(valores: unknown): CampoEntrada[] {
+    const s = this.sessao;
+    if (!s) return [];
+    const campos = s.definirValores(valores);
+    this.atualizar();
+    return campos;
+  }
+
+  /** Coloca o ponto dos valores digitados. Devolve se algo foi colocado (ponto novo ou figura pronta). */
+  public confirmarValores(): boolean {
+    const s = this.sessao;
+    if (!s || s.camposEntrada().length === 0) return false;
+    const antes = s.nos;
+    const r = s.confirmarValores();
+    this.aplicarResultado(r);
+    return !!r.concluida || this.sessao !== s || s.nos !== antes;
+  }
+
+  /** Solta os valores digitados e fecha o painel padrão, se aberto. A figura em andamento continua. */
+  public cancelarEntrada(): void {
+    this.fecharPainelEntrada();
+    this.sessao?.limparValores();
+    this.atualizar();
+  }
+
+  private solicitarEntrada(tecla: string): void {
+    const estado = this.estadoEntrada();
+    if (!estado || estado.campos.length === 0) return;
+    if (this.painelEntrada) {
+      this.painelEntrada.querySelector('input')?.focus();
+      return;
+    }
+    let assumiu = false;
+    try {
+      assumiu = this.dep.aoSolicitarEntrada?.(estado, tecla) === true;
+    } catch {
+      assumiu = false;
+    }
+    if (assumiu || !this.sessao) return;
+    this.abrirPainelEntrada(tecla);
+  }
+
+  private abrirPainelEntrada(tecla: string): void {
+    const s = this.sessao;
+    if (!s || !this.hud) return;
+    const painel = document.createElement('span');
+    painel.dataset.campo = 'entrada';
+    painel.style.cssText = 'display:inline-flex;gap:8px;align-items:center';
+    for (const c of s.camposEntrada()) {
+      const rotulo = document.createElement('label');
+      rotulo.style.cssText = 'display:inline-flex;gap:4px;align-items:center';
+      rotulo.append(`${c.rotulo} (${c.unidade})`);
+      const campo = document.createElement('input');
+      campo.type = 'text';
+      campo.inputMode = 'decimal';
+      campo.size = 7;
+      campo.dataset.id = c.id;
+      campo.style.cssText = 'padding:2px 4px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#fff;width:70px';
+      campo.addEventListener('keydown', (ev) => {
+        ev.stopPropagation(); // nada do que se digita aqui é atalho da ferramenta
+        if (ev.key === 'Enter') {
+          this.confirmarValores();
+          ev.preventDefault();
+        } else if (ev.key === 'Escape') {
+          this.cancelarEntrada();
+          ev.preventDefault();
+        }
+      });
+      campo.addEventListener('input', () => this.lerPainelEntrada());
+      rotulo.append(campo);
+      painel.append(rotulo);
+    }
+    this.hud.insertBefore(painel, this.hud.querySelector('[data-campo="dica"]'));
+    this.painelEntrada = painel;
+    this.nosDoPainel = s.nos;
+    const primeiro = painel.querySelector('input');
+    if (primeiro) {
+      primeiro.value = tecla;
+      primeiro.focus();
+      this.lerPainelEntrada();
+    }
+  }
+
+  /** Passa o que está nos campos do painel para a sessão (vazio ou inválido solta o campo). */
+  private lerPainelEntrada(): void {
+    if (!this.painelEntrada) return;
+    const valores: Record<string, number | null> = {};
+    this.painelEntrada.querySelectorAll('input').forEach((campo) => {
+      const txt = campo.value.trim().replace(',', '.');
+      const n = txt === '' ? NaN : Number(txt);
+      valores[campo.dataset.id ?? ''] = Number.isFinite(n) ? n : null;
+    });
+    this.definirValores(valores);
+  }
+
+  private fecharPainelEntrada(): void {
+    this.painelEntrada?.remove();
+    this.painelEntrada = null;
+  }
+
+  /** Avisa o consumidor e mantém o painel padrão em dia com o cursor (campos não digitados mostram o valor medido). */
+  private atualizarEntrada(): void {
+    const s = this.sessao;
+    if (!s) return;
+    if (this.painelEntrada && s.nos !== this.nosDoPainel) this.fecharPainelEntrada();
+    const painel = this.painelEntrada;
+    const notificar = this.dep.aoEntradaValores && !this.emitindoEntrada;
+    if (!painel && !notificar) return;
+    const estado = this.estadoEntrada();
+    if (!estado) return;
+    if (painel) {
+      for (const c of estado.campos) {
+        const campo = painel.querySelector<HTMLInputElement>(`input[data-id="${c.id}"]`);
+        if (!campo || c.fixo || campo === document.activeElement) continue;
+        campo.placeholder = c.valor === null ? '' : String(Number(c.valor.toFixed(3)));
+      }
+    }
+    const tem = estado.campos.length > 0;
+    if (!notificar || (!tem && !this.emitiuEntrada)) return;
+    this.emitiuEntrada = tem;
+    this.emitindoEntrada = true; // o consumidor pode chamar definirValores dentro do aviso: sem recursão
+    try {
+      this.dep.aoEntradaValores?.(estado);
+    } catch {
+      /* um ouvinte com defeito não derruba o desenho */
+    } finally {
+      this.emitindoEntrada = false;
+    }
   }
 
   private desenharGeometria(g: GeometriaFeicao, provisoria: boolean): L.Layer {
@@ -587,10 +782,16 @@ export class ControleDesenho {
   public clicarEm(coord: LatLonPar): void {
     const s = this.sessao;
     if (!s) return;
-    const r = s.clicar(coord);
+    this.aplicarResultado(s.clicar(coord));
+  }
+
+  private aplicarResultado(r: ResultadoClique): void {
     if (r.concluida) {
-      if (r.concluida.tipo === 'Text') this.pedirTexto(coord);
-      else this.finalizar(r.concluida);
+      if (r.concluida.tipo === 'Text') {
+        this.pedirTexto(r.concluida.coordenada);
+      } else {
+        this.finalizar(r.concluida);
+      }
     } else {
       this.atualizar();
       if (r.aviso) this.avisar(r.aviso);

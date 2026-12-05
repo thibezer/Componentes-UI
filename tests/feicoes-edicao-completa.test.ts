@@ -8,6 +8,7 @@ import { ControleSnap } from '../src/components/ui-canvas-cad/cad-snap';
 import { PonteiroFeicoes } from '../src/components/ui-canvas-cad/cad-feicoes-ponteiro';
 import { CanvasLayerManager } from '../src/gerencigeo-canvas/layer_manager';
 import { SessaoDesenho } from '../src/gerencigeo-canvas/feature_desenho';
+import { distanciaMetros } from '../src/gerencigeo-canvas/feature_metricas';
 import { barraPedeEdicao } from '../src/components/ui-canvas-cad/cad-ferramentas-barra';
 import type { ControleDesenho } from '../src/gerencigeo-canvas/feature_desenho_controle';
 import type { Feicao, LatLonPar } from '../src/gerencigeo-canvas/feature_types';
@@ -338,6 +339,60 @@ describe('círculo: a alça da borda fica onde foi solta', () => {
     expect(b[0] - c[0]).toBeCloseTo(antesB[0] - antesC[0], 9);
     expect(b[1] - c[1]).toBeCloseTo(antesB[1] - antesC[1], 9);
     expect((g.obterFeicoes('c')[0].geometria as { raioMetros: number }).raioMetros).toBeCloseTo(80, 0);
+  });
+});
+
+describe('círculo: 4 alças nos quadrantes', () => {
+  const dist = (a: LatLonPar, b: LatLonPar) => distanciaMetros(a, b);
+  const criar = () => {
+    const { g } = novo();
+    g.definirFeicoes('c', [{ id: 'r', geometria: { tipo: 'Circle', centro: [-23.505, -46.595], raioMetros: 80 } }]);
+    g.iniciarEdicao('c', 'r');
+    return { g, ed: editorDe(g) };
+  };
+
+  it('mostra centro + 4 alças da borda, todas a 80 m do centro', () => {
+    const { ed } = criar();
+    const v = ed.vertices();
+    expect(v).toHaveLength(5);
+    for (const b of v.slice(1)) expect(dist(v[0], b)).toBeCloseTo(80, 0);
+    expect(v[2][0]).toBeGreaterThan(v[0][0]); // norte
+    expect(v[3][1]).toBeLessThan(v[0][1]); // oeste
+    expect(v[4][0]).toBeLessThan(v[0][0]); // sul
+  });
+
+  it('arrastar qualquer alça (norte, oeste, sul) muda o raio e as outras acompanham', () => {
+    for (const i of [2, 3, 4]) {
+      const { g, ed } = criar();
+      const c = ed.vertices()[0];
+      const alvo: LatLonPar = i === 3 ? [c[0], c[1] - 0.0009] : i === 2 ? [c[0] + 0.0009, c[1]] : [c[0] - 0.0009, c[1]];
+      ed.arrastarPara(i, alvo);
+      const v = ed.vertices();
+      expect(v[i]).toEqual(alvo);
+      const raio = (g.obterFeicoes('c')[0].geometria as { raioMetros: number }).raioMetros;
+      expect(raio).toBeGreaterThan(90);
+      for (const b of v.slice(1)) expect(dist(v[0], b)).toBeCloseTo(raio, 0);
+    }
+  });
+
+  it('mover o centro leva as 4 alças e não muda o raio', () => {
+    const { g, ed } = criar();
+    const [c0, ...b0] = ed.vertices();
+    ed.arrastarPara(0, [c0[0] + 0.001, c0[1] + 0.001]);
+    const [c, ...b] = ed.vertices();
+    b.forEach((p, k) => {
+      expect(p[0] - c[0]).toBeCloseTo(b0[k][0] - c0[0], 9);
+      expect(p[1] - c[1]).toBeCloseTo(b0[k][1] - c0[1], 9);
+    });
+    expect((g.obterFeicoes('c')[0].geometria as { raioMetros: number }).raioMetros).toBeCloseTo(80, 0);
+  });
+
+  it('alça solta em cima do centro respeita o raio mínimo e nada vira NaN', () => {
+    const { g, ed } = criar();
+    const c = ed.vertices()[0];
+    ed.arrastarPara(2, [c[0], c[1]]);
+    expect((g.obterFeicoes('c')[0].geometria as { raioMetros: number }).raioMetros).toBeGreaterThanOrEqual(0.5);
+    for (const p of ed.vertices()) expect(Number.isFinite(p[0] + p[1])).toBe(true);
   });
 });
 

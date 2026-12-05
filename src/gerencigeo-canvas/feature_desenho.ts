@@ -3,6 +3,10 @@ import { amostrarCurva, espelhoDaAlca, temAlcas } from './feature_curvas';
 import { gerarElipse, gerarEstrela, gerarPoligonoRegular } from './feature_formas';
 import type { Espaco } from './espaco/espaco_tipos';
 import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
+import {
+  descreverCampos, idsCamposDaFerramenta, pontoPorValores, sanearValores,
+  type CampoEntrada, type IdCampoEntrada, type ValoresEntrada
+} from './feature_entrada_valores';
 
 /*
  * Máquina de estados das ferramentas de desenho (pura, sem Leaflet). A camada visual
@@ -103,6 +107,10 @@ export class SessaoDesenho {
   public readonly pontos: LatLonPar[] = [];
   public cursor: LatLonPar | null = null;
   public readonly ancoras: AncoraBezier[] = [];
+  /** Valores digitados que travam o próximo ponto (o resto segue o cursor); ver `definirValores`. */
+  private fixos: ValoresEntrada = {};
+  /** Última posição do mouse, sem a influência dos valores digitados. */
+  private cursorBruto: LatLonPar | null = null;
   private readonly espaco: Espaco;
   private readonly raioMinimo: number;
   private readonly lados: number;
@@ -159,10 +167,84 @@ export class SessaoDesenho {
   }
 
   public mover(c: LatLonPar): void {
-    this.cursor = c;
+    this.cursorBruto = c;
+    this.cursor = this.comFixos(c);
+  }
+
+  // ---- valores digitados ----
+
+  /** Ponto de referência das medidas digitadas: o último vértice/âncora (ou o centro/1º canto). `null` antes do primeiro ponto (aí se digita `x`/`y`). */
+  public get ancoraEntrada(): LatLonPar | null {
+    return (this.ferramenta === 'caneta' ? this.ancoras[this.ancoras.length - 1]?.ponto : this.pontos[this.pontos.length - 1]) ?? null;
+  }
+
+  private get idsEntrada(): readonly IdCampoEntrada[] {
+    return idsCamposDaFerramenta(this.ferramenta, !!this.ancoraEntrada);
+  }
+
+  /** Há valor digitado travando o próximo ponto? */
+  public get temValores(): boolean {
+    return Object.keys(this.fixos).length > 0;
+  }
+
+  /** Campos que dá para digitar agora (vazio sem ponto de partida ou em ferramenta sem entrada numérica). */
+  public camposEntrada(): CampoEntrada[] {
+    return descreverCampos(this.espaco, this.ferramenta, this.ancoraEntrada, this.cursor, this.fixos);
+  }
+
+  /**
+   * Trava valores no próximo ponto. Faz *merge*: `null`/`undefined` solta o campo (volta a seguir o cursor); ids inválidos,
+   * não finitos e negativos onde não cabem são ignorados. Atualiza o cursor/prévia e devolve os campos.
+   */
+  public definirValores(valores: unknown): CampoEntrada[] {
+    const ids = this.idsEntrada;
+    if (ids.length === 0) return [];
+    const novos = sanearValores(ids, valores, this.espaco);
+    const proximos: ValoresEntrada = { ...this.fixos, ...novos };
+    if (valores && typeof valores === 'object') {
+      for (const id of ids) {
+        const v = (valores as Record<string, unknown>)[id];
+        if (v === null || v === undefined) delete proximos[id];
+      }
+    }
+    this.fixos = proximos;
+    this.cursor = this.comFixos(this.cursorBruto);
+    return this.camposEntrada();
+  }
+
+  /** Solta todos os valores digitados (o próximo ponto volta a seguir o cursor). */
+  public limparValores(): void {
+    if (!this.temValores) return;
+    this.fixos = {};
+    this.cursor = this.cursorBruto;
+  }
+
+  /** Coloca o ponto dos valores digitados (o que não foi digitado vem do cursor). Sem ponto de partida, não faz nada. */
+  public confirmarValores(): ResultadoClique {
+    if (this.idsEntrada.length === 0) return {};
+    const p = this.comFixos(this.cursorBruto ?? this.ancoraEntrada ?? [0, 0]);
+    return p ? this.clicar(p) : {};
+  }
+
+  /** O ponto com os valores digitados aplicados; sem valores (ou sem ponto de partida), o próprio `c`. */
+  private comFixos(c: LatLonPar | null): LatLonPar | null {
+    const ancora = this.ancoraEntrada;
+    if (!this.temValores) return c;
+    return pontoPorValores(this.espaco, this.ferramenta, ancora, c, this.fixos) ?? c;
   }
 
   public clicar(c: LatLonPar): ResultadoClique {
+    const antes = this.nos;
+    const r = this.clicarPonto(this.comFixos(c) ?? c);
+    // ponto colocado ou figura pronta: os valores digitados eram deste passo. Em aviso (recusa) ficam, para corrigir.
+    if (r.concluida || this.nos !== antes) {
+      this.fixos = {};
+      this.cursor = this.cursorBruto;
+    }
+    return r;
+  }
+
+  private clicarPonto(c: LatLonPar): ResultadoClique {
     switch (this.ferramenta) {
       case 'ponto':
         return { concluida: { tipo: 'Point', coordenada: c } };
@@ -250,6 +332,8 @@ export class SessaoDesenho {
     const lista = this.ferramenta === 'caneta' ? this.ancoras : this.pontos;
     if (lista.length === 0) return false;
     lista.pop();
+    this.fixos = {};
+    this.cursor = this.cursorBruto;
     return true;
   }
 

@@ -30,6 +30,7 @@ import { lerPontosSelecionados, gravarPontosSelecionados } from './cad-selecao-p
 import { GerenciadorFeicoes, OpcoesCamadaFeicoes, OpcoesLote, LoteFeicoes, ResultadoLote, ResultadoFeicoes, ResultadoEdicao, ResultadoFerramenta } from './cad-feicoes';
 import { BarraFerramentas, interpretarFerramentas, barraPedeEdicao } from './cad-ferramentas-barra';
 import type { EstiloFeicao } from '../../gerencigeo-canvas/feature_types';
+import type { CampoEntrada, IdCampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
 import type { Feicao } from '../../gerencigeo-canvas/feature_types';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
@@ -681,6 +682,18 @@ export class UICanvasCAD extends SafeHTMLElement {
   public get nosDesenho(): number { return this.feicoes.nosDesenho; }
   /** Desfaz o último vértice da figura em andamento; devolve se havia algo a desfazer. */
   public desfazerVerticeDesenho(): boolean { return this.feicoes.desfazerVerticeDesenho(); }
+  /**
+   * Valores digitáveis da figura em andamento: `comprimento`/`ângulo` (linha, polígono, caneta), `largura`/`altura`
+   * (retângulo), `raio` (círculo, polígono regular, estrela), `raioX`/`raioY` (elipse). Vazio antes do primeiro ponto.
+   * Ver os eventos `cad-entrada-valores` e `cad-entrada-valores-solicitada` (docs/canvas-cad-eventos.md).
+   */
+  public camposEntradaDesenho(): CampoEntrada[] { return this.feicoes.camposEntradaDesenho(); }
+  /** Trava valores no próximo ponto (ex.: `{ raio: 12.5 }`); `null` solta o campo. Devolve os campos atualizados. */
+  public definirValoresDesenho(valores: Partial<Record<IdCampoEntrada, number | null>>): CampoEntrada[] { return this.feicoes.definirValoresDesenho(valores); }
+  /** Coloca o ponto dos valores digitados (o que não foi digitado vem do cursor); devolve se algo foi colocado. */
+  public confirmarValoresDesenho(): boolean { return this.feicoes.confirmarValoresDesenho(); }
+  /** Solta os valores digitados; a figura em andamento continua. */
+  public cancelarValoresDesenho(): void { this.feicoes.cancelarValoresDesenho(); }
   /** Desliga a tecla S do snap para quem já trata a tecla; o botão e `definirSnap` seguem funcionando. */
   public definirAtalhoSnap(ligado: boolean): void { this.feicoes.definirAtalhoSnap(ligado); }
   public gerarBuffer(camadaId: string, id: string, metros: number, opcoes?: { camadaDestino?: string; id?: string }): Feicao | null { return this.feicoes.gerarBuffer(camadaId, id, metros, opcoes); }

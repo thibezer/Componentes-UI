@@ -1,8 +1,10 @@
 import L from 'leaflet';
 import { focoEmCampoDeTexto, focoEmControleAcionavel } from '../core/alvo-digitavel';
 import type { Feicao, GeometriaFeicao, LatLonPar } from './feature_types';
+import { deslocamentoDoPonto } from './feature_entrada_valores';
+import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 import {
-  alcaLatente, alternarSuavidade, comPontos, MAX_NOS_COM_ALCA_LATENTE, inserirPonto, minimoVertices, moverAlca, nosDe, nosOuVertices, pontoMedioDoSegmento, pontosDe,
+  alcaLatente, alternarSuavidade, comPontos, MAX_NOS_COM_ALCA_LATENTE, inserirPonto, minimoVertices, moverAlca, nosDe, nosOuVertices, pontoMedioDoSegmento, pontosDe, pontosDaBordaDoCirculo, RAIO_MINIMO_EDICAO_CIRCULO_M,
   segmentosDoEditor, type QualAlca
 } from './feature_edicao_ops';
 import {
@@ -127,7 +129,7 @@ export class EditorVertices {
     this.historico = [];
     this.refeitos = [];
     this.selecionado = null;
-    this.pts = pontosDe(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
+    this.pts = this.pontosDoEditor(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
     this.retangulo = this.detectarRetangulo();
     const map = this.dep.map;
     if (!map.getPane(PANE_EDICAO)) {
@@ -194,7 +196,7 @@ export class EditorVertices {
       this.feicaoAtual = f;
       this.base = f;
       if (!(this.ehCirculo && this.circuloCompativel(f))) {
-        this.pts = pontosDe(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
+        this.pts = this.pontosDoEditor(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
       }
       this.retangulo = this.detectarRetangulo();
       this.reconstruir();
@@ -221,7 +223,7 @@ export class EditorVertices {
     this.historico = [];
     this.refeitos = [];
     this.selecionado = null;
-    this.pts = pontosDe(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
+    this.pts = this.pontosDoEditor(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
     this.retangulo = this.detectarRetangulo();
     this.reconstruir();
   }
@@ -257,6 +259,12 @@ export class EditorVertices {
     const horizontalPrimeiro = a[0] === b[0] && b[1] === c[1] && c[0] === d[0] && d[1] === a[1];
     const verticalPrimeiro = a[1] === b[1] && b[0] === c[0] && c[1] === d[1] && d[0] === a[0];
     return horizontalPrimeiro || verticalPrimeiro;
+  }
+
+  /** Alças da feição: as de sempre e, no círculo, o centro e as 4 da borda (leste, norte, oeste, sul; só a de leste define o raio na geometria). */
+  private pontosDoEditor(g: GeometriaFeicao): LatLonPar[] {
+    if (g.tipo === 'Circle') return [g.centro, ...pontosDaBordaDoCirculo(g.centro, g.raioMetros)].map((p) => [p[0], p[1]] as LatLonPar);
+    return pontosDe(g).map((p) => [p[0], p[1]] as LatLonPar);
   }
 
   private reconstruir(): void {
@@ -311,12 +319,12 @@ export class EditorVertices {
   }
 
   private iconeAlca(indice: number): L.DivIcon {
-    const borda = this.ehCirculo && indice === 1;
+    const borda = this.ehCirculo && indice >= 1;
     const selecionada = this.selecionado === indice;
     const fundo = selecionada ? COR_SELECIONADA : '#fff';
     return this.icone(
       'cad-vertex-handle', 16,
-      `background:${fundo};border:1.5px solid ${COR};box-shadow:${HALO};border-radius:${borda ? '50%' : '1px'};cursor:${borda ? 'ew-resize' : 'move'}`,
+      `background:${fundo};border:1.5px solid ${COR};box-shadow:${HALO};border-radius:${borda ? '50%' : '1px'};cursor:${borda ? (indice % 2 === 1 ? 'ew-resize' : 'ns-resize') : 'move'}`,
       selecionada ? 9 : 8
     );
   }
@@ -599,11 +607,19 @@ export class EditorVertices {
     }
 
     if (f.geometria.tipo === 'Circle' && indice === 0) {
-      // mover o centro leva a alça da borda junto: o raio não muda
+      // mover o centro leva as 4 alças da borda junto: o raio não muda
       const dLat = pos[0] - this.pts[0][0];
       const dLon = pos[1] - this.pts[0][1];
-      this.pts[1] = [this.pts[1][0] + dLat, this.pts[1][1] + dLon];
-      this.alcas[1]?.setLatLng(this.pts[1]);
+      for (let k = 1; k < this.pts.length; k++) {
+        this.pts[k] = [this.pts[k][0] + dLat, this.pts[k][1] + dLon];
+        this.alcas[k]?.setLatLng(this.pts[k]);
+      }
+    } else if (f.geometria.tipo === 'Circle') {
+      // qualquer alça da borda define o raio e fica onde foi solta; as outras três a acompanham a 90°, 180° e 270°
+      this.reposicionarBordaDoCirculo(indice, pos);
+      this.dep.previsualizar(this.feicaoComPontos());
+      this.atualizarHud();
+      return;
     }
     if (this.retangulo && !livre) this.moverCantoDoRetangulo(indice, pos);
     else this.pts[indice] = pos;
@@ -615,6 +631,24 @@ export class EditorVertices {
     this.dep.previsualizar(this.feicaoComPontos());
     this.atualizarAlcasDoNo(indice);
     this.atualizarHud();
+  }
+
+  /** Alça `indice` (1 a 4) em `pos`; as demais da borda ficam a múltiplos de 90° dela, no mesmo raio (raio mínimo respeitado). */
+  private reposicionarBordaDoCirculo(indice: number, pos: LatLonPar): void {
+    const c = this.pts[0];
+    let { dx, dy } = deslocamentoDoPonto(ESPACO_GEOGRAFICO, c, pos);
+    if (!Number.isFinite(Math.hypot(dx, dy)) || Math.hypot(dx, dy) < RAIO_MINIMO_EDICAO_CIRCULO_M) {
+      // alça em cima do centro (ou fora de escala): mantém a direção de leste e o raio mínimo
+      dx = RAIO_MINIMO_EDICAO_CIRCULO_M;
+      dy = 0;
+      pos = ESPACO_GEOGRAFICO.deslocar(c, dx, dy);
+    }
+    for (let m = 0; m < 4; m++) {
+      const k = 1 + ((indice - 1 + m) % 4);
+      this.pts[k] = m === 0 ? pos : ESPACO_GEOGRAFICO.deslocar(c, dx, dy);
+      if (k !== indice) this.alcas[k]?.setLatLng(this.pts[k]);
+      [dx, dy] = [-dy, dx]; // gira 90° anti-horário (dx leste, dy norte, em metros)
+    }
   }
 
   /** Move o canto `i` para `pos` e arrasta os dois vizinhos para o retângulo continuar alinhado, com o canto oposto fixo. */
@@ -646,7 +680,7 @@ export class EditorVertices {
     const meio = pontoMedioDoSegmento(g, depoisDe, (depoisDe + 1) % this.pts.length);
     const nova = inserirPonto(g, depoisDe, meio);
     if (nova === g) return null;
-    const pts = pontosDe(nova).map((p) => [p[0], p[1]] as LatLonPar);
+    const pts = this.pontosDoEditor(nova).map((p) => [p[0], p[1]] as LatLonPar);
     if (destino && Number.isFinite(destino[0]) && Number.isFinite(destino[1])) pts[depoisDe + 1] = destino;
     return { feicao: { ...f, geometria: comPontos(nova, pts) }, pts };
   }
@@ -702,7 +736,7 @@ export class EditorVertices {
       else this.avisar(`Mínimo de ${minimoVertices(g)} nós: não dá para excluir mais.`);
       return false;
     }
-    this.pts = pontosDe(nova).map((p) => [p[0], p[1]] as LatLonPar);
+    this.pts = this.pontosDoEditor(nova).map((p) => [p[0], p[1]] as LatLonPar);
     this.retangulo = false;
     this.selecionado = null;
     this.reconstruir();
@@ -744,7 +778,7 @@ export class EditorVertices {
       return false;
     }
     if (mesmaGeometria(nova, this.geometriaAtual())) return false;
-    this.pts = pontosDe(nova).map((p) => [p[0], p[1]] as LatLonPar);
+    this.pts = this.pontosDoEditor(nova).map((p) => [p[0], p[1]] as LatLonPar);
     this.feicaoAtual = { ...f, geometria: nova };
     this.retangulo = false;
     this.selecionado = selecao !== null && selecao >= 0 && selecao < this.pts.length ? selecao : null;
@@ -907,7 +941,7 @@ export class EditorVertices {
     if (this.moldeArrastoDoMapa) this.dep.map.dragging.enable();
     const f = this.feicaoAtual;
     if (!confirmar || !f || !m.moveu) return;
-    this.pts = pontosDe(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
+    this.pts = this.pontosDoEditor(f.geometria).map((p) => [p[0], p[1]] as LatLonPar);
     this.retangulo = false;
     this.selecionado = m.i;
     this.reconstruir();
@@ -945,7 +979,7 @@ export class EditorVertices {
     const nova = { ...this.feicaoAtual, geometria: alvo.geometria };
     this.feicaoAtual = nova;
     this.base = nova;
-    this.pts = pontosDe(nova.geometria).map((p) => [p[0], p[1]] as LatLonPar);
+    this.pts = this.pontosDoEditor(nova.geometria).map((p) => [p[0], p[1]] as LatLonPar);
     this.retangulo = this.detectarRetangulo();
     this.reconstruir();
     this.dep.previsualizar(nova);
@@ -1129,7 +1163,7 @@ export class EditorVertices {
     const g = geometria ?? this.geometriaAtual();
     const nos = this.hud.querySelector('[data-campo="nos"]');
     const medida = this.hud.querySelector('[data-campo="medida"]');
-    if (nos) nos.textContent = g.tipo === 'Circle' ? 'Centro move · borda = raio' : `${this.pts.length} nós`;
+    if (nos) nos.textContent = g.tipo === 'Circle' ? 'Centro move · 4 alças da borda = raio' : `${this.pts.length} nós`;
     if (!medida) return;
     if (g.tipo === 'Polygon') {
       medida.textContent = `Área ${formatarArea(areaDaGeometria(g) ?? 0)} · perím. ${formatarExtensao(extensaoDaGeometria(g) ?? 0)}`;

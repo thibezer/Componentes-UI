@@ -23,6 +23,8 @@ Nomes novos usam o prefixo `cad-`; os eventos já existentes no componente não 
 | (feição desenhada, buffer ou cópia) | `cad-feicao-criada` | `{ camadaId, feicao }` | Fase 6 |
 | (medição) | `cad-medicao` | `{ tipo: 'distancia' \| 'area', pontos, comprimentoM, areaM2?, perimetroM? }` — `areaM2`/`perimetroM` vêm em `medir-area` e também em `medir-distancia` com 3 ou mais pontos | Fase 6 / 2.1.0 |
 | (texto pedido) | `cad-texto-solicitado` (**cancelável**) | `{ coordenada: [lat, lon], camadaId: string \| null, concluir(texto): Feicao \| null }` | 2.1.0 |
+| (valores digitados) | `cad-entrada-valores` | `EstadoEntradaValores` | 2.40.0 |
+| (começou a digitar) | `cad-entrada-valores-solicitada` (**cancelável**) | `EstadoEntradaValores & { primeiraTecla, definir(v), confirmar(), cancelar() }` | 2.40.0 |
 | (desenho recusado) | `cad-desenho-recusado` | `{ ferramenta, motivo: 'sem-camada' \| 'camada-invalida' \| 'camada-bloqueada' \| 'geometria-invalida' }` | Fase 6 |
 | (junção) | `cad-feicao-unida` / `cad-uniao-falhou` | `{ origens, resultado }` / `{ motivo: 'feicoes-insuficientes' \| 'tipos-incompativeis' \| 'sem-ligacao' \| 'bloqueada' \| 'multiparte' \| 'geometria-invalida' }` | Fase 6 / 2.1.0 |
 | (previas) | `cad-previas` | `{ global }` ou `{ camadaId, entidadeId, ativa }` | Fase 7 |
@@ -61,6 +63,41 @@ Para cancelar basta não chamar `concluir`. A ferramenta continua ativa.
 mesa.addEventListener('cad-texto-solicitado', (e) => {
   e.preventDefault();
   abrirModalDeTexto().then((texto) => texto && e.detail.concluir(texto));
+});
+```
+
+### Valores digitados na criação (`cad-entrada-valores*`, 2.40.0)
+
+**Antes do 1º ponto** os campos são `x` e `y` (a coordenada: longitude/latitude em graus no geográfico; x/y no plano); vale para todas as ferramentas de criação, inclusive `ponto` e `texto`. Fora do globo (|lat| > 90, |lon| > 180) é ignorado. **Depois do 1º ponto** o usuário pode **digitar medidas** em vez de clicar o próximo ponto:
+
+| Ferramenta | Campos |
+| --- | --- |
+| `linha`, `poligono`, `caneta`, `medir-*`, `dividir`, `selecao-laco` | `comprimento`, `angulo` |
+| `retangulo` | `largura`, `altura` |
+| `circulo` | `raio` |
+| `poligono-regular`, `estrela` | `raio`, `angulo` |
+| `elipse` | `raioX`, `raioY` |
+
+Medidas em metros (mm no plano da prancha); ângulo em graus, 0° = direita/leste, anti-horário; `altura`/`raioY` positivos
+sobem na tela. O que o usuário digita **trava**; os campos não digitados continuam seguindo o mouse. Um clique ou Enter
+coloca o ponto; `Esc` solta os valores.
+
+- `cad-entrada-valores` (informativo): a cada mudança da figura enquanto há campos (e uma vez, vazio, quando acabam).
+  `detail`: `{ ferramenta, campos: [{ id, rotulo, unidade, valor, fixo }], ancora, cursor, posicaoPx, ativa }`. `posicaoPx`
+  (px do container do mapa) serve para desenhar uma caixa **junto do cursor**.
+- `cad-entrada-valores-solicitada` (**cancelável**): sai quando o usuário aperta um dígito (`0-9 . , -`). Sem
+  `preventDefault()`, o HUD abre os campos padrão. Com `preventDefault()` o app assume (modal, caixa junto do cursor) e usa
+  `detail.definir({ raio: 12 })` (merge; `null` solta o campo), `detail.confirmar()` e `detail.cancelar()`.
+- API sem evento: `camposEntradaDesenho()`, `definirValoresDesenho(v)`, `confirmarValoresDesenho()`, `cancelarValoresDesenho()`.
+
+```js
+mesa.addEventListener('cad-entrada-valores-solicitada', (e) => {
+  e.preventDefault();
+  abrirCaixaJuntoDoCursor(e.detail.posicaoPx, e.detail.campos, {
+    aoDigitar: (v) => e.detail.definir(v),
+    aoEnter: () => e.detail.confirmar(),
+    aoEsc: () => e.detail.cancelar()
+  });
 });
 ```
 

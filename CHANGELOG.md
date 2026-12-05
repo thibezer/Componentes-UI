@@ -8,6 +8,19 @@
 
 - A tolerância da subdivisão passou de 1% para 5% da distância do offset (diferença invisível na tela). Numa curva suave de 8 nós com recuo pequeno, o offset sai com 8 a 10 nós em vez de 14 ou mais; arcos de círculo continuam com o mesmo número de nós.
 
+## 2.40.0 — a publicar
+
+### Círculo: 4 alças na edição
+
+- Além do centro, o círculo ganha 4 alças na borda (leste, norte, oeste, sul). Qualquer uma define o raio e fica onde foi solta; as outras 3 a acompanham a 90°. Mover o centro leva as 4. `vertices()` do editor passa a devolver 5 pontos para o círculo.
+
+### Valores digitados na criação de formas
+
+- **Dynamic input (CAD):** depois do 1º ponto, linha/polígono/caneta aceitam `comprimento` e `angulo`; retângulo, `largura` e `altura`; círculo, `raio`; polígono regular e estrela, `raio` e `angulo`; elipse, `raioX` e `raioY`. O digitado trava; o resto segue o mouse; clique ou Enter coloca o ponto.
+- **1º ponto digitado:** antes de qualquer clique, os campos são `x` e `y` (coordenada); `ponto` e `texto` concluem direto na coordenada digitada.
+- **O app decide a interface:** evento cancelável `cad-entrada-valores-solicitada` (com `definir`/`confirmar`/`cancelar`) para abrir modal ou caixa junto do cursor, e `cad-entrada-valores` (com `posicaoPx`) a cada mudança. Sem `preventDefault()`, o HUD mostra campos padrão.
+- **API:** `camposEntradaDesenho()`, `definirValoresDesenho()`, `confirmarValoresDesenho()`, `cancelarValoresDesenho()`; núcleo puro em `feature_entrada_valores.ts` e `SessaoDesenho.definirValores/confirmarValores`. Ver `docs/canvas-cad-eventos.md`.
+
 ## 2.39.0 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.39.0`.

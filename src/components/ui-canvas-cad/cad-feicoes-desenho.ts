@@ -7,7 +7,8 @@
 import type L from 'leaflet';
 import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import type { Feicao, EstiloFeicao, LatLonPar, GeometriaFeicao } from '../../gerencigeo-canvas/feature_types';
-import { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
+import { ControleDesenho, type EstadoEntradaValores } from '../../gerencigeo-canvas/feature_desenho_controle';
+import type { CampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
 import { ControleOffset } from '../../gerencigeo-canvas/feature_offset_controle';
 import { aceitaOffset } from '../../gerencigeo-canvas/feature_offset';
 import type { LadoOffset } from '../../gerencigeo-canvas/feature_algoritmos';
@@ -139,6 +140,8 @@ export class FerramentasDesenho {
         aoMedir: (info) => this.p.emitir('cad-medicao', info),
         aoAmostrar: (coord) => this.amostrarEstilo(coord),
         aoSolicitarTexto: (coord) => this.solicitarTexto(coord),
+        aoEntradaValores: (estado) => this.p.emitir('cad-entrada-valores', estado),
+        aoSolicitarEntrada: (estado, tecla) => this.solicitarEntrada(estado, tecla),
         aoDesativar: () => {
           this.p.emitir('cad-ferramenta', { ferramenta: null });
           this.p.aoFerramenta?.(null);
@@ -203,6 +206,26 @@ export class FerramentasDesenho {
     return this.desenho?.desfazerVertice() ?? false;
   }
 
+  /** Campos que dá para digitar agora na figura em andamento (comprimento, ângulo, largura, raio...); vazio se nenhum. */
+  public camposEntradaDesenho(): CampoEntrada[] {
+    return this.desenho?.camposEntrada() ?? [];
+  }
+
+  /** Trava valores digitados no próximo ponto (merge; `null` solta o campo). Devolve os campos atualizados. */
+  public definirValoresDesenho(valores: unknown): CampoEntrada[] {
+    return this.desenho?.definirValores(valores) ?? [];
+  }
+
+  /** Coloca o ponto dos valores digitados (o que não foi digitado vem do cursor). Devolve se algo foi colocado. */
+  public confirmarValoresDesenho(): boolean {
+    return this.desenho?.confirmarValores() ?? false;
+  }
+
+  /** Solta os valores digitados; a figura em andamento continua. */
+  public cancelarValoresDesenho(): void {
+    this.desenho?.cancelarEntrada();
+  }
+
   private motivoCamadaDesenhoInvalida(): ResultadoFerramenta['motivo'] | null {
     if (!this.camadaDesenho) return 'sem-camada';
     const existente = this.p.obterLayerManager().getLayerDef(this.camadaDesenho);
@@ -237,6 +260,22 @@ export class FerramentasDesenho {
       }
     };
     return this.p.emitir('cad-texto-solicitado', detalhe, true) === true;
+  }
+
+  /**
+   * O usuário começou a digitar um número com a figura em andamento: emite `cad-entrada-valores-solicitada` (cancelável).
+   * Com `preventDefault()` o consumidor assume a entrada (modal, caixa junto do cursor) e usa `definir`/`confirmar`/
+   * `cancelar` do detalhe; sem ele, o HUD mostra os campos padrão.
+   */
+  private solicitarEntrada(estado: EstadoEntradaValores, tecla: string): boolean {
+    const detalhe = {
+      ...estado,
+      primeiraTecla: tecla,
+      definir: (valores: unknown): CampoEntrada[] => this.definirValoresDesenho(valores),
+      confirmar: (): boolean => this.confirmarValoresDesenho(),
+      cancelar: (): void => this.cancelarValoresDesenho()
+    };
+    return this.p.emitir('cad-entrada-valores-solicitada', detalhe, true) === true;
   }
 
   private concluirFerramenta(ferramenta: Ferramenta, g: GeometriaFeicao): Feicao | null {

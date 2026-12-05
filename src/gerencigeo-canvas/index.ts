@@ -37,6 +37,7 @@ export * from './feature_editor_vertices';
 export * from './feature_algoritmos';
 export * from './feature_offset';
 export * from './feature_desenho';
+export * from './feature_entrada_valores';
 export * from './feature_desenho_controle';
 export * from './feature_offset_controle';
 export * from './feature_offset_controle';

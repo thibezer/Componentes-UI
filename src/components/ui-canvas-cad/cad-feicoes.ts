@@ -25,6 +25,7 @@ import { TecladoEdicao } from './cad-feicoes-teclado';
 import type { EditorVertices } from '../../gerencigeo-canvas/feature_editor_vertices';
 import type { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
 import type { Ferramenta } from '../../gerencigeo-canvas/feature_desenho';
+import type { CampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
 import type { EstiloFeicao, LatLonPar } from '../../gerencigeo-canvas/feature_types';
 import { aplicarMargensHud, type MargensHud } from '../../gerencigeo-canvas/feature_hud';
 import type { ModoPopups } from '../../gerencigeo-canvas/popup_gate';
@@ -662,6 +663,22 @@ export class GerenciadorFeicoes {
 
   public desfazerVerticeDesenho(): boolean {
     return this.ferramentas.desfazerVerticeDesenho();
+  }
+
+  public camposEntradaDesenho(): CampoEntrada[] {
+    return this.ferramentas.camposEntradaDesenho();
+  }
+
+  public definirValoresDesenho(valores: unknown): CampoEntrada[] {
+    return this.ferramentas.definirValoresDesenho(valores);
+  }
+
+  public confirmarValoresDesenho(): boolean {
+    return this.ferramentas.confirmarValoresDesenho();
+  }
+
+  public cancelarValoresDesenho(): void {
+    this.ferramentas.cancelarValoresDesenho();
   }
 
   /** Liga/desliga a tecla S do snap (o botão e `definirSnap` continuam valendo). */
