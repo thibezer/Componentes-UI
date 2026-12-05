@@ -1,5 +1,12 @@
 # Changelog
 
+## Não publicado
+
+### `<ui-ribbon>`: correções
+
+- **`atualizarItem` que troca o `id` do item** volta a redesenhar o painel com o id novo. Desde a medida por quadro (2.29.0), a aba do item era procurada depois de aplicar o parcial, pelo id antigo, e o painel ficava com o botão velho. Já estava no código publicado desde a 2.35.0; esta linha só registra a correção.
+- **Fontes carregadas depois da medida:** quando as fontes da página terminam de carregar (`document.fonts`, evento `loadingdone`), as larguras guardadas de todas as abas são descartadas e a aba ativa é medida de novo no próximo quadro. Antes, uma aba medida com a fonte de reserva podia ficar com o degradê errado até a janela mudar de tamanho. O ouvinte sai no `disconnectedCallback`.
+
 ## 2.38.0 — 2026-12-05
 
 > No app: `npm install @thibezer/ui-components-kit@2.38.0`.

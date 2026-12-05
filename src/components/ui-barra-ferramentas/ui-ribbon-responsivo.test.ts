@@ -579,6 +579,40 @@ describe('<ui-ribbon> desempenho — medida juntada por quadro (regressão: 300�
     expect(r.shadowRoot!.querySelector('.ui-ferr-btn[data-id="a1"]')).toBeNull();
   });
 
+  it('fontes carregadas depois da medida invalidam o cache de todas as abas e remedem no quadro', async () => {
+    const fontes = new EventTarget();
+    const anterior = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fontes });
+    try {
+      const r = montar(comEditar());
+      larguraPainel = 500;
+      redimensionar();
+      r.selecionarAba('editar');
+      await proximoQuadro();
+      r.selecionarAba('inicio');
+      await proximoQuadro();
+      expect(['g1', 'g2', 'g3'].map(id => estado(r, id))).toEqual(['cheio', 'reduzido', 'reduzido']);
+      const medidas = contarMedidas();
+      larguraGrupo.cheio = 120; // a fonte real é mais estreita que a de reserva (simulado)
+      fontes.dispatchEvent(new Event('loadingdone'));
+      await proximoQuadro();
+      expect(medidas()).toBe(1);
+      expect(['g1', 'g2', 'g3'].map(id => estado(r, id))).toEqual(['cheio', 'cheio', 'cheio']);
+      r.selecionarAba('editar');
+      await proximoQuadro();
+      expect(medidas()).toBe(2); // a outra aba também mede de novo
+      // desconectado: o ouvinte sai junto (sem vazamento)
+      r.remove();
+      fontes.dispatchEvent(new Event('loadingdone'));
+      await proximoQuadro();
+      expect(medidas()).toBe(2);
+    } finally {
+      larguraGrupo.cheio = 200;
+      if (anterior) Object.defineProperty(document, 'fonts', anterior);
+      else delete (document as unknown as Record<string, unknown>).fonts;
+    }
+  });
+
   it('foco preservado: botão focado continua focado após mudança real e a medida do quadro', async () => {
     const r = montar();
     await proximoQuadro();

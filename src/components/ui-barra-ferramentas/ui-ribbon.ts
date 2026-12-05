@@ -165,6 +165,12 @@ export class UIRibbon extends SafeHTMLElement {
     this.listeners.add(document, 'keydown', this.handleAtalho);
 
     this.iniciarResizeObserver();
+    // fontes da página carregadas depois da medida mudam a largura dos grupos sem mudar a do painel
+    // (o ResizeObserver não avisa): as medidas guardadas de todas as abas deixam de valer
+    const fontes = (document as Document & { fonts?: EventTarget }).fonts;
+    if (fontes && typeof fontes.addEventListener === 'function') {
+      this.listeners.add(fontes, 'loadingdone', this.handleFontesCarregadas);
+    }
 
     const inicial = this.getAttribute('aba-ativa');
     if (inicial && !this._abaAtiva) this._abaPendente = inicial;
@@ -614,6 +620,11 @@ export class UIRibbon extends SafeHTMLElement {
   }
 
   /* ---------- Responsividade: degradê dos grupos por falta de espaço ---------- */
+
+  private handleFontesCarregadas = () => {
+    this.invalidarMedidas();
+    this.agendarLayout({ responsivo: true, rolarAba: true, maisAbas: true });
+  };
 
   private invalidarMedidas() {
     this.revisaoLayout++;
