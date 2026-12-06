@@ -443,7 +443,7 @@ describe('pontos, clusters e marcadores DOM', () => {
     expect(m.listaSobreposicao('c', v)!.itens.find((i) => i.id === 'p8')).toMatchObject({ selecionada: false, forma: 'ponto' });
   });
 
-  it('ícone, texto, rótulo e curva são marcadores DOM / caminho legado, com a feição de origem', () => {
+  it('ícone e rótulo são marcadores DOM, enquanto curva vai para o Canvas 2D com a feição de origem', () => {
     const icone = ponto('i', -23.5, -46.6, { estilo: { icone: 'tower' } });
     const rotulado = quadrado('r', -23.5, -46.59, 500, { estilo: { mostrarRotulo: true, campoRotulo: 'nome' }, propriedades: { nome: 'Gleba' } });
     const curva: Feicao = {
@@ -456,7 +456,7 @@ describe('pontos, clusters e marcadores DOM', () => {
     expect(l.camadas[0].itens.find((i) => i.forma === 'rotulo')!.texto).toBe('Gleba');
     expect(ids(l, 'curva')).toEqual(['cv']);
     expect(ids(l, 'poligono')).toEqual(['r']); // com rótulo: detalhe completo mesmo pequena
-    expect(l.camadas[0].estatisticas.marcadoresDom).toBe(3);
+    expect(l.camadas[0].estatisticas.marcadoresDom).toBe(2);
   });
 });
 

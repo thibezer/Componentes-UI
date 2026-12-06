@@ -18,7 +18,8 @@ export const IDS_PROPRIEDADES_PRANCHA = [
   'preenchimento.ativo', 'preenchimento.cor', 'preenchimento.opacidade', 'preenchimento.regra',
   'hachura.ativa', 'hachura.angulo', 'hachura.espacamento', 'hachura.cor', 'hachura.cruzada',
   'efeitos.opacidade', 'efeitos.mesclagem',
-  'sombra.ativa', 'sombra.dx', 'sombra.dy', 'sombra.desfoque', 'sombra.cor', 'sombra.opacidade'
+  'sombra.ativa', 'sombra.dx', 'sombra.dy', 'sombra.desfoque', 'sombra.cor', 'sombra.opacidade',
+  'texto.conteudo', 'texto.fonte', 'texto.tamanho', 'texto.alinhamento', 'texto.largura'
 ] as const;
 
 export type IdPropriedadePrancha = (typeof IDS_PROPRIEDADES_PRANCHA)[number];
@@ -83,6 +84,11 @@ export function valorDaPropriedade(el: ElementoGrafico, id: IdPropriedadePrancha
       case 'efeitos.opacidade': return arred(r.opacidade * 100);
       case 'efeitos.mesclagem': return ap.mesclagem ?? 'normal';
       case 'sombra.ativa': return !!ap.sombra;
+      case 'texto.conteudo': return el.geometria.tipo === 'texto' ? (el.geometria.texto ?? '') : undefined;
+      case 'texto.fonte': return el.geometria.tipo === 'texto' ? (el.geometria.fonte ?? 'sans-serif') : undefined;
+      case 'texto.tamanho': return el.geometria.tipo === 'texto' ? el.geometria.tamanho : undefined;
+      case 'texto.alinhamento': return el.geometria.tipo === 'texto' ? (el.geometria.alinhamento ?? 'esquerda') : undefined;
+      case 'texto.largura': return el.geometria.tipo === 'texto' ? (el.geometria.largura ?? 0) : undefined;
     }
     const s = resolverSombra(ap.sombra ?? {}) ?? { dx: 1.5, dy: 1.5, desfoque: 1, cor: '#000000', opacidade: 0 };
     switch (id) {
@@ -201,9 +207,33 @@ export function comPropriedade(el: ElementoGrafico, id: IdPropriedadePrancha, va
       else return null;
       ap.sombra = s;
     }
+  } else if (grupo === 'texto') {
+    if (novo.geometria.tipo !== 'texto') return null;
+    const gt = { ...novo.geometria };
+    if (campo === 'conteudo') {
+      if (t === null) return null;
+      gt.texto = t;
+    } else if (campo === 'fonte') {
+      if (t === null) return null;
+      if (t.trim() === '') delete gt.fonte;
+      else gt.fonte = t;
+    } else if (campo === 'tamanho') {
+      if (n === null || n <= 0) return null;
+      gt.tamanho = n;
+    } else if (campo === 'alinhamento') {
+      if (t !== 'esquerda' && t !== 'centro' && t !== 'direita') return null;
+      gt.alinhamento = t;
+    } else if (campo === 'largura') {
+      if (t !== null && t.trim() === '') delete gt.largura;
+      else if (n !== null) {
+        if (n <= 0) delete gt.largura;
+        else gt.largura = n;
+      } else return null;
+    } else return null;
+    novo.geometria = gt;
   } else return null;
 
-  if (grupo !== 'elemento') novo.aparencia = ap;
+  if (grupo !== 'elemento' && grupo !== 'texto') novo.aparencia = ap;
   const limpo = normalizarElemento(novo);
   return limpo ?? null;
 }

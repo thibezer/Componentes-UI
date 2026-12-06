@@ -153,6 +153,14 @@ export interface DetalheTextoSolicitadoPrancha {
   concluir(texto: string): ElementoGrafico | null;
 }
 
+/** `prancha-texto-edicao-solicitada` (cancelável): o app pode abrir o próprio editor para o texto existente e chamar `concluir(texto)` ou `cancelar()`. */
+export interface DetalheTextoEdicaoSolicitadaPrancha {
+  id: string;
+  texto: string;
+  concluir(texto: string): ElementoGrafico | null;
+  cancelar(): void;
+}
+
 /** Lote de sincronização (o app manda as mudanças de uma vez, nunca um laço de adições). */
 export interface LotePrancha {
   adicionar?: unknown[];

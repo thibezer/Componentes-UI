@@ -43,7 +43,17 @@ export type GeometriaElemento =
    * Texto com a linha de base da primeira linha em y = 0 e o início em x = 0 (alinhamento à esquerda). `tamanho` é a
    * altura do corpo em mm; `largura` (mm), se houver, é a caixa de quebra e a caixa de seleção.
    */
-  | { tipo: 'texto'; texto: string; tamanho: number; fonte?: string; largura?: number; alinhamento?: 'esquerda' | 'centro' | 'direita' };
+  | { tipo: 'texto'; texto: string; tamanho: number; fonte?: string; largura?: number; alinhamento?: 'esquerda' | 'centro' | 'direita' }
+  /** Imagem raster/vetorial `largura × altura` centrada na origem. */
+  | { tipo: 'imagem'; largura: number; altura: number; src: string; ajuste?: 'conter' | 'cobrir' | 'esticar' }
+  /** Viewport de mapa/planta `largura × altura` centrado na origem, com título e escala opcionais. */
+  | { tipo: 'viewport'; largura: number; altura: number; titulo?: string; escalaTexto?: string; src?: string }
+  /** Seta/rosa de norte cartográfico `largura × altura` centrada na origem. */
+  | { tipo: 'norte'; largura: number; altura: number; variante?: 'classica' | 'seta' | 'rosa' }
+  /** Barra de escala gráfica `largura × altura` centrada na origem. */
+  | { tipo: 'escala'; largura: number; altura: number; distanciaTotal: number; unidade?: 'm' | 'km'; divisoes?: number }
+  /** Tabela técnica `largura × altura` centrada na origem. */
+  | { tipo: 'tabela'; largura: number; altura: number; colunas: string[]; linhas: string[][]; cabecalho?: boolean };
 
 export type TipoGeometriaElemento = GeometriaElemento['tipo'];
 

@@ -3,7 +3,7 @@ import { corSegura } from '../motor/estilo';
 import { corComOpacidade } from './aparencia_estilo';
 import { adaptarContextoRelativo, avisarUmaVez, modoDeTransformacao, type ContextoPranchaRelativo, type ModoTransformacao } from './pintura_contexto';
 import { faixasDoGradienteLinear, FAIXAS_PADRAO } from './pintura_gradiente_faixas';
-import { caminhoFinito, planejarElementos, type Caminho, type ItemPintura, type SombraPlanejada, type TextoPlanejado } from './pintura_plano';
+import { caminhoFinito, planejarElementos, type Caminho, type ImagemPlanejada, type ItemPintura, type SombraPlanejada, type TextoPlanejado } from './pintura_plano';
 import type { CamadaPrancha, ElementoGrafico } from './tipos';
 
 /*
@@ -57,6 +57,8 @@ export interface CapacidadesPrancha2D {
   createLinearGradient?(x0: number, y0: number, x1: number, y1: number): GradienteDoContexto;
   createRadialGradient?(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): GradienteDoContexto;
   fillText?(texto: string, x: number, y: number): void;
+  strokeText?(texto: string, x: number, y: number): void;
+  drawImage?(image: unknown, dx: number, dy: number, dw: number, dh: number): void;
   font?: string;
   textAlign?: CanvasTextAlign;
   textBaseline?: CanvasTextBaseline;
@@ -152,14 +154,102 @@ function criarGradiente(ctx: Contexto, p: NonNullable<ItemPintura['preenchimento
 /** Escala média da matriz (px por mm), para o desfoque em px. */
 const escalaMedia = (m: Matriz2D): number => Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
 
-function pintarTexto(ctx: Contexto, tx: TextoPlanejado, base: Matriz2D, cor: string, alfa: number): void {
+function pintarTexto(ctx: Contexto, tx: TextoPlanejado, base: Matriz2D, cor: string, alfa: number, opItem = 1, sombra = false): void {
   definir(ctx, multiplicar(base, tx.matriz));
   ctx.font = `${tx.tamanho}px ${tx.fonte}`;
   ctx.textAlign = tx.alinhamento;
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = cor;
-  ctx.globalAlpha = alfa;
-  tx.linhas.forEach((linha, i) => ctx.fillText!(linha, 0, i * tx.tamanho * tx.entrelinha));
+  if (sombra) {
+    if (typeof ctx.fillText === 'function') {
+      ctx.fillStyle = cor;
+      ctx.globalAlpha = alfa;
+      tx.linhas.forEach((linha, i) => ctx.fillText!(linha, 0, i * tx.tamanho * tx.entrelinha));
+    }
+    return;
+  }
+  if (tx.preencher !== false && typeof ctx.fillText === 'function') {
+    ctx.fillStyle = cor;
+    ctx.globalAlpha = alfa;
+    tx.linhas.forEach((linha, i) => ctx.fillText!(linha, 0, i * tx.tamanho * tx.entrelinha));
+  }
+  if (tx.traco && typeof ctx.strokeText === 'function') {
+    ctx.strokeStyle = tx.traco.cor;
+    ctx.lineWidth = tx.traco.largura;
+    ctx.globalAlpha = tx.traco.opacidade * opItem;
+    tx.linhas.forEach((linha, i) => ctx.strokeText!(linha, 0, i * tx.tamanho * tx.entrelinha));
+  }
+}
+
+interface EntradaImagemCache {
+  img: HTMLImageElement;
+  estado: 'carregando' | 'pronta' | 'erro';
+}
+
+const cacheImagens = new Map<string, EntradaImagemCache>();
+
+function obterImagemCache(src: string): EntradaImagemCache | null {
+  if (typeof Image === 'undefined' || !src) return null;
+  const existente = cacheImagens.get(src);
+  if (existente) return existente;
+  try {
+    const img = new Image();
+    const entrada: EntradaImagemCache = { img, estado: 'carregando' };
+    img.onload = () => { entrada.estado = 'pronta'; };
+    img.onerror = () => { entrada.estado = 'erro'; };
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) entrada.estado = 'pronta';
+    cacheImagens.set(src, entrada);
+    return entrada;
+  } catch {
+    return null;
+  }
+}
+
+function pintarImagem(ctx: Contexto, im: ImagemPlanejada, base: Matriz2D, op: number): void {
+  const w = im.largura;
+  const h = im.altura;
+  const entrada = typeof ctx.drawImage === 'function' ? obterImagemCache(im.src) : null;
+  const pronta = entrada && entrada.estado === 'pronta' && (entrada.img.naturalWidth || entrada.img.width) > 0 && (entrada.img.naturalHeight || entrada.img.height) > 0;
+
+  ctx.save();
+  if (pronta && entrada) {
+    if (caminhoFinito(im.recorte)) {
+      ctx.beginPath();
+      tracar(ctx, im.recorte);
+      recortar(ctx, 'nonzero');
+    }
+    definir(ctx, multiplicar(base, im.matriz));
+    ctx.globalAlpha = op;
+    const iw = entrada.img.naturalWidth || entrada.img.width;
+    const ih = entrada.img.naturalHeight || entrada.img.height;
+    let dx = -w / 2;
+    let dy = -h / 2;
+    let dw = w;
+    let dh = h;
+    if (im.ajuste === 'conter' || im.ajuste === 'cobrir') {
+      const fator = im.ajuste === 'conter' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih);
+      dw = iw * fator;
+      dh = ih * fator;
+      dx = -dw / 2;
+      dy = -dh / 2;
+    }
+    ctx.drawImage!(entrada.img, dx, dy, dw, dh);
+  } else {
+    definir(ctx, multiplicar(base, im.matriz));
+    ctx.globalAlpha = op;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h / 2);
+    ctx.lineTo(w / 2, h / 2);
+    ctx.moveTo(w / 2, -h / 2);
+    ctx.lineTo(-w / 2, h / 2);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = Math.max(0.15, Math.min(w, h) * 0.01);
+    ctx.setLineDash([]);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function pintarSombra(ctx: Contexto, s: SombraPlanejada, base: Matriz2D, op: number, est: EstatisticasPintura): void {
@@ -186,7 +276,7 @@ function pintarSombra(ctx: Contexto, s: SombraPlanejada, base: Matriz2D, op: num
       ctx.stroke();
     }
   }
-  if (s.texto && typeof ctx.fillText === 'function') pintarTexto(ctx, s.texto, deslocada, s.cor, s.opacidade * op);
+  if (s.texto && typeof ctx.fillText === 'function') pintarTexto(ctx, s.texto, deslocada, s.cor, s.opacidade * op, op, true);
   if (comFiltro) ctx.filter = 'none';
   ctx.restore();
   est.sombras++;
@@ -279,6 +369,10 @@ function pintarItem(ctx: Contexto, it: ItemPintura, base: Matriz2D, est: Estatis
     est.hachuras++;
   }
 
+  if (it.imagem) {
+    pintarImagem(ctx, it.imagem, base, op);
+  }
+
   const t = it.traco;
   if (t && caminhoFinito(t.caminho)) {
     ctx.beginPath();
@@ -312,10 +406,44 @@ function pintarItem(ctx: Contexto, it: ItemPintura, base: Matriz2D, est: Estatis
     est.pontas++;
   }
 
+  for (const v of it.vetoresExtras ?? []) {
+    if (!caminhoFinito(v.caminho)) continue;
+    ctx.beginPath();
+    tracar(ctx, v.caminho);
+    if (v.preenchimento) {
+      ctx.fillStyle = v.preenchimento.cor;
+      ctx.globalAlpha = v.preenchimento.opacidade * op;
+      preencher(ctx, v.preenchimento.regra ?? 'nonzero');
+    }
+    if (v.traco) {
+      ctx.strokeStyle = v.traco.cor;
+      ctx.lineWidth = v.traco.largura;
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+      ctx.setLineDash([]);
+      ctx.globalAlpha = v.traco.opacidade * op;
+      ctx.stroke();
+    }
+  }
+
+  const textosExtras = it.textosExtras ?? [];
+  for (const txExtra of textosExtras) {
+    const podeEncher = txExtra.preencher !== false && typeof ctx.fillText === 'function';
+    const podeTracar = !!txExtra.traco && typeof ctx.strokeText === 'function';
+    if (podeEncher || podeTracar) {
+      pintarTexto(ctx, txExtra, base, txExtra.cor, txExtra.opacidade * op, op);
+      est.textos++;
+    } else {
+      est.degradacoes.texto++;
+    }
+  }
+
   const tx = it.texto;
   if (tx) {
-    if (typeof ctx.fillText === 'function') {
-      pintarTexto(ctx, tx, base, tx.cor, tx.opacidade * op);
+    const podeEncher = tx.preencher !== false && typeof ctx.fillText === 'function';
+    const podeTracar = !!tx.traco && typeof ctx.strokeText === 'function';
+    if (podeEncher || podeTracar) {
+      pintarTexto(ctx, tx, base, tx.cor, tx.opacidade * op, op);
       est.textos++;
     } else {
       est.degradacoes.texto++;

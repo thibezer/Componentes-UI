@@ -37,6 +37,7 @@ function formatador(casas: number): (n: number) => string {
 }
 
 const atr = (v: string): string => escaparHtml(v);
+const escAttr = atr;
 
 export function caminhoParaSvg(cam: Caminho, f: (n: number) => string): string {
   let d = '';
@@ -121,6 +122,19 @@ function itemParaSvg(it: ItemPintura, f: (n: number) => string, defs: string[], 
     partes.push(`<path d="${d}" clip-path="url(#${id})" fill="none" stroke="${atr(corSegura(h.cor, '#000000'))}" stroke-width="${f(h.largura)}" stroke-linecap="butt"${opacidade('stroke-opacity', h.opacidade, f)}/>`);
   }
 
+  const im = it.imagem;
+  if (im) {
+    const preserve = im.ajuste === 'cobrir' ? 'xMidYMid slice' : im.ajuste === 'esticar' ? 'none' : 'xMidYMid meet';
+    const imgTag = `<image href="${escAttr(im.src)}" x="${f(-im.largura / 2)}" y="${f(-im.altura / 2)}" width="${f(im.largura)}" height="${f(im.altura)}" preserveAspectRatio="${preserve}" transform="${matrizSvg(im.matriz, f)}"/>`;
+    if (im.ajuste === 'cobrir' && caminhoFinito(im.recorte)) {
+      const id = `pr-ic${seq.n++}`;
+      defs.push(`<clipPath id="${id}"><path d="${caminhoParaSvg(im.recorte, f)}"/></clipPath>`);
+      partes.push(`<g clip-path="url(#${id})">${imgTag}</g>`);
+    } else {
+      partes.push(imgTag);
+    }
+  }
+
   const t = it.traco;
   if (t && caminhoFinito(t.caminho)) {
     const dash = t.tracejado.length > 0 ? ` stroke-dasharray="${t.tracejado.map(f).join(' ')}"` : '';
@@ -133,6 +147,21 @@ function itemParaSvg(it: ItemPintura, f: (n: number) => string, defs: string[], 
     partes.push(pt.preenchida
       ? `<path d="${caminhoParaSvg(pt.caminho, f)}" fill="${cor}" stroke="none"${opacidade('fill-opacity', pt.opacidade, f)}/>`
       : `<path d="${caminhoParaSvg(pt.caminho, f)}" fill="none" stroke="${cor}" stroke-width="${f(pt.largura)}" stroke-linejoin="miter"${opacidade('stroke-opacity', pt.opacidade, f)}/>`);
+  }
+
+  for (const v of it.vetoresExtras ?? []) {
+    if (!caminhoFinito(v.caminho)) continue;
+    const fillAttr = v.preenchimento
+      ? `fill="${escAttr(corSegura(v.preenchimento.cor, '#000000'))}" fill-rule="${v.preenchimento.regra ?? 'nonzero'}"${opacidade('fill-opacity', v.preenchimento.opacidade, f)}`
+      : 'fill="none"';
+    const strokeAttr = v.traco
+      ? ` stroke="${escAttr(corSegura(v.traco.cor, '#000000'))}" stroke-width="${f(v.traco.largura)}"${opacidade('stroke-opacity', v.traco.opacidade, f)}`
+      : ' stroke="none"';
+    partes.push(`<path d="${caminhoParaSvg(v.caminho, f)}" ${fillAttr}${strokeAttr}/>`);
+  }
+
+  for (const txExtra of it.textosExtras ?? []) {
+    partes.push(textoParaSvg(txExtra, txExtra.cor, txExtra.opacidade, f));
   }
 
   const tx = it.texto;

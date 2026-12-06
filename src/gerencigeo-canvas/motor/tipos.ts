@@ -31,7 +31,7 @@ export interface Vista {
  * - pintadas no canvas: `marca` (LOD), `caixa` (polígono ou círculo miúdo: o retângulo do envelope), `poligono`, `circulo`,
  *   `linha`, `ponto` (sem ícone);
  * - marcadores DOM (dependem de CSS e arraste, ficam no Leaflet): `icone`, `texto`, `cluster`, `rotulo`;
- * - `curva` (linha/polígono Bézier): caminho Leaflet legado dentro do mesmo renderizador (pendência explícita).
+ * - `curva` (linha/polígono Bézier): pintada no canvas com `bezierCurveTo`.
  */
 export type FormaDesenho = 'marca' | 'caixa' | 'poligono' | 'circulo' | 'linha' | 'ponto' | 'icone' | 'texto' | 'cluster' | 'rotulo' | 'curva';
 
@@ -42,10 +42,12 @@ export interface ItemDesenho {
   forma: FormaDesenho;
   /**
    * Pixels de MUNDO no zoom da vista (subtraia `origem` ao pintar). Poligono/linha: um array `[x0, y0, x1, y1, ...]`
-   * por anel/parte. Círculo, ponto e marca: um array `[x, y]` com o centro. Caixa: `[minX, minY, maxX, maxY]` do
-   * envelope. Marcadores DOM e curva: vazio.
+   * por anel/parte. Curva: `[x0, y0, cx1, cy1, cx2, cy2, x1, y1, ...]` (8 valores por segmento cúbico) por anel/parte.
+   * Círculo, ponto e marca: um array `[x, y]` com o centro. Caixa: `[minX, minY, maxX, maxY]` do envelope. Marcadores DOM: vazio.
    */
   geometriaEmPx: Float64Array[];
+  /** Curva: `true` quando fechada (polígono Bézier com preenchimento + traço); `false`/ausente quando aberta (linha). */
+  curvaFechada?: boolean;
   /** Círculo e ponto: raio em px (círculo em metros convertido por zoom e latitude). Marca: lado (1 ou 2). */
   raioPx: number;
   /** Estilo normal (sem seleção); o realce de seleção vem de `listaSelecao`. Interno: itens iguais compartilham o objeto. */
@@ -85,7 +87,7 @@ export interface CamadaDesenho {
   camadaId: string;
   zIndex: number;
   opacidade: number;
-  /** Pintar primeiro as marcas, depois polígonos/círculos, linhas e pontos; DOM e curvas vêm separados. */
+  /** Pintar primeiro as marcas, depois polígonos/círculos, linhas e pontos; marcadores DOM vêm separados. */
   itens: ItemDesenho[];
   estatisticas: EstatisticasCamada;
 }

@@ -4,12 +4,12 @@ import { caixasSeTocam } from '../feature_indice';
 import { AgrupadorCluster, deveAgrupar } from '../feature_cluster';
 import { LIMITE_MARCA_PX, LIMITE_MIUDA_PX, OPACIDADE_MARCA, diagonalPx, ladoMarca, nivelDetalhe, type NivelDetalhe } from '../feature_lod';
 import { MIN_VERTICES_SIMPLIFICAR, ZOOM_SEM_SIMPLIFICACAO } from '../feature_simplificacao';
-import { nosDaGeometria } from '../feature_curvas';
+import { controlesDoSegmento, nosDaGeometria, type NoCurva } from '../feature_curvas';
 import { textoRotulo } from '../feature_metricas';
 import { entidadeDe } from '../feature_versoes';
 import { DadosCamada } from './dados-camada';
 import { COR_PADRAO, InternadorEstilos, corSegura, estiloVetorDe, raioPontoPx, type EstiloVetor } from './estilo';
-import { projetarCentro, projetarSimplificado, projetarVertices, raioCirculoPx } from './geometria-px';
+import { escalaDoZoom, projetarCentro, projetarEm, projetarSimplificado, projetarVertices, raioCirculoPx } from './geometria-px';
 import type {
   CamadaDesenho, DefCamadaMotor, DeltaMotor, EstatisticasCamada, ItemDesenho, ListaDesenho, PontoMundo, RegraVisivel, Vista
 } from './tipos';
@@ -569,7 +569,7 @@ export class MotorFormas {
       if (geo) this.itemPronto(est, f, geo, 'ponto');
       return;
     }
-    if (g.tipo === 'Text' || nosDaGeometria(g)) return;
+    if (g.tipo === 'Text') return;
     const nivel = this.nivel(est, f, zoom);
     if (nivel === 'marca') {
       this.itemMarca(est, f, zoom);
@@ -578,7 +578,11 @@ export class MotorFormas {
     const miuda = nivel === 'miuda';
     const geo = miuda ? this.geometriaMiuda(est, f, zoom) : this.geometriaProjetada(est, f, zoom);
     if (!geo) return;
-    this.itemPronto(est, f, geo, g.tipo === 'LineString' ? 'linha' : miuda ? 'caixa' : g.tipo === 'Circle' ? 'circulo' : 'poligono');
+    const forma = miuda && g.tipo !== 'LineString'
+      ? 'caixa'
+      : nosDaGeometria(g) ? 'curva'
+      : g.tipo === 'LineString' ? 'linha' : g.tipo === 'Circle' ? 'circulo' : 'poligono';
+    this.itemPronto(est, f, geo, forma);
   }
 
   private estiloDe(est: EstadoCamada, f: Feicao): EstiloVetor {
@@ -652,6 +656,11 @@ export class MotorFormas {
   /** `simplificarSempre`: linha miúda, simplificada mesmo abaixo de `MIN_VERTICES_SIMPLIFICAR`. */
   private construirGeometria(est: EstadoCamada, f: Feicao, zoom: number, rev: number, simplificarSempre = false): EntradaGeom | null {
     const g = f.geometria;
+    const nos = nosDaGeometria(g);
+    if (nos) {
+      const partes = this.projetarCurva(nos, g.tipo === 'Polygon', zoom);
+      return partes ? { rev, partes, raioPx: 0, marca: false } : null;
+    }
     const tol = zoom < ZOOM_SEM_SIMPLIFICACAO ? this.toleranciaPx : 0;
     const minimo = simplificarSempre ? 3 : MIN_VERTICES_SIMPLIFICAR;
     if (g.tipo === 'Polygon') {
@@ -680,6 +689,26 @@ export class MotorFormas {
       return { rev, partes: [projetarCentro(g.coordenada[0], g.coordenada[1], zoom)], raioPx: g.tipo === 'Point' ? raioPontoPx(f, est.def.estilo) : 0, marca: false };
     }
     return null;
+  }
+
+  /** Projeta os segmentos cúbicos de uma curva em `[x0, y0, cx1, cy1, cx2, cy2, x1, y1, ...]` no zoom da vista. */
+  private projetarCurva(nos: readonly NoCurva[], fechada: boolean, zoom: number): Float64Array[] | null {
+    const n = nos.length;
+    if (n < (fechada ? 3 : 2)) return null;
+    const nSeg = fechada ? n : n - 1;
+    const escala = escalaDoZoom(zoom);
+    const arr = new Float64Array(nSeg * 8);
+    for (let s = 0; s < nSeg; s++) {
+      const a = nos[s];
+      const b = nos[(s + 1) % n];
+      const [c1, c2] = controlesDoSegmento(a, b);
+      const off = s * 8;
+      projetarEm(arr, off, a.ponto[0], a.ponto[1], escala);
+      projetarEm(arr, off + 2, c1[0], c1[1], escala);
+      projetarEm(arr, off + 4, c2[0], c2[1], escala);
+      projetarEm(arr, off + 6, b.ponto[0], b.ponto[1], escala);
+    }
+    return [arr];
   }
 
   /** Marca de LOD: centro do envelope, lado de 1–2 px, cor do preenchimento/contorno. */
@@ -759,12 +788,13 @@ export class MotorFormas {
    * Item de forma ou ponto montado sobre a geometria em cache, reaproveitado enquanto feição, estilo da camada, seleção
    * e destaque não mudam. Em par oficial × prévia o item não é guardado (o caminho quente não o confere).
    */
-  private itemPronto(est: EstadoCamada, f: Feicao, geo: EntradaGeom, forma: 'poligono' | 'circulo' | 'linha' | 'ponto' | 'caixa'): ItemDesenho {
+  private itemPronto(est: EstadoCamada, f: Feicao, geo: EntradaGeom, forma: 'poligono' | 'circulo' | 'linha' | 'ponto' | 'caixa' | 'curva'): ItemDesenho {
     const it = geo.item;
     if (it && it.feicao === f && it.forma === forma && geo.revEstilo === est.revEstilo && it.selecionada === est.dados.selecionadas.has(f.id) &&
       (it.destaque === true) === est.destaques.has(f.id)) return it;
     const raio = forma === 'circulo' || forma === 'ponto' ? geo.raioPx : 0;
     const novo = this.itemBase(est, f, forma, geo.partes, raio, this.estiloDe(est, f));
+    if (forma === 'curva') novo.curvaFechada = f.geometria.tipo === 'Polygon';
     if (!this.emPar(est, f)) {
       geo.item = novo;
       geo.revEstilo = est.revEstilo;
@@ -772,12 +802,11 @@ export class MotorFormas {
     return novo;
   }
 
-  /** Gera marcador DOM (ícone, texto, curva) ou rótulo? Pontos sem ícone e formas comuns são só do canvas. */
+  /** Gera marcador DOM (ícone, texto) ou rótulo? Pontos sem ícone, curvas e formas comuns são só do canvas. */
   private candidataDom(f: Feicao): boolean {
     const g = f.geometria;
     if (f.estilo?.mostrarRotulo || g.tipo === 'Text') return true;
-    if (g.tipo === 'Point') return !!f.estilo?.icone;
-    return !!nosDaGeometria(g);
+    return g.tipo === 'Point' && !!f.estilo?.icone;
   }
 
   /**
@@ -893,9 +922,9 @@ export class MotorFormas {
       const oficial = dados.loja.get(id);
       if (!oficial || !dados.desenhavel(oficial)) continue;
       const previa = est.previas.get(id);
-      // em edição: a sobreposição desenha, exceto curvas (camada Leaflet própria, que só o passo DOM atualiza): essas seguem a prévia
-      if (previa && !nosDaGeometria(previa.geometria)) continue;
-      const f = previa ?? oficial;
+      // em edição: a sobreposição desenha
+      if (previa) continue;
+      const f = oficial;
       const g = f.geometria;
       if (g.tipo === 'Point') {
         if (ag && ag.emCluster(id)) {
@@ -911,13 +940,6 @@ export class MotorFormas {
         if (!querDom) continue;
         dom.push({ ...this.itemBase(est, f, 'texto', [], 0, ESTILO_VAZIO), coordenada: g.coordenada });
         st.marcadoresDom++;
-        continue;
-      }
-      if (nosDaGeometria(g)) {
-        if (!querDom) continue;
-        dom.push(this.itemBase(est, f, 'curva', [], 0, this.estiloDe(est, f)));
-        st.marcadoresDom++;
-        adicionarRotulo(f);
         continue;
       }
       if (!querCanvas) {
@@ -937,7 +959,8 @@ export class MotorFormas {
           continue;
         }
         if (item.forma === 'caixa') caixas.push(item);
-        else (item.forma === 'linha' ? linhas : areas).push(item);
+        else if (item.forma === 'linha' || (item.forma === 'curva' && !item.curvaFechada)) linhas.push(item);
+        else areas.push(item);
         st.desenhadas++;
         if (pronta.miuda) nMiudas++;
         adicionarRotulo(f);
@@ -955,8 +978,10 @@ export class MotorFormas {
       const miuda = nivel === 'miuda';
       const geo = miuda ? this.geometriaMiuda(est, f, zoom) : this.geometriaProjetada(est, f, zoom);
       if (!geo) continue;
-      if (g.tipo === 'LineString') linhas.push(this.itemPronto(est, f, geo, 'linha'));
-      else if (miuda) caixas.push(this.itemPronto(est, f, geo, 'caixa'));
+      const ehCurva = !!nosDaGeometria(g);
+      if (miuda && g.tipo !== 'LineString') caixas.push(this.itemPronto(est, f, geo, 'caixa'));
+      else if (ehCurva) (g.tipo === 'Polygon' ? areas : linhas).push(this.itemPronto(est, f, geo, 'curva'));
+      else if (g.tipo === 'LineString') linhas.push(this.itemPronto(est, f, geo, 'linha'));
       else areas.push(this.itemPronto(est, f, geo, g.tipo === 'Circle' ? 'circulo' : 'poligono'));
       st.desenhadas++;
       if (miuda) nMiudas++;
@@ -1072,7 +1097,7 @@ export class MotorFormas {
       const previa = est.previas.get(id);
       const f = previa ?? original;
       const g = f.geometria;
-      if (g.tipo === 'Text' || nosDaGeometria(g)) continue; // marcadores DOM e curvas se atualizam pela própria camada
+      if (g.tipo === 'Text') continue; // marcadores DOM se atualizam pela própria camada
       if (g.tipo === 'Point' && f.estilo?.icone) continue;
       const caixa = previa ? null : est.dados.indice.caixaDe(id);
       if (caixa && !caixasSeTocam(caixa, vista.caixa)) continue;
@@ -1081,9 +1106,11 @@ export class MotorFormas {
       const geo = previa ? this.construirGeometria(est, f, vista.zoom, -1) : this.geometriaProjetada(est, f, vista.zoom);
       if (!geo) continue;
       const estilo = est.internador.interno(estiloVetorDe(f, est.def.estilo, sel));
-      const forma = g.tipo === 'LineString' ? 'linha' : g.tipo === 'Circle' ? 'circulo' : g.tipo === 'Point' ? 'ponto' : 'poligono';
+      const ehCurva = !!nosDaGeometria(g);
+      const forma = ehCurva ? 'curva' : g.tipo === 'LineString' ? 'linha' : g.tipo === 'Circle' ? 'circulo' : g.tipo === 'Point' ? 'ponto' : 'poligono';
       itens.push({
         camadaId, id, forma, geometriaEmPx: geo.partes, raioPx: geo.raioPx, estilo, selecionada: sel, feicao: f,
+        ...(ehCurva ? { curvaFechada: g.tipo === 'Polygon' } : {}),
         ...(est.destaques.has(id) ? { destaque: true } : {})
       });
     }

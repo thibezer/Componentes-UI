@@ -70,12 +70,13 @@ export function diagnosticarContexto(ctx: unknown): DiagnosticoContexto {
   const obrigatorios: string[] = [];
   const opcionais: string[] = [];
   const tem = (nome: string): boolean => { try { return (ctx as Record<string, unknown>)[nome] !== undefined; } catch { return false; } };
-  if (!objeto) return { obrigatorios: [...METODOS_OBRIGATORIOS, ...PROPRIEDADES_OBRIGATORIAS, 'setTransform'], opcionais: ['gradiente', 'texto', 'mesclagem', 'filtro', 'miterLimit'], transformacao };
+  if (!objeto) return { obrigatorios: [...METODOS_OBRIGATORIOS, ...PROPRIEDADES_OBRIGATORIAS, 'setTransform'], opcionais: ['gradiente', 'texto', 'imagem', 'mesclagem', 'filtro', 'miterLimit'], transformacao };
   for (const m of METODOS_OBRIGATORIOS) if (!ehFuncao(ctx, m)) obrigatorios.push(m);
   for (const p of PROPRIEDADES_OBRIGATORIAS) if (!tem(p)) obrigatorios.push(p);
   if (transformacao === 'nenhuma') obrigatorios.push('setTransform');
   if (!ehFuncao(ctx, 'createLinearGradient') || !ehFuncao(ctx, 'createRadialGradient')) opcionais.push('gradiente');
   if (!ehFuncao(ctx, 'fillText') || !tem('font') || !tem('textAlign') || !tem('textBaseline')) opcionais.push('texto');
+  if (!ehFuncao(ctx, 'drawImage')) opcionais.push('imagem');
   if (!tem('globalCompositeOperation')) opcionais.push('mesclagem');
   if (!tem('filter')) opcionais.push('filtro');
   if (!tem('miterLimit')) opcionais.push('miterLimit');

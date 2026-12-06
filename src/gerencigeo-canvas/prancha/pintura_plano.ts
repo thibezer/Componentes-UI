@@ -2,8 +2,10 @@ import type { Par } from '../feature_types';
 import { nosDaGeometria, passosDaCurva } from '../feature_curvas';
 import { gerarBuffer } from '../feature_algoritmos';
 import { ESPACO_PLANO } from '../espaco/espaco_plano';
-import { compor, escala, ehSingular, translacao, type Matriz2D } from '../espaco/espaco_matriz';
-import { FONTE_PADRAO, contornoNaFolha, fonteSegura, limitesLocais, limitesNaFolha, matrizDoElemento, type ContornoElemento } from './elemento_geometria';
+import { aplicar, compor, escala, ehSingular, translacao, type Matriz2D } from '../espaco/espaco_matriz';
+import {
+  FONTE_PADRAO, contornoNaFolha, fonteSegura, limitesLocais, limitesNaFolha, matrizDoElemento, quebrarLinhasTexto, type ContornoElemento
+} from './elemento_geometria';
 import { ordenarPorEmpilhamento } from './elemento_consulta';
 import { aparenciaDe, type TracoResolvido } from './aparencia_estilo';
 import { direcaoNaPonta, geometriaDaPonta, linhasDeHachura } from './pintura_formas';
@@ -71,9 +73,29 @@ export interface TextoPlanejado {
   alinhamento: 'left' | 'center' | 'right';
   cor: string;
   opacidade: number;
+  /** Se falso, não preenche (só traço). Padrão `true`. */
+  preencher?: boolean;
+  /** Traço opcional do contorno do texto. */
+  traco?: { cor: string; largura: number; opacidade: number } | null;
   /** Local → folha (a linha de base da primeira linha está em y = 0 local). */
   matriz: Matriz2D;
   entrelinha: number;
+}
+
+export interface ImagemPlanejada {
+  src: string;
+  ajuste: 'conter' | 'cobrir' | 'esticar';
+  largura: number;
+  altura: number;
+  /** Local → folha (caixa centrada em (0, 0) local). */
+  matriz: Matriz2D;
+  recorte: Caminho;
+}
+
+export interface VetorExtraPlanejado {
+  caminho: Caminho;
+  preenchimento?: { cor: string; opacidade: number; regra?: 'nonzero' | 'evenodd' };
+  traco?: { cor: string; largura: number; opacidade: number };
 }
 
 export interface ItemPintura {
@@ -84,6 +106,9 @@ export interface ItemPintura {
   traco: TracoPlanejado | null;
   pontas: PontaPlanejada[];
   texto: TextoPlanejado | null;
+  imagem?: ImagemPlanejada | null;
+  vetoresExtras?: VetorExtraPlanejado[];
+  textosExtras?: TextoPlanejado[];
   /** Máscara de recorte (o contorno da forma-máscara): tudo do item é pintado só dentro dele. */
   recorte?: { caminho: Caminho; regra: 'nonzero' | 'evenodd' };
   /** Fase 5: nome Canvas/CSS do modo de mesclagem (ausente = normal). Capacidade opcional. */
@@ -185,14 +210,18 @@ export function planejarElemento(el: ElementoGrafico): ItemPintura | null {
   const texto = el.geometria.tipo === 'texto' ? el.geometria : null;
 
   if (texto) {
-    if (ap.preenchimento) {
+    if (ap.preenchimento || ap.traco) {
+      const fonte = fonteSegura(texto.fonte);
+      const larguraMax = fin(texto.largura) && texto.largura > 0 ? texto.largura : undefined;
       item.texto = {
-        linhas: String(texto.texto ?? '').split('\n'),
+        linhas: quebrarLinhasTexto(String(texto.texto ?? ''), fonte, texto.tamanho, larguraMax),
         tamanho: texto.tamanho,
-        fonte: fonteSegura(texto.fonte),
+        fonte,
         alinhamento: texto.alinhamento === 'centro' ? 'center' : texto.alinhamento === 'direita' ? 'right' : 'left',
-        cor: ap.preenchimento.cor,
-        opacidade: ap.preenchimento.opacidade,
+        cor: ap.preenchimento?.cor ?? ap.traco?.cor ?? '#000000',
+        opacidade: ap.preenchimento?.opacidade ?? 0,
+        preencher: !!ap.preenchimento,
+        traco: ap.traco ? { cor: ap.traco.cor, largura: ap.traco.largura, opacidade: ap.traco.opacidade } : null,
         matriz: matrizDoElemento(el),
         entrelinha: 1.2
       };
@@ -246,7 +275,240 @@ export function planejarElemento(el: ElementoGrafico): ItemPintura | null {
     };
   }
   efeitos(item, ap, contorno);
+  planejarTecnico(el, item, caminho, ap);
   return item;
+}
+
+function caminhoPoligonoTransformado(pts: Par[], m: Matriz2D, fechado = true): Caminho {
+  if (pts.length === 0) return [];
+  const t = pts.map((p) => aplicar(m, p));
+  const cam: Caminho = [{ c: 'M', p: t[0] }];
+  for (let i = 1; i < t.length; i++) cam.push({ c: 'L', p: t[i] });
+  if (fechado) cam.push({ c: 'Z' });
+  return cam;
+}
+
+function caminhoRetanguloTransformado(x: number, y: number, w: number, h: number, m: Matriz2D): Caminho {
+  return caminhoPoligonoTransformado([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], m, true);
+}
+
+function textoNaFolha(
+  texto: string,
+  x: number,
+  y: number,
+  tamanho: number,
+  alinhamento: 'left' | 'center' | 'right',
+  cor: string,
+  m: Matriz2D
+): TextoPlanejado {
+  return {
+    linhas: [texto],
+    tamanho,
+    fonte: FONTE_PADRAO,
+    alinhamento,
+    cor,
+    opacidade: 1,
+    preencher: true,
+    traco: null,
+    matriz: compor(translacao(x, y), m),
+    entrelinha: 1.2
+  };
+}
+
+function planejarTecnico(
+  el: ElementoGrafico,
+  item: ItemPintura,
+  caminho: Caminho,
+  ap: ReturnType<typeof aparenciaDe>
+): void {
+  const g = el.geometria;
+  const m = matrizDoElemento(el);
+  const corBase = ap.traco?.cor ?? '#111827';
+  const espBase = Math.max(0.12, Math.min(ap.traco?.largura ?? 0.25, 0.6));
+
+  if (g.tipo === 'imagem') {
+    item.imagem = {
+      src: g.src,
+      ajuste: g.ajuste ?? 'conter',
+      largura: g.largura,
+      altura: g.altura,
+      matriz: m,
+      recorte: caminho
+    };
+    return;
+  }
+
+  if (g.tipo === 'viewport') {
+    if (g.src) {
+      item.imagem = {
+        src: g.src,
+        ajuste: 'conter',
+        largura: g.largura,
+        altura: g.altura,
+        matriz: m,
+        recorte: caminho
+      };
+    }
+    const textos: TextoPlanejado[] = [];
+    const tam = Math.max(1.5, Math.min(3.5, g.altura * 0.08));
+    const pad = Math.max(1.2, Math.min(4, g.largura * 0.03));
+    const yBase = g.altura / 2 - pad;
+    if (g.titulo) textos.push(textoNaFolha(g.titulo, -g.largura / 2 + pad, yBase, tam, 'left', corBase, m));
+    if (g.escalaTexto) textos.push(textoNaFolha(g.escalaTexto, g.largura / 2 - pad, yBase, tam, 'right', corBase, m));
+    if (textos.length > 0) item.textosExtras = textos;
+    return;
+  }
+
+  if (g.tipo === 'norte') {
+    const vetores: VetorExtraPlanejado[] = [];
+    const w = g.largura;
+    const h = g.altura;
+    const yTop = -h * 0.42;
+    const yBot = h * 0.16;
+    const rx = Math.min(w * 0.34, (yBot - yTop) * 0.46);
+    const yEntalhe = yBot - (yBot - yTop) * 0.22;
+    const variante = g.variante ?? 'classica';
+
+    if (variante === 'rosa') {
+      const cy = (yTop + yBot) / 2;
+      const rOut = Math.min(w * 0.38, (yBot - yTop) * 0.48);
+      const rIn = rOut * 0.28;
+      const pontas: Par[] = [[0, cy - rOut], [rOut, cy], [0, cy + rOut], [-rOut, cy]];
+      const diag: Par[] = [
+        [rIn, cy - rIn],
+        [rIn, cy + rIn],
+        [-rIn, cy + rIn],
+        [-rIn, cy - rIn]
+      ];
+      for (let i = 0; i < 4; i++) {
+        const p = pontas[i];
+        const dDir = diag[i];
+        const dEsq = diag[(i + 3) % 4];
+        vetores.push({
+          caminho: caminhoPoligonoTransformado([[0, cy], p, dDir], m),
+          preenchimento: { cor: corBase, opacidade: 1 },
+          traco: { cor: corBase, largura: espBase, opacidade: 1 }
+        });
+        vetores.push({
+          caminho: caminhoPoligonoTransformado([[0, cy], dEsq, p], m),
+          preenchimento: { cor: '#ffffff', opacidade: 1 },
+          traco: { cor: corBase, largura: espBase, opacidade: 1 }
+        });
+      }
+    } else if (variante === 'seta') {
+      vetores.push({
+        caminho: caminhoPoligonoTransformado([[0, yTop], [rx, yBot], [0, yEntalhe], [-rx, yBot]], m),
+        preenchimento: { cor: corBase, opacidade: 1 },
+        traco: { cor: corBase, largura: espBase, opacidade: 1 }
+      });
+    } else {
+      vetores.push({
+        caminho: caminhoPoligonoTransformado([[0, yTop], [rx, yBot], [0, yEntalhe]], m),
+        preenchimento: { cor: corBase, opacidade: 1 },
+        traco: { cor: corBase, largura: espBase, opacidade: 1 }
+      });
+      vetores.push({
+        caminho: caminhoPoligonoTransformado([[0, yTop], [0, yEntalhe], [-rx, yBot]], m),
+        preenchimento: { cor: '#ffffff', opacidade: 1 },
+        traco: { cor: corBase, largura: espBase, opacidade: 1 }
+      });
+    }
+
+    const tamN = Math.max(1.5, Math.min(w * 0.4, h * 0.24));
+    item.vetoresExtras = vetores;
+    item.textosExtras = [textoNaFolha('N', 0, h * 0.42, tamN, 'center', corBase, m)];
+    return;
+  }
+
+  if (g.tipo === 'escala') {
+    const vetores: VetorExtraPlanejado[] = [];
+    const textos: TextoPlanejado[] = [];
+    const n = Math.min(20, Math.max(1, Math.round(g.divisoes ?? 4)));
+    const unidade = g.unidade ?? 'm';
+    const x0 = -g.largura * 0.44;
+    const barW = g.largura * 0.88;
+    const step = barW / n;
+    const barH = Math.max(0.8, g.altura * 0.28);
+    const yBar = g.altura * 0.04;
+
+    for (let i = 0; i < n; i++) {
+      vetores.push({
+        caminho: caminhoRetanguloTransformado(x0 + i * step, yBar, step, barH, m),
+        preenchimento: { cor: i % 2 === 0 ? corBase : '#ffffff', opacidade: 1 },
+        traco: { cor: corBase, largura: Math.min(espBase, 0.2), opacidade: 1 }
+      });
+    }
+
+    const tam = Math.max(1.2, Math.min(3.5, g.altura * 0.24));
+    const yTxt = yBar - Math.max(0.8, tam * 0.4);
+    const fmt = (v: number): string => String(Math.round(v * 100) / 100);
+    textos.push(textoNaFolha('0', x0, yTxt, tam, 'center', corBase, m));
+    if (n >= 2) {
+      const passoRotulo = n <= 5 ? 1 : Math.ceil(n / 4);
+      for (let i = passoRotulo; i < n; i += passoRotulo) {
+        textos.push(textoNaFolha(fmt((g.distanciaTotal * i) / n), x0 + i * step, yTxt, tam, 'center', corBase, m));
+      }
+    }
+    textos.push(textoNaFolha(`${fmt(g.distanciaTotal)}${unidade}`, x0 + barW, yTxt, tam, 'center', corBase, m));
+    item.vetoresExtras = vetores;
+    item.textosExtras = textos;
+    return;
+  }
+
+  if (g.tipo === 'tabela') {
+    const vetores: VetorExtraPlanejado[] = [];
+    const textos: TextoPlanejado[] = [];
+    const colunas = g.colunas ?? [];
+    const linhas = g.linhas ?? [];
+    const temCab = g.cabecalho !== false && colunas.length > 0;
+    const numCols = Math.max(1, colunas.length, ...linhas.map((r) => r.length));
+    const numLinhas = Math.max(1, (temCab ? 1 : 0) + linhas.length);
+    const x0 = -g.largura / 2;
+    const y0 = -g.altura / 2;
+    const colW = g.largura / numCols;
+    const rowH = g.altura / numLinhas;
+    const tam = Math.max(1.2, Math.min(3.2, rowH * 0.5));
+
+    if (temCab) {
+      vetores.push({
+        caminho: caminhoRetanguloTransformado(x0, y0, g.largura, rowH, m),
+        preenchimento: { cor: '#f1f5f9', opacidade: 1 }
+      });
+    }
+
+    for (let r = 1; r < numLinhas; r++) {
+      const y = y0 + r * rowH;
+      vetores.push({
+        caminho: caminhoPoligonoTransformado([[x0, y], [x0 + g.largura, y]], m, false),
+        traco: { cor: corBase, largura: Math.min(espBase, 0.2), opacidade: 1 }
+      });
+    }
+    for (let c = 1; c < numCols; c++) {
+      const x = x0 + c * colW;
+      vetores.push({
+        caminho: caminhoPoligonoTransformado([[x, y0], [x, y0 + g.altura]], m, false),
+        traco: { cor: corBase, largura: Math.min(espBase, 0.2), opacidade: 1 }
+      });
+    }
+
+    if (temCab) {
+      for (let c = 0; c < colunas.length; c++) {
+        const txt = colunas[c];
+        if (txt) textos.push(textoNaFolha(txt, x0 + (c + 0.5) * colW, y0 + rowH * 0.5 + tam * 0.35, tam, 'center', corBase, m));
+      }
+    }
+    const offset = temCab ? 1 : 0;
+    for (let r = 0; r < linhas.length; r++) {
+      const linha = linhas[r] ?? [];
+      for (let c = 0; c < linha.length; c++) {
+        const txt = linha[c];
+        if (txt) textos.push(textoNaFolha(txt, x0 + (c + 0.5) * colW, y0 + (offset + r + 0.5) * rowH + tam * 0.35, tam, 'center', corBase, m));
+      }
+    }
+
+    if (vetores.length > 0) item.vetoresExtras = vetores;
+    if (textos.length > 0) item.textosExtras = textos;
+  }
 }
 
 /**

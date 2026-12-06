@@ -73,7 +73,9 @@ export class UICanvasPranchaBase extends SafeHTMLElement {
         return ev.defaultPrevented;
       },
       agendar: () => this.render?.agendar(),
-      anunciar: (texto) => anunciar(this.status, texto)
+      anunciar: (texto) => anunciar(this.status, texto),
+      abrirEditorTexto: (el, concluir, cancelar) => this.interacao.abrirEditorTexto(el, concluir, cancelar),
+      fecharEditorTexto: () => this.interacao.fecharEditorTexto()
     });
     this._pronto = new Promise<void>((res) => { this.resolverPronto = res; });
     this.c.doc.ouvirMudancas(() => this.avaliarModificado());

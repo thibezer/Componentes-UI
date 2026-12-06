@@ -26,9 +26,11 @@ export interface ResultadoPathfinder {
   usados: string[];
 }
 
+const TIPOS_NAO_BOOLEANOS = new Set(['texto', 'linha', 'imagem', 'viewport', 'norte', 'escala', 'tabela']);
+
 /** Região booleana do elemento (na folha), ou `null` se ele não entra no Pathfinder. */
 export function regiaoDoElemento(el: ElementoGrafico): RegiaoBooleana | null {
-  if (!el || typeof el !== 'object' || el.mascara || el.geometria?.tipo === 'texto' || el.geometria?.tipo === 'linha') return null;
+  if (!el || typeof el !== 'object' || el.mascara || !el.geometria || TIPOS_NAO_BOOLEANOS.has(el.geometria.tipo)) return null;
   const c = contornoNaFolha(el);
   if (!c) return null;
   if (c.tipo === 'Polygon') {

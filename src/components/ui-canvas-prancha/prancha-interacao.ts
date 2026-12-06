@@ -1,6 +1,8 @@
 import type { Par } from '../../gerencigeo-canvas/feature_types';
 import { elementoNoTopo, elementosNaCaixa } from '../../gerencigeo-canvas/prancha/elemento_consulta';
+import { fonteSegura, limitesNaFolha } from '../../gerencigeo-canvas/prancha/elemento_geometria';
 import type { Guia } from '../../gerencigeo-canvas/prancha/elemento_snap';
+import type { ElementoGrafico } from '../../gerencigeo-canvas/prancha/tipos';
 import type { ListenerBag } from '../../core/listener-bag';
 import type { ControladorPrancha } from './prancha-controlador';
 import { FerramentasDesenho, ehFerramentaDeDesenho, type Modificadores } from './prancha-ferramentas';
@@ -34,6 +36,8 @@ export class InteracaoPrancha {
   /** Espaço segurado (pan temporário). */
   public espaco = false;
   private ultimoClique: { t: number; x: number; y: number } | null = null;
+  private editorTexto: HTMLTextAreaElement | null = null;
+  private edicaoTextoAtiva: { concluir: (texto: string) => ElementoGrafico | null; cancelar: () => void } | null = null;
 
   constructor(
     private readonly c: ControladorPrancha,
@@ -42,6 +46,22 @@ export class InteracaoPrancha {
   ) {}
 
   public conectar(bag: ListenerBag, reguaH: HTMLElement | null, reguaV: HTMLElement | null): void {
+    this.editorTexto = this.viewport.querySelector('#editor-texto') as HTMLTextAreaElement | null;
+    if (this.editorTexto) {
+      bag.add<KeyboardEvent>(this.editorTexto, 'keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.confirmarEdicaoTexto();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.cancelarEdicaoTexto();
+        }
+      });
+      bag.add<FocusEvent>(this.editorTexto, 'blur', () => this.confirmarEdicaoTexto());
+      bag.add<PointerEvent>(this.editorTexto, 'pointerdown', (e: PointerEvent) => e.stopPropagation());
+    }
     bag.add<PointerEvent>(this.viewport, 'pointerdown', (e: PointerEvent) => this.pressionar(e));
     bag.add<PointerEvent>(this.viewport, 'pointermove', (e: PointerEvent) => this.mover(e));
     bag.add<PointerEvent>(this.viewport, 'pointerup', (e: PointerEvent) => this.soltar(e));
@@ -85,6 +105,7 @@ export class InteracaoPrancha {
   }
 
   private pressionar(e: PointerEvent): void {
+    if (this.editorTexto && !this.editorTexto.hidden && (e.target === this.editorTexto || e.composedPath?.().includes(this.editorTexto))) return;
     if (e.button === 2) return;
     try { this.viewport.focus({ preventScroll: true }); } catch { /* foco indisponível */ }
     const px = this.local(e);
@@ -148,6 +169,10 @@ export class InteracaoPrancha {
         if (alvo.grupoId && this.c.isolado !== alvo.grupoId) {
           this.c.isolar(alvo.grupoId);
           this.c.selecionar([alvo.id], 'substituir', false);
+          return;
+        }
+        if (alvo.geometria.tipo === 'texto') {
+          this.c.iniciarEdicaoTexto(alvo.id);
           return;
         }
         this.c.definirFerramenta('selecao-direta');
@@ -333,10 +358,66 @@ export class InteracaoPrancha {
     this.c.agendar();
   }
 
+  public abrirEditorTexto(
+    el: ElementoGrafico,
+    concluir: (texto: string) => ElementoGrafico | null,
+    cancelar: () => void
+  ): void {
+    const ta = this.editorTexto ?? (this.viewport.querySelector('#editor-texto') as HTMLTextAreaElement | null);
+    this.editorTexto = ta;
+    if (!ta || el.geometria.tipo !== 'texto') return;
+    this.fecharEditorTexto();
+    this.edicaoTextoAtiva = { concluir, cancelar };
+    const g = el.geometria;
+    const lim = limitesNaFolha(el);
+    const zoom = this.c.vista.zoom || 1;
+    const topo = lim ? this.c.vista.paraTela([lim.x, lim.y]) : this.c.vista.paraTela([0, 0]);
+    const fontSize = Math.max(8, g.tamanho * zoom);
+    const largPx = lim ? Math.max(lim.largura * zoom + 8, 80) : 120;
+    const altPx = lim ? Math.max(lim.altura * zoom + 4, fontSize * 1.4) : fontSize * 1.4;
+    ta.style.left = `${topo[0]}px`;
+    ta.style.top = `${topo[1]}px`;
+    ta.style.width = `${largPx}px`;
+    ta.style.minHeight = `${altPx}px`;
+    ta.style.fontSize = `${fontSize}px`;
+    ta.style.lineHeight = '1.2';
+    ta.style.fontFamily = fonteSegura(g.fonte);
+    ta.style.textAlign = g.alinhamento === 'centro' ? 'center' : g.alinhamento === 'direita' ? 'right' : 'left';
+    ta.value = g.texto ?? '';
+    ta.hidden = false;
+    try {
+      ta.focus({ preventScroll: true });
+      ta.select();
+    } catch { /* foco indisponível */ }
+  }
+
+  public fecharEditorTexto(): void {
+    this.edicaoTextoAtiva = null;
+    if (this.editorTexto) {
+      this.editorTexto.hidden = true;
+    }
+  }
+
+  private confirmarEdicaoTexto(): void {
+    const ed = this.edicaoTextoAtiva;
+    if (!ed || !this.editorTexto) return;
+    const valor = this.editorTexto.value;
+    this.fecharEditorTexto();
+    ed.concluir(valor);
+  }
+
+  private cancelarEdicaoTexto(): void {
+    const ed = this.edicaoTextoAtiva;
+    if (!ed) return;
+    this.fecharEditorTexto();
+    ed.cancelar();
+  }
+
   /** Cancela qualquer gesto (Esc, perda de ponteiro): nada muda no documento. */
   public cancelar(): void {
     this.gesto = { tipo: 'nenhum' };
     this.ferramentas.cancelar();
+    this.cancelarEdicaoTexto();
     encerrarGesto(this.c.ui);
     this.c.agendar();
   }

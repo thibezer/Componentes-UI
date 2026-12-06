@@ -38,7 +38,7 @@ export interface CategoriaPainelPrancha {
 
 const ROTULO_TIPO: Record<string, string> = {
   retangulo: 'Retângulo', elipse: 'Elipse', 'poligono-regular': 'Polígono', estrela: 'Estrela', linha: 'Linha', caminho: 'Caminho',
-  texto: 'Texto'
+  texto: 'Texto', imagem: 'Imagem', viewport: 'Viewport', norte: 'Norte', escala: 'Escala', tabela: 'Tabela'
 };
 
 export const rotuloDoTipo = (el: ElementoGrafico): string => ROTULO_TIPO[el?.geometria?.tipo] ?? 'Elemento';
@@ -145,6 +145,29 @@ export function categoriasDePropriedades(selecao: readonly ElementoGrafico[]): C
     },
     { id: 'geometria', titulo: 'Posição e tamanho', aberto: true, propriedades: geometria(sel) }
   ];
+
+  if (textos.length === sel.length) {
+    cats.push({
+      id: 'texto', titulo: 'Texto', aberto: true,
+      propriedades: so([
+        campo(textos, 'texto.conteudo', 'Conteúdo', 'texto'),
+        campo(textos, 'texto.fonte', 'Fonte', 'selecao', {
+          opcoes: op([
+            ['sans-serif', 'Sans-serif'],
+            ['serif', 'Serif'],
+            ['monospace', 'Monospace'],
+            ['Arial', 'Arial'],
+            ['Inter', 'Inter']
+          ])
+        }),
+        campo(textos, 'texto.tamanho', 'Tamanho', 'numero', { ...mm, min: 0.5, passo: 0.5 }),
+        campo(textos, 'texto.alinhamento', 'Alinhamento', 'selecao', {
+          opcoes: op([['esquerda', 'Esquerda'], ['centro', 'Centro'], ['direita', 'Direita']])
+        }),
+        campo(textos, 'texto.largura', 'Largura da caixa', 'numero', { ...mm, min: 0, passo: 1 })
+      ])
+    });
+  }
 
   if (comTraco) {
     const semTexto = sel.filter((e) => e.geometria.tipo !== 'texto');

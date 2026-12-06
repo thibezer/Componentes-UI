@@ -28,6 +28,31 @@ const MAX_VERTICES = 100000;
 const entre01 = (v: unknown): number | undefined => (fin(v) ? Math.min(1, Math.max(0, v)) : undefined);
 const inteiro = (v: unknown, min: number, max: number): number | null => (fin(v) ? Math.min(max, Math.max(min, Math.round(v))) : null);
 
+/**
+ * Sanea URL/URI de imagem: rejeita esquemas perigosos (`javascript:`, `vbscript:`, `data:text/html`) e strings vazias.
+ * Devolve `null` se inválida ou perigosa.
+ */
+export function srcSeguro(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const limpo = v.trim();
+  if (!limpo) return null;
+  const esquema = limpo.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+  if (esquema.startsWith('javascript:') || esquema.startsWith('vbscript:') || esquema.startsWith('data:text/html')) {
+    return null;
+  }
+  return limpo;
+}
+
+const textoSimples = (v: unknown): string => (typeof v === 'string' ? v : v === undefined || v === null ? '' : String(v));
+
+export function sanearTabelaDados(colunasBruto: unknown, linhasBruto: unknown): { colunas: string[]; linhas: string[][] } {
+  const colunas = Array.isArray(colunasBruto) ? colunasBruto.slice(0, 100).map(textoSimples) : [];
+  const linhas = Array.isArray(linhasBruto)
+    ? linhasBruto.slice(0, 500).map((l) => (Array.isArray(l) ? l.slice(0, 100).map(textoSimples) : []))
+    : [];
+  return { colunas, linhas };
+}
+
 function aneis(bruto: unknown, minimo: number): Par[][] | null {
   if (!Array.isArray(bruto) || bruto.length === 0) return null;
   const saida: Par[][] = [];
@@ -99,12 +124,54 @@ export function normalizarGeometriaElemento(bruto: unknown): GeometriaElemento |
     }
     case 'texto': {
       if (!positivo(g.tamanho)) return null;
-      const texto = typeof g.texto === 'string' ? g.texto : g.texto === undefined || g.texto === null ? '' : String(g.texto);
+      const texto = textoSimples(g.texto);
       const t: Extract<GeometriaElemento, { tipo: 'texto' }> = { tipo: 'texto', texto, tamanho: g.tamanho };
       if (typeof g.fonte === 'string' && g.fonte.trim()) t.fonte = g.fonte;
       if (positivo(g.largura)) t.largura = g.largura;
       if (g.alinhamento === 'centro' || g.alinhamento === 'direita' || g.alinhamento === 'esquerda') t.alinhamento = g.alinhamento;
       return t;
+    }
+    case 'imagem': {
+      if (!positivo(g.largura) || !positivo(g.altura)) return null;
+      const src = srcSeguro(g.src);
+      if (!src) return null;
+      const out: Extract<GeometriaElemento, { tipo: 'imagem' }> = { tipo: 'imagem', largura: g.largura, altura: g.altura, src };
+      if (g.ajuste === 'conter' || g.ajuste === 'cobrir' || g.ajuste === 'esticar') out.ajuste = g.ajuste;
+      return out;
+    }
+    case 'viewport': {
+      if (!positivo(g.largura) || !positivo(g.altura)) return null;
+      const out: Extract<GeometriaElemento, { tipo: 'viewport' }> = { tipo: 'viewport', largura: g.largura, altura: g.altura };
+      if (typeof g.titulo === 'string' && g.titulo.trim()) out.titulo = g.titulo.trim();
+      if (typeof g.escalaTexto === 'string' && g.escalaTexto.trim()) out.escalaTexto = g.escalaTexto.trim();
+      const src = srcSeguro(g.src);
+      if (src) out.src = src;
+      return out;
+    }
+    case 'norte': {
+      if (!positivo(g.largura) || !positivo(g.altura)) return null;
+      const out: Extract<GeometriaElemento, { tipo: 'norte' }> = { tipo: 'norte', largura: g.largura, altura: g.altura };
+      if (g.variante === 'classica' || g.variante === 'seta' || g.variante === 'rosa') out.variante = g.variante;
+      return out;
+    }
+    case 'escala': {
+      if (!positivo(g.largura) || !positivo(g.altura) || !positivo(g.distanciaTotal)) return null;
+      const divisoes = g.divisoes === undefined ? 4 : inteiro(g.divisoes, 1, 20);
+      if (divisoes === null) return null;
+      const out: Extract<GeometriaElemento, { tipo: 'escala' }> = {
+        tipo: 'escala', largura: g.largura, altura: g.altura, distanciaTotal: g.distanciaTotal, divisoes
+      };
+      if (g.unidade === 'm' || g.unidade === 'km') out.unidade = g.unidade;
+      return out;
+    }
+    case 'tabela': {
+      if (!positivo(g.largura) || !positivo(g.altura)) return null;
+      const { colunas, linhas } = sanearTabelaDados(g.colunas, g.linhas);
+      const out: Extract<GeometriaElemento, { tipo: 'tabela' }> = {
+        tipo: 'tabela', largura: g.largura, altura: g.altura, colunas, linhas
+      };
+      if (typeof g.cabecalho === 'boolean') out.cabecalho = g.cabecalho;
+      return out;
     }
     default:
       return null;

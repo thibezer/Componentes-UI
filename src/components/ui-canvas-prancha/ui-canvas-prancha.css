@@ -95,6 +95,27 @@
   pointer-events: none;
 }
 
+.editor-texto {
+  position: absolute;
+  z-index: 10;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 2px;
+  border: 1px solid var(--ui-cor-primaria);
+  border-radius: 2px;
+  background: var(--ui-prancha-papel);
+  color: var(--ui-cor-texto);
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.editor-texto[hidden] {
+  display: none;
+}
+
 .status {
   position: absolute;
   width: 1px;

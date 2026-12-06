@@ -3,6 +3,7 @@ import { buscarSnapPrancha, type Guia, type ResultadoSnapPrancha } from '../../g
 import type { CamadaPrancha, ElementoGrafico } from '../../gerencigeo-canvas/prancha/tipos';
 import { mapaDeCamadas, normalizarCamadas, type MapaCamadas } from '../../gerencigeo-canvas/prancha/camadas';
 import { expandirGrupos } from '../../gerencigeo-canvas/prancha/organizacao';
+import { comPropriedade } from '../../gerencigeo-canvas/prancha/propriedades';
 import type { Matriz2D } from '../../gerencigeo-canvas/espaco/espaco_matriz';
 import type { UnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
 import { COR_PADRAO_PRANCHA, ESPESSURA_TRACO_PADRAO_MM } from '../../gerencigeo-canvas/prancha/aparencia_estilo';
@@ -12,8 +13,8 @@ import { criarEstadoInterface, encerrarGesto, type EstadoInterfacePrancha } from
 import { CORES_PADRAO_PRANCHA, type CoresInterfacePrancha } from './prancha-cores';
 import { textoFerramenta, textoSelecao } from './prancha-acessibilidade';
 import type {
-  DetalheElementosPrancha, DetalheRemovidosPrancha, FerramentaPrancha, MotivoAlteracaoPrancha, MotivoRecusaPrancha,
-  OpcoesFerramentasPrancha
+  DetalheElementosPrancha, DetalheRemovidosPrancha, DetalheTextoEdicaoSolicitadaPrancha, FerramentaPrancha, MotivoAlteracaoPrancha,
+  MotivoRecusaPrancha, OpcoesFerramentasPrancha
 } from './tipos';
 
 /*
@@ -27,6 +28,8 @@ export interface DependenciasControlador {
   emitir(nome: string, detalhe: unknown, cancelavel?: boolean): boolean;
   agendar(): void;
   anunciar(texto: string): void;
+  abrirEditorTexto?(el: ElementoGrafico, concluir: (texto: string) => ElementoGrafico | null, cancelar: () => void): void;
+  fecharEditorTexto?(): void;
 }
 
 export class ControladorPrancha {
@@ -242,6 +245,41 @@ export class ControladorPrancha {
     const el = this.doc.obter(e.id);
     if (el) this.emitir('prancha-edicao-concluida', { elemento: el });
     this.agendar();
+  }
+
+  public iniciarEdicaoTexto(id: string): boolean {
+    if (this.somenteLeitura) { this.recusar('editar-texto', 'somente-leitura', id); return false; }
+    const el = this.doc.obter(id);
+    if (!el) return false;
+    if (el.bloqueado || this.mapa().travado(el)) { this.recusar('editar-texto', 'bloqueado', id); return false; }
+    if (el.geometria.tipo !== 'texto') { this.recusar('editar-texto', 'tipo-nao-suportado', id); return false; }
+
+    const textoAtual = el.geometria.texto ?? '';
+    let finalizado = false;
+    const concluir = (novoTexto: string): ElementoGrafico | null => {
+      if (finalizado) return this.doc.obter(id) ?? null;
+      finalizado = true;
+      this.dep.fecharEditorTexto?.();
+      const textoStr = typeof novoTexto === 'string' ? novoTexto : String(novoTexto ?? '');
+      const atual = this.doc.obter(id);
+      if (!atual || atual.geometria.tipo !== 'texto') return null;
+      if (textoStr === (atual.geometria.texto ?? '')) return atual;
+      const editado = comPropriedade(atual, 'texto.conteudo', textoStr);
+      if (!editado) return null;
+      this.aplicarSubstituicoes([editado], 'texto');
+      return this.doc.obter(id) ?? editado;
+    };
+    const cancelar = (): void => {
+      if (finalizado) return;
+      finalizado = true;
+      this.dep.fecharEditorTexto?.();
+      this.agendar();
+    };
+
+    const detalhe: DetalheTextoEdicaoSolicitadaPrancha = { id, texto: textoAtual, concluir, cancelar };
+    const cancelado = this.emitir('prancha-texto-edicao-solicitada', detalhe, true);
+    if (!cancelado) this.dep.abrirEditorTexto?.(el, concluir, cancelar);
+    return true;
   }
 
   public desfazer(): boolean {

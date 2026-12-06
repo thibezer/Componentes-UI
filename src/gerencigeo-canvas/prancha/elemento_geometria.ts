@@ -67,6 +67,60 @@ function larguraDaLinha(linha: string, fonte: string, tamanho: number): number {
   }
 }
 
+/**
+ * Quebra `texto` em linhas: sempre divide por `\n` e, se `larguraMax > 0`, faz word-wrap usando `larguraDaLinha`
+ * (com quebra por caractere se uma palavra isolada exceder `larguraMax`).
+ */
+export function quebrarLinhasTexto(texto: string, fonte: string, tamanho: number, larguraMax?: number): string[] {
+  const bruto = String(texto ?? '');
+  const paragrafos = bruto.split('\n');
+  if (!(fin(larguraMax) && larguraMax > 0 && fin(tamanho) && tamanho > 0)) return paragrafos;
+
+  const fonteNorm = fonteSegura(fonte);
+  const saida: string[] = [];
+
+  for (const p of paragrafos) {
+    if (p === '') {
+      saida.push('');
+      continue;
+    }
+    const palavras = p.split(' ');
+    let atual = '';
+    for (const palavra of palavras) {
+      const candidata = atual ? `${atual} ${palavra}` : palavra;
+      if (atual && larguraDaLinha(candidata, fonteNorm, tamanho) <= larguraMax) {
+        atual = candidata;
+        continue;
+      }
+      if (!atual && larguraDaLinha(palavra, fonteNorm, tamanho) <= larguraMax) {
+        atual = palavra;
+        continue;
+      }
+      if (atual) {
+        saida.push(atual);
+        atual = '';
+      }
+      if (larguraDaLinha(palavra, fonteNorm, tamanho) <= larguraMax) {
+        atual = palavra;
+      } else {
+        let pedaco = '';
+        for (const ch of [...palavra]) {
+          const cand = pedaco + ch;
+          if (pedaco && larguraDaLinha(cand, fonteNorm, tamanho) > larguraMax) {
+            saida.push(pedaco);
+            pedaco = ch;
+          } else {
+            pedaco = cand;
+          }
+        }
+        atual = pedaco;
+      }
+    }
+    saida.push(atual);
+  }
+  return saida;
+}
+
 /** Cache por objeto (imutável) que se invalida quando a versão da geometria muda (novo medidor de texto). */
 class CacheVersionado<K extends object, V> {
   private mapa = new WeakMap<K, { v: number; valor: V }>();
@@ -223,9 +277,10 @@ export function contornoEstrela(raioExterno: number, raioInterno: number, pontas
  */
 export function caixaDoTexto(g: Extract<GeometriaElemento, { tipo: 'texto' }>): CaixaMm | null {
   if (!(fin(g.tamanho) && g.tamanho > 0)) return null;
-  const linhas = String(g.texto ?? '').split('\n');
   const fonte = fonteSegura(g.fonte);
-  const largura = fin(g.largura) && g.largura > 0 ? g.largura : linhas.reduce((m, l) => Math.max(m, larguraDaLinha(l, fonte, g.tamanho)), 0);
+  const temLargura = fin(g.largura) && g.largura > 0;
+  const linhas = quebrarLinhasTexto(String(g.texto ?? ''), fonte, g.tamanho, temLargura ? g.largura : undefined);
+  const largura = temLargura ? g.largura! : linhas.reduce((m, l) => Math.max(m, larguraDaLinha(l, fonte, g.tamanho)), 0);
   const altura = linhas.length * g.tamanho * ENTRELINHA_TEXTO;
   const x = g.alinhamento === 'centro' ? -largura / 2 : g.alinhamento === 'direita' ? -largura : 0;
   return { x, y: -g.tamanho * ASCENDENTE_TEXTO, largura, altura };
@@ -235,6 +290,12 @@ export function caixaDoTexto(g: Extract<GeometriaElemento, { tipo: 'texto' }>): 
 export function contornoLocal(g: GeometriaElemento): ContornoElemento | null {
   switch (g.tipo) {
     case 'retangulo': return contornoRetangulo(g.largura, g.altura, g.raios);
+    case 'imagem':
+    case 'viewport':
+    case 'norte':
+    case 'escala':
+    case 'tabela':
+      return contornoRetangulo(g.largura, g.altura);
     case 'elipse': return contornoElipse(g.rx, g.ry, g.arco);
     case 'poligono-regular': return contornoPoligonoRegular(g.raio, g.lados);
     case 'estrela': return contornoEstrela(g.raioExterno, g.raioInterno, g.pontas);

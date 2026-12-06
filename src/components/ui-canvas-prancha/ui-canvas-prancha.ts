@@ -37,6 +37,7 @@ import type { OperacaoPathfinder } from '../../gerencigeo-canvas/prancha/pathfin
  * @fires prancha-conta-gotas - `{ elemento, aparencia }`.
  * @fires prancha-ponteiro - `{ coordenada }` (mm na folha, `null` ao sair).
  * @fires prancha-texto-solicitado - cancelável; `{ posicao, concluir(texto) }`.
+ * @fires prancha-texto-edicao-solicitada - cancelável; `{ id, texto, concluir(texto), cancelar() }`.
  * @fires prancha-modificado - `{ modificado, revisao }`: só nas transições de `modificado` (carga e `marcarComoSalvo()` o zeram).
  * @fires prancha-pronta - `{}`: uma vez, quando a área de desenho foi medida e dá para enquadrar (a mesma promessa de `pronto`).
  * @fires prancha-esc-sem-efeito - `{}`: Esc sem gesto, âncoras, isolamento nem seleção a cancelar (o hospedeiro pode fechar o modal).
@@ -45,6 +46,7 @@ import type { OperacaoPathfinder } from '../../gerencigeo-canvas/prancha/pathfin
  * @csspart viewport - Área de desenho focável (`role="application"`).
  * @csspart canvas - Canvas da folha e dos elementos.
  * @csspart sobreposicao - Canvas da seleção, alças, guias e snap.
+ * @csspart editor-texto - Campo `<textarea>` inline para edição de texto por duplo clique.
  * @csspart regua - As duas réguas (`regua-horizontal`, `regua-vertical`).
  * @csspart canto-reguas - Quadrado entre as réguas.
  * @csspart status - Região viva dos anúncios (visualmente oculta).
@@ -156,6 +158,9 @@ export class UICanvasPrancha extends UICanvasPranchaBase {
 
   /** Oculta, trava, renomeia ou muda de camada elementos pelo id (o painel de camadas), inclusive travados. */
   alterarElementos(ids: string[], mudanca: MudancaElementosPrancha): boolean { return alterarElementos(this.c, ids, mudanca); }
+
+  /** Inicia a edição inline do texto pelo id (emite `prancha-texto-edicao-solicitada` cancelável). */
+  iniciarEdicaoTexto(id: string): boolean { return this.c.iniciarEdicaoTexto(id); }
 }
 
 definirCustomElement('ui-canvas-prancha', UICanvasPrancha);

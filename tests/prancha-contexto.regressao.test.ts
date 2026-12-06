@@ -156,10 +156,10 @@ describe('texto no pintor (paridade de contexto)', () => {
     expect(rel.textos[0].font).toBe('4px sans-serif');
     expect(rel.textos[0].ctm.b).toBeCloseTo(2); // girado 90° e escalado 2
   });
-  it('`largura` não quebra linha: só dimensiona a caixa (sem measureText a pintura é a mesma)', () => {
+  it('`largura` quebra linha automaticamente na pintura quando excede a caixa', () => {
     const c = new ContextoGravador();
     desenharElementos(c, [texto('uma linha bem comprida sem quebra', 4, 10)]);
-    expect(c.chamadas.filter(([n]) => n === 'fillText')).toHaveLength(1);
+    expect(c.chamadas.filter(([n]) => n === 'fillText').length).toBeGreaterThan(1);
   });
 });
 

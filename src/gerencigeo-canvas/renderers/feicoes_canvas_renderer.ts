@@ -5,16 +5,14 @@ import type { Feicao, LatLonPar } from '../feature_types';
 import type { CaixaGeo } from '../feature_indice';
 import { feicaoNoPonto } from '../feature_amostra';
 import { registrarFonteHit, removerFonteHit, type FonteHit } from '../layer_hit_test';
-import { LinhaCurva, PoligonoCurvo, atualizarCamadaCurva, criarCamadaCurva, nosDaGeometria } from '../curva_leaflet';
 import { MotorFormas } from '../motor/motor-formas';
 import { latLonDoMundo } from '../motor/geometria-px';
 import type { AquecimentoMotor } from '../motor/motor-formas';
-import { estiloVetorDe } from '../motor/estilo';
 import type { CamadaDesenho, DefCamadaMotor, ItemDesenho, ListaDesenho, Vista } from '../motor/tipos';
 import { PintorCanvas2D, contarItensCanvas, type RegiaoPx } from './renderizador_formas';
 import { CanvasFormas, type QuadroCanvas, type TarefaQuadro } from './canvas_formas_leaflet';
 import { agendaFormas, type TarefaFatiada } from './agenda_fatias';
-import { iconeCluster, iconeSvg, iconeTexto, opcoesPath } from './marcadores_feicoes';
+import { iconeCluster, iconeSvg, iconeTexto } from './marcadores_feicoes';
 import { selecaoVisual } from './selecao_visual';
 import type { DeltaFeicoes } from './feicoes_renderer';
 import type { EstatisticasFeicoes, IRenderizadorFeicoes } from './renderizador_feicoes_tipos';
@@ -31,7 +29,7 @@ import { perfilDe, type PerfilQualidade } from '../qualidade';
  * base. Pan: o canvas se move por CSS com o mapa e é repintado no fim do movimento.
  *
  * Seguem como marcadores DOM do Leaflet (dependem de CSS e de arraste), limitados à vista pelo motor: ponto com ícone
- * SVG, `Text` (selo/halo), cluster e rótulo permanente. Curvas Bézier seguem no caminho Leaflet legado (híbrido).
+ * SVG, `Text` (selo/halo), cluster e rótulo permanente. Curvas Bézier são pintadas no Canvas 2D com `bezierCurveTo`.
  * O clique nas formas vem do hit-test central do mapa (`layer_hit_test`, via `FonteHit`).
  */
 
@@ -47,7 +45,7 @@ const LIMITE_EMPILHADAS = 20;
 const agendarQuadro: (cb: () => void) => void =
   typeof requestAnimationFrame === 'function' ? (cb) => { requestAnimationFrame(cb); } : (cb) => { setTimeout(cb, 16); };
 
-const FORMAS_DOM = new Set<ItemDesenho['forma']>(['icone', 'texto', 'cluster', 'rotulo', 'curva']);
+const FORMAS_DOM = new Set<ItemDesenho['forma']>(['icone', 'texto', 'cluster', 'rotulo']);
 /** Marcadores DOM postos entre duas consultas ao relógio na sincronização fatiada. */
 const LOTE_DOM = 32;
 /** O relógio dos prazos da agenda (motor, pintor e marcadores medem o tempo pelo mesmo relógio). */
@@ -286,8 +284,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     const id = estado.layerDef.id;
     const primeira = !estado.motor.temPrevia(id, f.id);
     estado.motor.previsualizar(id, f);
-    // curva em prévia é um item DOM da base: cada geometria nova precisa de um passe da base (forma comum só na primeira vez)
-    if (primeira || nosDaGeometria(f.geometria)) this.pedirBase(estado);
+    if (primeira) this.pedirBase(estado);
     const sob = sobreposicoes.get(estado.map);
     if (sob) pedirSobreposicao(sob);
   }
@@ -559,7 +556,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     agendaFormas.agendarOcioso(estado.chaveAquecer, tarefa);
   }
 
-  // ---------------------------------------------------------------- marcadores DOM e curvas
+  // ---------------------------------------------------------------- marcadores DOM
 
   private acao(estado: Estado, feicao: Feicao | undefined, ev?: L.LeafletMouseEvent): void {
     if (!feicao) return;
@@ -733,29 +730,6 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       estado.dom.set(chave, { layer: marker, fonte: null, selecionada: false, assinatura });
       return;
     }
-
-    if (it.forma === 'curva' && f) {
-      const g = f.geometria;
-      const estilo = (sel: boolean): L.PathOptions => opcoesPath(estiloVetorDe(f, estiloCamada, sel), estado.interativo);
-      if (atual) {
-        const camada = atual.layer as LinhaCurva | PoligonoCurvo;
-        if (atual.fonte !== f) {
-          atualizarCamadaCurva(camada, g);
-          camada.setStyle(estilo(it.selecionada));
-          atual.fonte = f;
-          atual.selecionada = it.selecionada;
-        } else if (atual.selecionada !== it.selecionada) {
-          camada.setStyle(estilo(it.selecionada));
-          atual.selecionada = it.selecionada;
-        }
-        return;
-      }
-      const camada = criarCamadaCurva(g, { ...estilo(it.selecionada), pane: garantirSubPane(map, layerDef.id, g.tipo === 'Polygon' ? 'poligono' : 'linha') });
-      if (!camada || !nosDaGeometria(g)) return;
-      camada.on('click', (ev: L.LeafletMouseEvent) => this.acao(estado, f, ev));
-      grupo.addLayer(camada);
-      estado.dom.set(chave, { layer: camada, fonte: f, selecionada: it.selecionada, assinatura: '' });
-    }
   }
 
   /**
@@ -786,7 +760,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     m.selecionada = selecionada;
   }
 
-  /** A seleção de UMA feição mudou: só o marcador DOM (ícone, texto) ou a curva dela precisa de aparência nova. */
+  /** A seleção de UMA feição mudou: só o marcador DOM (ícone, texto) precisa de aparência nova. */
   private atualizarSelecaoDom(estado: Estado, id: string): void {
     const f = estado.motor.feicao(estado.layerDef.id, id);
     if (!f) return;
@@ -796,18 +770,13 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       const m = estado.dom.get(chave);
       if (m && m.selecionada !== sel) this.trocarIcone(m, f, estiloCamada, sel);
     }
-    const c = estado.dom.get(`curva:${id}`);
-    if (c && c.selecionada !== sel) {
-      (c.layer as LinhaCurva | PoligonoCurvo).setStyle(opcoesPath(estiloVetorDe(f, estiloCamada, sel), estado.interativo));
-      c.selecionada = sel;
-    }
   }
 
   // ---------------------------------------------------------------- hit-test central
 
   /**
    * Formas pintadas no canvas respondem ao clique pelo hit-test central do mapa, na geometria ORIGINAL (índice +
-   * `feicaoNoPonto`). Ícones, textos e curvas têm objetos Leaflet próprios e não entram aqui; pontos dentro de um
+   * `feicaoNoPonto`). Ícones e textos têm objetos Leaflet próprios e não entram aqui; pontos dentro de um
    * cluster também não (o cluster é que responde).
    */
   private registrarHit(estado: Estado): void {
@@ -825,7 +794,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
         const restantes = motor.consultarCaixa(layerDef.id, caixa).filter((f) => {
           if (!motor.feicaoVisivel(layerDef.id, f)) return false;
           const g = f.geometria;
-          if (g.tipo === 'Text' || nosDaGeometria(g)) return false;
+          if (g.tipo === 'Text') return false;
           if (g.tipo === 'Point') return !f.estilo?.icone && !motor.pontoAgrupado(layerDef.id, f.id);
           return true;
         });

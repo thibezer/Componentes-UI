@@ -1,6 +1,7 @@
 import type { GeometriaFeicao, Par } from '../feature_types';
 import { translacao } from '../espaco/espaco_matriz';
-import type { AparenciaElemento, CaixaMm, ElementoGrafico, RaiosCantos } from './tipos';
+import { sanearTabelaDados, srcSeguro } from './elemento_validacao';
+import type { AparenciaElemento, CaixaMm, ElementoGrafico, GeometriaElemento, RaiosCantos } from './tipos';
 
 /*
  * Construtores de elementos (L2, puros). A geometria é local e centrada na origem; a matriz leva o centro à posição na
@@ -97,4 +98,105 @@ export function criarCaminho(base: BaseNovoElemento, geometria: Extract<Geometri
 export function criarTexto(base: BaseNovoElemento, posicao: Par, texto: string, tamanho: number): ElementoGrafico | null {
   if (!fin(posicao?.[0]) || !fin(posicao?.[1]) || !fin(tamanho) || tamanho <= 0) return null;
   return comBase(base, { geometria: { tipo: 'texto', texto: typeof texto === 'string' ? texto : String(texto ?? ''), tamanho }, transformacao: translacao(posicao[0], posicao[1]) });
+}
+
+function criarCaixaTecnica(base: BaseNovoElemento, caixa: CaixaMm, criarGeom: (c: CaixaMm) => GeometriaElemento | null): ElementoGrafico | null {
+  const c = caixaNormalizada(caixa);
+  if (!c || c.largura <= 0 || c.altura <= 0) return null;
+  const geometria = criarGeom(c);
+  if (!geometria) return null;
+  const [cx, cy] = centroDe(c);
+  return comBase(base, { geometria, transformacao: translacao(cx, cy) });
+}
+
+/** Imagem raster/vetorial inscrita na caixa. Rejeita `src` vazio ou inseguro (`javascript:`, `data:text/html`). */
+export function criarImagem(
+  base: BaseNovoElemento,
+  caixa: CaixaMm,
+  src: string,
+  ajuste?: 'conter' | 'cobrir' | 'esticar'
+): ElementoGrafico | null {
+  const limpo = srcSeguro(src);
+  if (!limpo) return null;
+  return criarCaixaTecnica(base, caixa, (c) => {
+    const geom: Extract<GeometriaElemento, { tipo: 'imagem' }> = {
+      tipo: 'imagem', largura: c.largura, altura: c.altura, src: limpo
+    };
+    if (ajuste === 'conter' || ajuste === 'cobrir' || ajuste === 'esticar') geom.ajuste = ajuste;
+    return geom;
+  });
+}
+
+/** Viewport técnico de mapa/planta na caixa, com título, texto de escala e imagem opcionais. */
+export function criarViewport(
+  base: BaseNovoElemento,
+  caixa: CaixaMm,
+  opcoes?: { titulo?: string; escalaTexto?: string; src?: string }
+): ElementoGrafico | null {
+  return criarCaixaTecnica(base, caixa, (c) => {
+    const geom: Extract<GeometriaElemento, { tipo: 'viewport' }> = {
+      tipo: 'viewport', largura: c.largura, altura: c.altura
+    };
+    if (typeof opcoes?.titulo === 'string' && opcoes.titulo.trim()) geom.titulo = opcoes.titulo.trim();
+    if (typeof opcoes?.escalaTexto === 'string' && opcoes.escalaTexto.trim()) geom.escalaTexto = opcoes.escalaTexto.trim();
+    const limpo = srcSeguro(opcoes?.src);
+    if (limpo) geom.src = limpo;
+    return geom;
+  });
+}
+
+/** Seta ou rosa de norte cartográfico inscrita na caixa. */
+export function criarNorte(
+  base: BaseNovoElemento,
+  caixa: CaixaMm,
+  variante?: 'classica' | 'seta' | 'rosa'
+): ElementoGrafico | null {
+  return criarCaixaTecnica(base, caixa, (c) => {
+    const geom: Extract<GeometriaElemento, { tipo: 'norte' }> = {
+      tipo: 'norte', largura: c.largura, altura: c.altura
+    };
+    if (variante === 'classica' || variante === 'seta' || variante === 'rosa') geom.variante = variante;
+    return geom;
+  });
+}
+
+/** Barra de escala gráfica inscrita na caixa. `distanciaTotal > 0` e `divisoes` inteiro em `[1, 20]` (padrão 4). */
+export function criarEscala(
+  base: BaseNovoElemento,
+  caixa: CaixaMm,
+  distanciaTotal: number,
+  opcoes?: { unidade?: 'm' | 'km'; divisoes?: number }
+): ElementoGrafico | null {
+  if (!fin(distanciaTotal) || distanciaTotal <= 0) return null;
+  const divBruto = opcoes?.divisoes;
+  if (divBruto !== undefined && !fin(divBruto)) return null;
+  const divisoes = divBruto === undefined ? 4 : Math.min(20, Math.max(1, Math.round(divBruto)));
+  return criarCaixaTecnica(base, caixa, (c) => {
+    const geom: Extract<GeometriaElemento, { tipo: 'escala' }> = {
+      tipo: 'escala', largura: c.largura, altura: c.altura, distanciaTotal, divisoes
+    };
+    if (opcoes?.unidade === 'm' || opcoes?.unidade === 'km') geom.unidade = opcoes.unidade;
+    return geom;
+  });
+}
+
+/** Tabela técnica de dados inscrita na caixa. */
+export function criarTabela(
+  base: BaseNovoElemento,
+  caixa: CaixaMm,
+  colunas: string[],
+  linhas: string[][],
+  cabecalho = true
+): ElementoGrafico | null {
+  return criarCaixaTecnica(base, caixa, (c) => {
+    const dados = sanearTabelaDados(colunas, linhas);
+    return {
+      tipo: 'tabela',
+      largura: c.largura,
+      altura: c.altura,
+      colunas: dados.colunas,
+      linhas: dados.linhas,
+      cabecalho: Boolean(cabecalho)
+    };
+  });
 }

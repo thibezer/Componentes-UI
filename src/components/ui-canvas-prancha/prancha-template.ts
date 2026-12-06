@@ -16,6 +16,7 @@ export function obterTemplatePrancha(): string {
         aria-roledescription="prancha de desenho" aria-label="Prancha" aria-describedby="ajuda">
         <canvas class="camada" id="camada-base" part="canvas"></canvas>
         <canvas class="camada" id="camada-sobreposicao" part="sobreposicao"></canvas>
+        <textarea class="editor-texto" id="editor-texto" part="editor-texto" hidden aria-label="Editar texto"></textarea>
       </div>
       <div class="status" id="ajuda">Atalhos: V seleção, A seleção direta, H mão, M retângulo, L elipse, P caneta, barra invertida linha, T texto. Setas movem, Shift multiplica por 10. Delete exclui. Ctrl+Z desfaz. Ctrl+0 ajusta a folha.</div>
       <div class="status" id="status" part="status" role="status" aria-live="polite"></div>

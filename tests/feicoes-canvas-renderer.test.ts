@@ -442,30 +442,47 @@ describe('renderizador canvas: marcadores DOM e curvas (híbrido)', () => {
     } finally { rec.restaurar(); }
   });
 
-  it('rótulo permanente é um tooltip em marcador DOM; curva segue no caminho Leaflet legado', async () => {
-    const { g, grupo } = novo(16);
-    g.definirFeicoes('c', [
-      quad('r', -23.5, -46.6, 300, { estilo: { mostrarRotulo: true, campoRotulo: 'nome' }, propriedades: { nome: 'Gleba 7' } }),
-      { id: 'cv', geometria: { tipo: 'LineString', coordenadas: [[-23.5, -46.6], [-23.5, -46.599]], curva: [{ ponto: [-23.5, -46.6], saida: [-23.4995, -46.6] }, { ponto: [-23.5, -46.599] }] } }
-    ]);
-    await quadro();
-    const camadas = grupo().getLayers();
-    expect(camadas.some((l) => l instanceof L.Marker && (l as L.Marker).getTooltip())).toBe(true);
-    expect(camadas.some((l) => l instanceof L.Polyline)).toBe(true); // a curva
+  it('rótulo permanente é um tooltip em marcador DOM; curva é pintada no Canvas 2D sem L.Polyline', async () => {
+    const rec = gravarCanvas();
+    try {
+      const { g, grupo, map } = novo(16);
+      g.definirFeicoes('c', [
+        quad('r', -23.5, -46.6, 300, { estilo: { mostrarRotulo: true, campoRotulo: 'nome' }, propriedades: { nome: 'Gleba 7' } }),
+        { id: 'cv', geometria: { tipo: 'LineString', coordenadas: [[-23.5, -46.6], [-23.5, -46.599]], curva: [{ ponto: [-23.5, -46.6], saida: [-23.4995, -46.6] }, { ponto: [-23.5, -46.599] }] } }
+      ]);
+      await quadro();
+      const camadas = grupo().getLayers();
+      expect(camadas.some((l) => l instanceof L.Marker && (l as L.Marker).getTooltip())).toBe(true);
+      expect(camadas.some((l) => l instanceof L.Polyline)).toBe(false);
+      const base = map.getPane('pane-c')!.querySelector('canvas')!;
+      expect(rec.doCanvas(base).some(([k]) => k === 'bezierCurveTo')).toBe(true);
+    } finally { rec.restaurar(); }
   });
 });
 
 describe('renderizador canvas: prévia de curva (arrasto de alça)', () => {
-  it('previsualizar uma curva mantém a linha no mapa e a atualiza com a geometria nova', async () => {
-    const { g, grupo, renderer } = novo(16);
-    const curva = (saida: [number, number]) => ({ tipo: 'LineString' as const, coordenadas: [[-23.5, -46.6], [-23.5, -46.599]] as [number, number][], curva: [{ ponto: [-23.5, -46.6] as [number, number], saida }, { ponto: [-23.5, -46.599] as [number, number] }] });
-    g.definirFeicoes('c', [{ id: 'cv', geometria: curva([-23.4995, -46.6]) }]);
-    await quadro();
-    const linhas = () => grupo().getLayers().filter((l) => l instanceof L.Polyline);
-    expect(linhas()).toHaveLength(1);
-    renderer().previsualizar(grupo(), { ...(g.buscar('c', 'cv')!), geometria: curva([-23.499, -46.6]), camadaId: 'c' } as never);
-    await quadro();
-    expect(linhas()).toHaveLength(1); // a linha não some durante o arrasto
+  it('previsualizar uma curva atualiza a sobreposição com bezierCurveTo sem repintar a base durante o arrasto', async () => {
+    const rec = gravarCanvas();
+    try {
+      const { g, grupo, renderer, map } = novo(16);
+      const curva = (saida: [number, number]) => ({ tipo: 'LineString' as const, coordenadas: [[-23.5, -46.6], [-23.5, -46.599]] as [number, number][], curva: [{ ponto: [-23.5, -46.6] as [number, number], saida }, { ponto: [-23.5, -46.599] as [number, number] }] });
+      g.definirFeicoes('c', [{ id: 'cv', geometria: curva([-23.4995, -46.6]) }]);
+      await quadro();
+      const base = map.getPane('pane-c')!.querySelector('canvas')!;
+      const sobre = map.getPane('cad-formas-sobreposicao')!.querySelector('canvas')!;
+      const limpezasBase = () => rec.doCanvas(base).filter(([k]) => k === 'clearRect').length;
+      const beziersSobre = () => rec.doCanvas(sobre).filter(([k]) => k === 'bezierCurveTo').length;
+      renderer().previsualizar(grupo(), { ...(g.buscar('c', 'cv')!), geometria: curva([-23.499, -46.6]), camadaId: 'c' } as never);
+      await quadro();
+      expect(beziersSobre()).toBeGreaterThan(0);
+      const baseAposPrimeira = limpezasBase();
+      const sobreAposPrimeira = beziersSobre();
+      renderer().previsualizar(grupo(), { ...(g.buscar('c', 'cv')!), geometria: curva([-23.4985, -46.6]), camadaId: 'c' } as never);
+      await quadro();
+      expect(limpezasBase()).toBe(baseAposPrimeira); // arrastar alça não repinta a base
+      expect(beziersSobre()).toBeGreaterThan(sobreAposPrimeira);
+      expect(grupo().getLayers().some((l) => l instanceof L.Polyline)).toBe(false);
+    } finally { rec.restaurar(); }
   });
 });
 

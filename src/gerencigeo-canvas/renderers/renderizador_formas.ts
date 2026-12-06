@@ -38,6 +38,8 @@ export interface ContextoFormas2D {
   beginPath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
+  /** Opcional para mocks antigos de teste; sem ele, curvas caem para `lineTo`. */
+  bezierCurveTo?(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void;
   closePath(): void;
   arc(x: number, y: number, r: number, a0: number, a1: number): void;
   fill(): void;
@@ -132,9 +134,9 @@ export function parseDash(dash: string | undefined): number[] {
 
 const finito = (v: number): boolean => Number.isFinite(v);
 
-const FORMAS_CANVAS = new Set<ItemDesenho['forma']>(['marca', 'caixa', 'poligono', 'circulo', 'linha', 'ponto']);
+const FORMAS_CANVAS = new Set<ItemDesenho['forma']>(['marca', 'caixa', 'poligono', 'circulo', 'linha', 'ponto', 'curva']);
 
-/** Quantos itens da camada o pintor desenha no canvas (os demais são marcadores DOM e curvas). */
+/** Quantos itens da camada o pintor desenha no canvas (os demais são marcadores DOM). */
 export function contarItensCanvas(camada: CamadaDesenho | null | undefined): number {
   let n = 0;
   if (camada) for (const it of camada.itens) if (FORMAS_CANVAS.has(it.forma)) n++;
@@ -298,7 +300,11 @@ export class PintorCanvas2D implements RenderizadorFormas {
         case 'poligono': case 'circulo': formas.push(it); break;
         case 'linha': linhas.push(it); break;
         case 'ponto': pontos.push(it); break;
-        default: break; // marcadores DOM e curvas não são do canvas
+        case 'curva':
+          if (it.curvaFechada) formas.push(it);
+          else linhas.push(it);
+          break;
+        default: break; // marcadores DOM não são do canvas
       }
     }
     est.itens += marcas.length + caixas.length + formas.length + linhas.length + pontos.length;
@@ -423,6 +429,37 @@ export class PintorCanvas2D implements RenderizadorFormas {
       if (finito(x) && finito(y) && finito(it.raioPx)) {
         ctx.moveTo(x + it.raioPx, y);
         ctx.arc(x, y, it.raioPx, 0, Math.PI * 2);
+      }
+      return;
+    }
+    if (it.forma === 'curva') {
+      const temBezier = typeof ctx.bezierCurveTo === 'function';
+      const fechar = !!it.curvaFechada;
+      for (const p of it.geometriaEmPx) {
+        if (p.length < 8) continue;
+        let ok = false;
+        let ultimoX = NaN;
+        let ultimoY = NaN;
+        for (let i = 0; i + 7 < p.length; i += 8) {
+          const x0 = p[i] - o.x;
+          const y0 = p[i + 1] - o.y;
+          const cx1 = p[i + 2] - o.x;
+          const cy1 = p[i + 3] - o.y;
+          const cx2 = p[i + 4] - o.x;
+          const cy2 = p[i + 5] - o.y;
+          const x1 = p[i + 6] - o.x;
+          const y1 = p[i + 7] - o.y;
+          if (!(finito(x0) && finito(y0) && finito(cx1) && finito(cy1) && finito(cx2) && finito(cy2) && finito(x1) && finito(y1))) continue;
+          if (!ok || x0 !== ultimoX || y0 !== ultimoY) {
+            ctx.moveTo(x0, y0);
+            ok = true;
+          }
+          if (temBezier) ctx.bezierCurveTo!(cx1, cy1, cx2, cy2, x1, y1);
+          else ctx.lineTo(x1, y1);
+          ultimoX = x1;
+          ultimoY = y1;
+        }
+        if (ok && fechar) ctx.closePath();
       }
       return;
     }
