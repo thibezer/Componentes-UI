@@ -1,6 +1,28 @@
 # Changelog
 
-## Não publicado
+## 2.41.0 — 2026-12-06
+
+> No app: `npm install @thibezer/ui-components-kit@2.41.0`.
+
+### Prancha: edição e propriedades completas de Texto + elementos técnicos
+
+- **Texto completo (`<ui-canvas-prancha>`):**
+  - Duplo clique em elementos de texto na ferramenta `selecao` abre editor inline (`<textarea>`) posicionado sobre o texto, com evento cancelável `prancha-texto-edicao-solicitada`, confirmação com `Enter` (sem `Shift`) ou `blur` gravando no histórico Undo/Redo e cancelamento com `Escape`.
+  - Categoria **Texto** no painel de propriedades expondo `texto.conteudo`, `texto.fonte`, `texto.tamanho`, `texto.alinhamento` e `texto.largura`.
+  - Quebra automática de linha (`largura`) unificada entre cálculo de caixa/seleção (`quebrarLinhasTexto`), pintura 2D e suporte a `strokeText` quando há traço no texto.
+- **Novos elementos técnicos (`src/gerencigeo-canvas/prancha`):**
+  - Adicionados os tipos `imagem`, `viewport`, `norte`, `escala` e `tabela` com construtores (`criarImagem`, `criarViewport`, `criarNorte`, `criarEscala`, `criarTabela`), validação/sanitização SSR-safe (bloqueando `javascript:`/`data:text/html`), pintura em Canvas 2D (com placeholder gracioso) e exportação SVG.
+- **Painel e performance da prancha:**
+  - `min` de largura/altura alinhado para `0.01` no painel de propriedades; rotação pelo painel respeita `pivoNaFolha`; chave de cache de quadro em `prancha-render.ts` sem `JSON.stringify`; linhas degeneradas de comprimento zero rejeitadas na criação/validação.
+
+### Mapa: curvas Bézier nativas no Canvas 2D e otimizações
+
+- **Curvas Bézier no `PintorCanvas2D`:** `MotorFormas` projeta segmentos cúbicos para pixels de mundo e `PintorCanvas2D` pinta curvas abertas e fechadas via `bezierCurveTo`, eliminando o fallback DOM legado (`L.Polyline`) e evitando repintar a base ao arrastar alças (`previsualizar`).
+- **Otimizações e correções:**
+  - `ControleDesenho` agrupa atualizações de prévia no `mousemove` via `requestAnimationFrame`.
+  - `PonteiroFeicoes.limpar()` cancela `rAF` e `setTimeout` pendentes.
+  - `SelecaoPorRegiao.selecionarNaCaixa` aplica pré-filtro AABB antes de projetar vértices.
+  - `feature_formas.ts` barra coordenadas `NaN`/`Infinity`; `feicaoNoPonto` verifica também bordas de furos internos em polígonos.
 
 ### Correções da revisão adversarial do canvas
 

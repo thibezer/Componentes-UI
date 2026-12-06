@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(RAIZ, 'dist');
 
-/** Orçamento do bundle do núcleo (bytes): 165,3 kB medidos (bundle esbuild do núcleo, 2.23.0; o fecho de imports tem 187,6 kB) + 10% de margem. */
-export const ORCAMENTO_NUCLEO_BYTES = 182 * 1024;
+/** Orçamento do bundle do núcleo (bytes): 193,9 kB medidos (2.41.0, após texto completo e elementos técnicos) + 10% de margem. */
+export const ORCAMENTO_NUCLEO_BYTES = 215 * 1024;
 
 /** Converte um glob do `sideEffects` (`*`, `**`, `?`) em regex sobre o caminho relativo à raiz do pacote. */
 export function globParaRegex(glob) {
