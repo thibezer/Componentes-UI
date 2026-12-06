@@ -16,7 +16,7 @@ import { PainelNo } from './feature_editor_painel_no';
 import {
   areaDaGeometria, distanciaMetros, extensaoDaGeometria, formatarArea, formatarExtensao
 } from './feature_metricas';
-import type { ResultadoSnap } from './feature_snap';
+import { htmlMarcadorSnap, type ResultadoSnap, type TipoSnap } from './feature_snap';
 import { CSS_BARRA_HUD, CSS_POSICAO_HUD, cssBotaoHud, ligarHoverHud, separadorHud } from './feature_hud';
 
 /*
@@ -78,6 +78,7 @@ export class EditorVertices {
   /** Alças de Bézier (só em feição com curva): marcador + haste até o nó. */
   private alcasBezier: Array<{ marker: L.Marker; haste: L.Polyline; i: number; qual: QualAlca; latente: boolean }> = [];
   private marcadorSnap: L.Marker | null = null;
+  private ultimoTipoSnap: TipoSnap | null = null;
   private hud: HTMLElement | null = null;
   private grupo: L.LayerGroup | null = null;
   private ultimaInsercao = 0;
@@ -168,6 +169,7 @@ export class EditorVertices {
     this.grupo?.remove();
     this.grupo = null;
     this.marcadorSnap = null;
+    this.ultimoTipoSnap = null;
     this.hud?.remove();
     this.hud = null;
     this.dep.aoEncerrar(f);
@@ -517,7 +519,7 @@ export class EditorVertices {
       if (snap && snap.feicaoId !== f.id) {
         pos = snap.coordenada;
         a.marker.setLatLng(pos);
-        this.mostrarSnap(pos);
+        this.mostrarSnap(pos, snap.tipo);
       } else {
         this.esconderSnap();
       }
@@ -575,10 +577,15 @@ export class EditorVertices {
   }
 
   private aoArrastarFantasma(marker: L.Marker, depoisDe: number): void {
-    const pos = this.posicaoDoFantasma(marker);
-    if (pos[0] !== marker.getLatLng().lat || pos[1] !== marker.getLatLng().lng) {
+    const f = this.feicaoAtual;
+    const bruta: LatLonPar = [marker.getLatLng().lat, marker.getLatLng().lng];
+    const snap = f && this.dep.snapLigado()
+      ? this.dep.buscarSnap(bruta, { feicaoId: f.id, camadaId: f.camadaId })
+      : null;
+    const pos = snap ? snap.coordenada : bruta;
+    if (snap) {
       marker.setLatLng(pos);
-      this.mostrarSnap(pos);
+      this.mostrarSnap(pos, snap.tipo);
     } else {
       this.esconderSnap();
     }
@@ -601,7 +608,7 @@ export class EditorVertices {
     if (snap) {
       pos = snap.coordenada;
       alca.setLatLng(pos);
-      this.mostrarSnap(pos);
+      this.mostrarSnap(pos, snap.tipo);
     } else {
       this.esconderSnap();
     }
@@ -1016,14 +1023,15 @@ export class EditorVertices {
 
   // ---- snap visual ----
 
-  private mostrarSnap(coord: LatLonPar): void {
+  private mostrarSnap(coord: LatLonPar, tipo: TipoSnap = 'vertice'): void {
     if (!this.grupo) return;
     if (!this.marcadorSnap) {
+      this.ultimoTipoSnap = tipo;
       this.marcadorSnap = L.marker(coord, {
         icon: L.divIcon({
           className: 'custom-leaflet-marker cm-snap',
           iconSize: [18, 18],
-          html: '<div style="width:18px;height:18px;box-sizing:border-box;border:2px solid #22d3ee;transform:rotate(45deg);border-radius:2px"></div>'
+          html: htmlMarcadorSnap(tipo)
         }),
         interactive: false,
         pane: PANE_EDICAO,
@@ -1031,6 +1039,14 @@ export class EditorVertices {
       }).addTo(this.grupo);
     } else {
       this.marcadorSnap.setLatLng(coord);
+      if (this.ultimoTipoSnap !== tipo) {
+        this.ultimoTipoSnap = tipo;
+        this.marcadorSnap.setIcon(L.divIcon({
+          className: 'custom-leaflet-marker cm-snap',
+          iconSize: [18, 18],
+          html: htmlMarcadorSnap(tipo)
+        }));
+      }
     }
   }
 
@@ -1039,6 +1055,7 @@ export class EditorVertices {
       this.grupo?.removeLayer(this.marcadorSnap);
       this.marcadorSnap = null;
     }
+    this.ultimoTipoSnap = null;
   }
 
   // ---- HUD ----

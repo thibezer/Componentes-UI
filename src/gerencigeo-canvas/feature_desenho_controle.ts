@@ -6,7 +6,7 @@ import type { CampoEntrada } from './feature_entrada_valores';
 import {
   areaDaGeometria, comprimentoMetros, extensaoDaGeometria, formatarArea, formatarExtensao, distanciaMetros
 } from './feature_metricas';
-import type { ResultadoSnap } from './feature_snap';
+import { htmlMarcadorSnap, type ResultadoSnap, type TipoSnap } from './feature_snap';
 import { CSS_POSICAO_HUD } from './feature_hud';
 import { criarCamadaCurva } from './curva_leaflet';
 
@@ -108,6 +108,7 @@ export class ControleDesenho {
   private marcas: L.LayerGroup | null = null;
   private medicao: L.LayerGroup | null = null;
   private marcadorSnap: L.Marker | null = null;
+  private ultimoTipoSnap: TipoSnap | null = null;
   private hud: HTMLElement | null = null;
   private campoTexto: HTMLInputElement | null = null;
   /** Caneta: alça que o mouse está puxando (a da âncora recém-colocada ou uma já existente). */
@@ -201,6 +202,7 @@ export class ControleDesenho {
     this.previa = null;
     this.marcas = null;
     this.marcadorSnap = null;
+    this.ultimoTipoSnap = null;
     if (this.avisoTimer) clearTimeout(this.avisoTimer);
     this.avisoTimer = null;
     this.hud?.remove();
@@ -223,7 +225,7 @@ export class ControleDesenho {
     }
     const s = this.dep.buscarSnap(bruta);
     if (s) {
-      this.mostrarSnap(s.coordenada);
+      this.mostrarSnap(s.coordenada, s.tipo);
       return s.coordenada;
     }
     this.esconderSnap();
@@ -715,18 +717,26 @@ export class ControleDesenho {
 
   // ---- snap visual ----
 
-  private mostrarSnap(coord: LatLonPar): void {
+  private mostrarSnap(coord: LatLonPar, tipo: TipoSnap = 'vertice'): void {
     if (!this.grupo) return;
     if (!this.marcadorSnap) {
+      this.ultimoTipoSnap = tipo;
       this.marcadorSnap = L.marker(coord, {
         pane: PANE, interactive: false, keyboard: false,
         icon: L.divIcon({
           className: 'custom-leaflet-marker cm-snap', iconSize: [18, 18],
-          html: '<div style="width:18px;height:18px;box-sizing:border-box;border:2px solid #22d3ee;transform:rotate(45deg);border-radius:2px"></div>'
+          html: htmlMarcadorSnap(tipo)
         })
       }).addTo(this.grupo);
     } else {
       this.marcadorSnap.setLatLng(coord);
+      if (this.ultimoTipoSnap !== tipo) {
+        this.ultimoTipoSnap = tipo;
+        this.marcadorSnap.setIcon(L.divIcon({
+          className: 'custom-leaflet-marker cm-snap', iconSize: [18, 18],
+          html: htmlMarcadorSnap(tipo)
+        }));
+      }
     }
   }
 
@@ -735,6 +745,7 @@ export class ControleDesenho {
       this.grupo?.removeLayer(this.marcadorSnap);
       this.marcadorSnap = null;
     }
+    this.ultimoTipoSnap = null;
   }
 
   // ---- HUD ----

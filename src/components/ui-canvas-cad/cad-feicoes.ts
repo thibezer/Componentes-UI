@@ -9,7 +9,7 @@ import { SelecaoFeicoes, type RefFeicao } from '../../gerencigeo-canvas/feature_
 import type { CaixaPx, ModoCaixa } from '../../gerencigeo-canvas/feature_caixa';
 import { FeicaoPopup, coordenadaDeReferencia, type AcaoFeicao, type MargensPopup } from '../../gerencigeo-canvas/feature_popup';
 import L from 'leaflet';
-import type { ExcluirSnap } from '../../gerencigeo-canvas/feature_snap';
+import type { ExcluirSnap, TipoSnap, TiposSnapAtivos } from '../../gerencigeo-canvas/feature_snap';
 import { ControleSnap } from './cad-snap';
 import { OperacoesFeicoes } from './cad-feicoes-operacoes';
 import { VersoesFeicoes } from './cad-feicoes-versoes';
@@ -219,6 +219,9 @@ export class GerenciadorFeicoes {
         this.contexto.emitir('cad-snap', estado);
         this.edicao.atualizarSnapNoHud();
         this.contexto.aoSnapMudar?.(estado.ligado);
+      },
+      aoMudarTipos: (tipos) => {
+        this.contexto.emitir('cad-snap-tipos', { tipos });
       }
     });
     this.popup = new FeicaoPopup({
@@ -543,12 +546,24 @@ export class GerenciadorFeicoes {
     return this.snap.ativo;
   }
 
+  public get tiposSnap(): TiposSnapAtivos {
+    return this.snap.tipos;
+  }
+
   public definirSnap(ligado: boolean): void {
     this.snap.definir(!!ligado);
   }
 
   public alternarSnap(): void {
     this.snap.alternar();
+  }
+
+  public definirTiposSnap(tipos: Partial<TiposSnapAtivos>): void {
+    this.snap.definirTipos(tipos);
+  }
+
+  public definirTipoSnap(tipo: TipoSnap, ativo: boolean): void {
+    this.snap.definirTipo(tipo, ativo);
   }
 
   public conectarTeclado(): void {
@@ -579,7 +594,7 @@ export class GerenciadorFeicoes {
 
   /** Snap de uma coordenada contra as feições visíveis de todas as camadas de feições (via índice espacial). */
   public buscarSnapEm(coord: [number, number], excluir?: ExcluirSnap) {
-    return this.consulta.buscarSnapEm(coord, excluir);
+    return this.consulta.buscarSnapEm(coord, excluir, this.snap.opcoes());
   }
 
   // ---- edição de vértices ----

@@ -232,4 +232,29 @@ describe('acessibilidade (ARIA)', () => {
     el.definirFerramenta(null);
     expect(status.textContent).toBe('Ferramenta desativada');
   });
+
+  it('permite ligar e desligar tipos de snap individualmente e emite cad-snap-tipos', () => {
+    const el = montar();
+    el.inicializarAgora();
+    const eventos: Array<Record<string, boolean>> = [];
+    el.addEventListener('cad-snap-tipos', (e) => eventos.push((e as CustomEvent).detail.tipos));
+
+    expect(el.tiposSnap).toMatchObject({
+      vertice: true,
+      intersecao: true,
+      centro: true,
+      centroGeometrico: false,
+      quadrante: true,
+      meio: true,
+      aresta: true
+    });
+
+    el.definirTipoSnap('aresta', false);
+    expect(el.tiposSnap.aresta).toBe(false);
+    expect(eventos).toHaveLength(1);
+
+    el.definirTiposSnap({ meio: false, centroGeometrico: true });
+    expect(el.tiposSnap).toMatchObject({ meio: false, centroGeometrico: true, aresta: false });
+    expect(eventos).toHaveLength(2);
+  });
 });

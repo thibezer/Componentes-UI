@@ -85,13 +85,25 @@ export function buscarSnapPrancha(
     if (r.distanciaPx <= tol && (!atual || r.distanciaPx < atual.distanciaPx)) melhores.set(r.tipo, r);
   };
   const doNucleo = (r: ResultadoSnap | null): void => {
-    if (r) propor({ tipo: r.tipo, coordenada: [r.coordenada[0], r.coordenada[1]], distanciaPx: r.distanciaPx, elementoId: r.feicaoId });
+    if (r && (r.tipo === 'vertice' || r.tipo === 'meio' || r.tipo === 'aresta')) {
+      propor({ tipo: r.tipo, coordenada: [r.coordenada[0], r.coordenada[1]], distanciaPx: r.distanciaPx, elementoId: r.feicaoId });
+    }
   };
 
   // o núcleo devolve só o de maior prioridade: uma busca por nível mantém a ordem da prancha
-  if (opcoes.vertice !== false) doNucleo(buscarSnap(cur, feicoes, projetar, { toleranciaPx: tol, vertice: true, meio: false, aresta: false }));
-  if (opcoes.meio !== false) doNucleo(buscarSnap(cur, feicoes, projetar, { toleranciaPx: tol, vertice: false, meio: true, aresta: false }));
-  if (opcoes.aresta !== false) doNucleo(buscarSnap(cur, feicoes, projetar, { toleranciaPx: tol, vertice: false, meio: false, aresta: true }));
+  const somenteUm = {
+    toleranciaPx: tol,
+    vertice: false,
+    intersecao: false,
+    centro: false,
+    centroGeometrico: false,
+    quadrante: false,
+    meio: false,
+    aresta: false
+  };
+  if (opcoes.vertice !== false) doNucleo(buscarSnap(cur, feicoes, projetar, { ...somenteUm, vertice: true }));
+  if (opcoes.meio !== false) doNucleo(buscarSnap(cur, feicoes, projetar, { ...somenteUm, meio: true }));
+  if (opcoes.aresta !== false) doNucleo(buscarSnap(cur, feicoes, projetar, { ...somenteUm, aresta: true }));
 
   if (opcoes.canto !== false || opcoes.centro !== false) {
     for (const el of ativos) {

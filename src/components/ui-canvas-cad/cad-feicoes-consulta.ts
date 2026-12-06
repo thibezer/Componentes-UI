@@ -8,7 +8,7 @@ import type { Feicao, LatLonPar } from '../../gerencigeo-canvas/feature_types';
 import { LayerRendererFactory } from '../../gerencigeo-canvas/layer_renderer_factory';
 import type { IRenderizadorFeicoes } from '../../gerencigeo-canvas/renderers/renderizador_feicoes_tipos';
 import type { CaixaGeo } from '../../gerencigeo-canvas/feature_indice';
-import { buscarSnap, TOLERANCIA_SNAP_PX, type ExcluirSnap } from '../../gerencigeo-canvas/feature_snap';
+import { buscarSnap, TOLERANCIA_SNAP_PX, type ExcluirSnap, type OpcoesSnap } from '../../gerencigeo-canvas/feature_snap';
 import { feicaoNoPonto } from '../../gerencigeo-canvas/feature_amostra';
 import { TIPO_CAMADA_FEICOES } from './cad-feicoes-tipos';
 
@@ -44,13 +44,13 @@ export class ConsultaEspacialFeicoes {
   }
 
   /** Snap de uma coordenada contra as feições visíveis de todas as camadas de feições (via índice espacial). */
-  public buscarSnapEm(coord: [number, number], excluir?: ExcluirSnap) {
+  public buscarSnapEm(coord: [number, number], excluir?: ExcluirSnap, opcoes: OpcoesSnap = {}) {
     const map = this.p.obterMapa();
     if (!map) return null;
 
     const cursor = map.latLngToContainerPoint(coord);
     const candidatas = this.candidatasEm(coord, TOLERANCIA_SNAP_PX);
-    return buscarSnap({ x: cursor.x, y: cursor.y }, candidatas, (p) => map.latLngToContainerPoint(p), {}, excluir);
+    return buscarSnap({ x: cursor.x, y: cursor.y }, candidatas, (p) => map.latLngToContainerPoint(p), opcoes, excluir);
   }
 
   public feicaoSob(clientX: number, clientY: number): { feicao: Feicao | null; coordenada: LatLonPar } | null {

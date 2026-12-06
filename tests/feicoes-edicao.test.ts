@@ -2,9 +2,9 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import L from 'leaflet';
 import {
   verificarEditavel, removerVertice, inserirVertice, moverVertice, minimoVertices, segmentosDe, pontoMedio,
-  MAX_VERTICES_EDICAO, pontosDe, comPontos, removerPonto, pontoDaBordaDoCirculo, RAIO_MINIMO_EDICAO_CIRCULO_M
+  MAX_VERTICES_EDICAO, pontosDe, comPontos, removerPonto, pontoDaBordaDoCirculo, pontosDaBordaDoCirculo, RAIO_MINIMO_EDICAO_CIRCULO_M
 } from '../src/gerencigeo-canvas/feature_edicao_ops';
-import { buscarSnap } from '../src/gerencigeo-canvas/feature_snap';
+import { buscarSnap, htmlMarcadorSnap, TIPOS_SNAP } from '../src/gerencigeo-canvas/feature_snap';
 import { ControleSnap } from '../src/components/ui-canvas-cad/cad-snap';
 import { GerenciadorFeicoes } from '../src/components/ui-canvas-cad/cad-feicoes';
 import { CanvasLayerManager } from '../src/gerencigeo-canvas/layer_manager';
@@ -133,6 +133,50 @@ describe('buscarSnap', () => {
     const b = F('b', { tipo: 'Point', coordenada: [50, 54] });
     expect(buscarSnap({ x: 53, y: 50 }, [a, b], proj)?.feicaoId).toBe('b');
   });
+
+  it('interseção: cruza duas linhas sem vértice comum e respeita prioridade e filtro', () => {
+    const l1 = F('l1', { tipo: 'LineString', coordenadas: [[10, 10], [50, 50]] });
+    const l2 = F('l2', { tipo: 'LineString', coordenadas: [[50, 10], [10, 50]] });
+    // cruzamento exato em [30, 30] (que também é o ponto médio de ambas, então intersecao deve vencer meio e aresta)
+    const r = buscarSnap({ x: 32, y: 31 }, [l1, l2], proj);
+    expect(r).toMatchObject({ tipo: 'intersecao' });
+    expect(r!.coordenada[0]).toBeCloseTo(30, 5);
+    expect(r!.coordenada[1]).toBeCloseTo(30, 5);
+    // desligando intersecao, cai para meio
+    expect(buscarSnap({ x: 32, y: 31 }, [l1, l2], proj, { intersecao: false })?.tipo).toBe('meio');
+  });
+
+  it('círculo: centro, quadrantes e borda (aresta) funcionam e podem ser desligados', () => {
+    const centro: LatLonPar = [20, 20];
+    const raio = 5000; // ~0.045° (~45 px com projCirc)
+    const projCirc = (p: LatLonPar) => ({ x: p[1] * 1000, y: p[0] * 1000 });
+    const c = F('circ', { tipo: 'Circle', centro, raioMetros: raio });
+    const cPx = projCirc(centro);
+    const qs = pontosDaBordaDoCirculo(centro, raio);
+    const lestePx = projCirc(qs[0]);
+
+    expect(buscarSnap({ x: cPx.x + 2, y: cPx.y + 1 }, [c], projCirc)).toMatchObject({ tipo: 'centro', coordenada: centro });
+    expect(buscarSnap({ x: lestePx.x - 2, y: lestePx.y + 1 }, [c], projCirc)?.tipo).toBe('quadrante');
+    // a 45° na borda: longe dos quadrantes (> 10px), dentro da tolerância da circunferência
+    const rPx = Math.hypot(lestePx.x - cPx.x, lestePx.y - cPx.y);
+    const diag = Math.SQRT1_2 * rPx;
+    expect(buscarSnap({ x: cPx.x + diag, y: cPx.y + diag }, [c], projCirc, { quadrante: false })?.tipo).toBe('aresta');
+    // desligando tudo do círculo
+    expect(buscarSnap({ x: lestePx.x, y: lestePx.y }, [c], projCirc, { centro: false, quadrante: false, aresta: false })).toBeNull();
+  });
+
+  it('centroGeometrico de polígono é opt-in e retorna o centroide quando ligado', () => {
+    expect(buscarSnap({ x: 35, y: 35 }, [quad], proj)).toBeNull();
+    expect(buscarSnap({ x: 35, y: 35 }, [quad], proj, { centroGeometrico: true })).toMatchObject({
+      tipo: 'centroGeometrico',
+      coordenada: [35, 35]
+    });
+  });
+
+  it('htmlMarcadorSnap gera SVG distinto para cada tipo de snap', () => {
+    const svgs = new Set(TIPOS_SNAP.map((t) => htmlMarcadorSnap(t)));
+    expect(svgs.size).toBe(TIPOS_SNAP.length);
+  });
 });
 
 describe('ControleSnap', () => {
@@ -169,6 +213,27 @@ describe('ControleSnap', () => {
     expect(s.ligado).toBe(false);
     s.definir(true);
     expect(s.ligado).toBe(true);
+  });
+
+  it('definirTipos e definirTipo filtram tipos individuais e notificam aoMudarTipos sem quebrar aoMudar', () => {
+    const aoMudar = vi.fn();
+    const aoMudarTipos = vi.fn();
+    const s = new ControleSnap({ aoMudar, aoMudarTipos });
+    expect(s.tipos.vertice).toBe(true);
+    expect(s.tipos.centroGeometrico).toBe(false);
+
+    s.definirTipo('aresta', false);
+    expect(s.tipos.aresta).toBe(false);
+    expect(s.opcoes().aresta).toBe(false);
+    expect(aoMudar).not.toHaveBeenCalled();
+    expect(aoMudarTipos).toHaveBeenCalledTimes(1);
+
+    s.definirTipos({ meio: false, centroGeometrico: true });
+    expect(s.tipos).toMatchObject({ meio: false, centroGeometrico: true, aresta: false, vertice: true });
+    expect(aoMudarTipos).toHaveBeenCalledTimes(2);
+    // chamada idempotente não dispara novo evento
+    s.definirTipos({ meio: false });
+    expect(aoMudarTipos).toHaveBeenCalledTimes(2);
   });
 
   it('ignora S com Ctrl/Meta, repetição de Alt e Alt "preso" ao perder o foco; desconectar limpa tudo', () => {

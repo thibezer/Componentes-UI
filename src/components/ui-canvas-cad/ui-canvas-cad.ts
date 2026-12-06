@@ -29,9 +29,9 @@ import { liberarContainerLeaflet } from './cad-leaflet-adaptador';
 import { lerPontosSelecionados, gravarPontosSelecionados } from './cad-selecao-pontos';
 import { GerenciadorFeicoes, OpcoesCamadaFeicoes, OpcoesLote, LoteFeicoes, ResultadoLote, ResultadoFeicoes, ResultadoEdicao, ResultadoFerramenta } from './cad-feicoes';
 import { BarraFerramentas, interpretarFerramentas, barraPedeEdicao } from './cad-ferramentas-barra';
-import type { EstiloFeicao } from '../../gerencigeo-canvas/feature_types';
+import type { EstiloFeicao, Feicao } from '../../gerencigeo-canvas/feature_types';
 import type { CampoEntrada, IdCampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
-import type { Feicao } from '../../gerencigeo-canvas/feature_types';
+import type { TipoSnap, TiposSnapAtivos } from '../../gerencigeo-canvas/feature_snap';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { EstilosExternosShadow, type EstilosExternos } from './cad-estilos-externos';
@@ -651,8 +651,13 @@ export class UICanvasCAD extends SafeHTMLElement {
   public pararEdicaoVertices(): void { this.feicoes.pararEdicao(); }
   public get editandoVertices(): boolean { return this.feicoes.editando; }
   public get snapLigado(): boolean { return this.feicoes.snapLigado; }
+  public get tiposSnap(): TiposSnapAtivos { return this.feicoes.tiposSnap; }
   public definirSnap(ligado: boolean): void { this.feicoes.definirSnap(ligado); }
   public alternarSnap(): void { this.feicoes.alternarSnap(); }
+  /** Liga/desliga tipos individuais de snap (vertice, intersecao, centro, quadrante, meio, aresta). */
+  public definirTiposSnap(tipos: Partial<TiposSnapAtivos>): void { this.feicoes.definirTiposSnap(tipos); }
+  /** Liga/desliga um único tipo de snap. */
+  public definirTipoSnap(tipo: TipoSnap, ativo: boolean): void { this.feicoes.definirTipoSnap(tipo, ativo); }
   // ---- ferramentas de desenho (nenhuma camada de desenho existe até o consumidor escolher uma) ----
   /** Camada que recebe o que for desenhado; criada na primeira feição se ainda não existir. */
   public definirCamadaDesenho(camadaId: string | null): void { this.feicoes.definirCamadaDesenho(camadaId); }
