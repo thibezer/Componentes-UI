@@ -12,11 +12,14 @@ import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 const PASSOS_ELIPSE = 36;
 const PROPORCAO_INTERNA_ESTRELA = 0.45;
 
+const parFinito = (p: LatLonPar): boolean => Number.isFinite(p[0]) && Number.isFinite(p[1]);
+
 /** Elipse inscrita na caixa definida pelo centro e pelo canto; vazia se os dois raios são zero. */
 export function gerarElipse(centro: LatLonPar, borda: LatLonPar): LatLonPar[] | null {
+  if (!parFinito(centro) || !parFinito(borda)) return null;
   const rLat = Math.abs(borda[0] - centro[0]);
   const rLon = Math.abs(borda[1] - centro[1]);
-  if (rLat === 0 && rLon === 0) return null;
+  if (!Number.isFinite(rLat) || !Number.isFinite(rLon) || (rLat === 0 && rLon === 0)) return null;
   const pontos: LatLonPar[] = [];
   for (let i = 0; i < PASSOS_ELIPSE; i++) {
     const t = (i * 2 * Math.PI) / PASSOS_ELIPSE;
@@ -26,18 +29,20 @@ export function gerarElipse(centro: LatLonPar, borda: LatLonPar): LatLonPar[] | 
 }
 
 function raioEAngulo(centro: LatLonPar, borda: LatLonPar, espaco: Espaco): { raio: number; inicio: number; cosLat: number } | null {
+  if (!parFinito(centro) || !parFinito(borda)) return null;
   const cosLat = espaco.fatorEixo(centro);
+  if (!Number.isFinite(cosLat) || cosLat === 0) return null;
   const dLat = borda[0] - centro[0];
   const dLon = (borda[1] - centro[1]) * cosLat;
   const raio = Math.hypot(dLat, dLon);
-  if (raio === 0) return null;
+  if (!(raio > 0) || !Number.isFinite(raio)) return null;
   return { raio, inicio: Math.atan2(dLat, dLon), cosLat };
 }
 
 /** Polígono regular (padrão: hexágono) com um vértice em `borda`. */
 export function gerarPoligonoRegular(centro: LatLonPar, borda: LatLonPar, lados = 6, espaco: Espaco = ESPACO_GEOGRAFICO): LatLonPar[] | null {
   const base = raioEAngulo(centro, borda, espaco);
-  if (!base || lados < 3) return null;
+  if (!base || !Number.isFinite(lados) || lados < 3) return null;
   const pontos: LatLonPar[] = [];
   for (let i = 0; i < lados; i++) {
     const a = base.inicio + (i * 2 * Math.PI) / lados;
@@ -58,7 +63,7 @@ export function gerarEstrela(
   proporcaoInterna = PROPORCAO_INTERNA_ESTRELA
 ): LatLonPar[] | null {
   const base = raioEAngulo(centro, borda, espaco);
-  if (!base || pontas < 3) return null;
+  if (!base || !Number.isFinite(pontas) || pontas < 3) return null;
   const k = Number.isFinite(proporcaoInterna) && proporcaoInterna > 0 && proporcaoInterna <= 1 ? proporcaoInterna : PROPORCAO_INTERNA_ESTRELA;
   const total = pontas * 2;
   const pontos: LatLonPar[] = [];

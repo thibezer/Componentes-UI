@@ -1,6 +1,6 @@
 import { escala, rotacao, translacao, type Matriz2D } from '../../gerencigeo-canvas/espaco/espaco_matriz';
 import { limitesNaFolha } from '../../gerencigeo-canvas/prancha/elemento_geometria';
-import { transformarElemento, transformarElementos } from '../../gerencigeo-canvas/prancha/elemento_transformacao';
+import { pivoNaFolha, transformarElemento, transformarElementos } from '../../gerencigeo-canvas/prancha/elemento_transformacao';
 import {
   comPropriedade, ehPropriedadeDeGeometria, ehPropriedadePrancha, rotacaoEmGraus
 } from '../../gerencigeo-canvas/prancha/propriedades';
@@ -39,12 +39,14 @@ function comGeometria(sel: readonly ElementoGrafico[], id: string, n: number): E
   else if (id === 'geometria.largura' && n > 0 && caixa.largura > 0) m = escala(n / caixa.largura, 1, [caixa.x, caixa.y]);
   else if (id === 'geometria.altura' && n > 0 && caixa.altura > 0) m = escala(1, n / caixa.altura, [caixa.x, caixa.y]);
   else if (id === 'geometria.rotacao') {
-    // cada elemento gira em torno do próprio centro até o ângulo pedido
+    // cada elemento gira em torno do próprio pivô (ou centro da caixa como fallback) até o ângulo pedido
     return sel.map((e) => {
-      const l = limitesNaFolha(e);
-      if (!l) return e;
+      const p = pivoNaFolha(e);
+      const l = p ? null : limitesNaFolha(e);
+      const centro = p ?? (l ? [l.x + l.largura / 2, l.y + l.altura / 2] as [number, number] : null);
+      if (!centro) return e;
       const delta = ((n - rotacaoEmGraus(e)) * Math.PI) / 180;
-      return transformarElemento(e, rotacao(delta, [l.x + l.largura / 2, l.y + l.altura / 2]));
+      return transformarElemento(e, rotacao(delta, centro));
     });
   }
   return m ? transformarElementos(sel, m) : null;

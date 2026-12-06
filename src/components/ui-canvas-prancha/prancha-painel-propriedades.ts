@@ -84,8 +84,8 @@ function geometria(sel: readonly ElementoGrafico[]): ItemPainelPrancha[] {
     ? [
         { id: 'geometria.x', rotulo: 'X', tipo: 'numero', valor: r(x0), ...mm },
         { id: 'geometria.y', rotulo: 'Y', tipo: 'numero', valor: r(y0), ...mm },
-        { id: 'geometria.largura', rotulo: 'Largura', tipo: 'numero', valor: r(x1 - x0), ...mm, min: 0 },
-        { id: 'geometria.altura', rotulo: 'Altura', tipo: 'numero', valor: r(y1 - y0), ...mm, min: 0 }
+        { id: 'geometria.largura', rotulo: 'Largura', tipo: 'numero', valor: r(x1 - x0), ...mm, min: 0.01 },
+        { id: 'geometria.altura', rotulo: 'Altura', tipo: 'numero', valor: r(y1 - y0), ...mm, min: 0.01 }
       ]
     : [];
   itens.push(campo(sel, 'geometria.rotacao', 'Rotação', 'numero', { unidade: '°', casasDecimais: 2, passo: 15 }));

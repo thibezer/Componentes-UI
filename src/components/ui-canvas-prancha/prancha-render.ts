@@ -1,5 +1,5 @@
 import type { ContextoPrancha2D } from '../../gerencigeo-canvas/prancha/pintura_canvas';
-import type { ElementoGrafico } from '../../gerencigeo-canvas/prancha/tipos';
+import type { CamadaPrancha, ElementoGrafico } from '../../gerencigeo-canvas/prancha/tipos';
 import type { ControladorPrancha } from './prancha-controlador';
 import { caixaDoQuadro } from '../../gerencigeo-canvas/prancha/elemento_predefinicoes';
 import { pintarBase, pintarSobreposicao } from './prancha-pintura';
@@ -38,6 +38,12 @@ interface ChaveBase {
   elementos: readonly ElementoGrafico[] | null;
   texto: string;
 }
+
+const assinaturaCamadas = (camadas: readonly CamadaPrancha[]): string =>
+  camadas.map((k) => `${k.id}:${k.visivel !== false ? 1 : 0}:${k.bloqueada ? 1 : 0}:${k.opacidade ?? 1}`).join(';');
+
+const assinaturaMargens = (m: { esquerda: number; direita: number; superior: number; inferior: number } | null): string =>
+  m ? `${m.esquerda},${m.direita},${m.superior},${m.inferior}` : '';
 
 export class RenderizadorPrancha {
   private pedido: { tipo: 'raf' | 'timeout'; id: number } | null = null;
@@ -106,7 +112,7 @@ export class RenderizadorPrancha {
     this.ajustar(this.cv.sobreposicao, v.largura, v.altura, v.dpr);
     const elementos = c.elementosVisiveis();
     const chave = [v.zoom, v.pan[0], v.pan[1], v.largura, v.altura, v.dpr, c.folha.largura, c.folha.altura, c.mostrarGrade ? c.grade : 0,
-      Object.values(c.cores).join(), JSON.stringify(c.camadas), c.isolado ?? '', JSON.stringify(c.margens)].join('|');
+      Object.values(c.cores).join(), assinaturaCamadas(c.camadas), c.isolado ?? '', assinaturaMargens(c.margens)].join('|');
     const base = this.ctx('base', this.cv.base);
     if (base && (mudouBase || elementos !== this.ultimaBase.elementos || chave !== this.ultimaBase.texto)) {
       try {

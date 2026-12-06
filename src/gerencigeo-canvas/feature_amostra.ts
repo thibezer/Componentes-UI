@@ -1,7 +1,6 @@
 import { partesDaLinha, type Feicao } from './feature_types';
 import type { PontoPx, Projetor } from './feature_caixa';
 import { pontoNoPoligono } from './feature_algoritmos';
-import { segmentosDe } from './feature_edicao_ops';
 import type { Espaco } from './espaco/espaco_tipos';
 import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 
@@ -73,11 +72,21 @@ export function feicaoNoPonto(
         if (!area || a < area.a) area = { f, a };
       }
     } else {
-      // polígono: dentro (pelo desenho do cursor em lat/lon equivalente) ou perto da borda
-      const px = g.aneis[0].map(projetar);
+      // polígono: dentro (pelo desenho do cursor em lat/lon equivalente) ou perto da borda (anel externo e furos)
+      const aneisPx = g.aneis.map((anel) => anel.map(projetar));
       let d = Infinity;
-      for (const [i, j] of segmentosDe(g)) d = Math.min(d, distSegmento(cursor, px[i], px[j]));
-      const dentro = pontoNoPoligono([cursor.y, cursor.x], [px.map((p) => [p.y, p.x] as [number, number]), ...g.aneis.slice(1).map((a) => a.map(projetar).map((p) => [p.y, p.x] as [number, number]))]);
+      for (const anelPx of aneisPx) {
+        for (let i = 0; i < anelPx.length - 1; i++) {
+          d = Math.min(d, distSegmento(cursor, anelPx[i], anelPx[i + 1]));
+        }
+        if (anelPx.length > 2) {
+          d = Math.min(d, distSegmento(cursor, anelPx[anelPx.length - 1], anelPx[0]));
+        }
+      }
+      const dentro = pontoNoPoligono(
+        [cursor.y, cursor.x],
+        aneisPx.map((anel) => anel.map((p) => [p.y, p.x] as [number, number]))
+      );
       if (dentro || d <= tolerancia) {
         const a = areaEnvelopePx(f, projetar);
         if (!area || a < area.a) area = { f, a };

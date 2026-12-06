@@ -22,13 +22,28 @@ export interface PortasPonteiro {
 export class PonteiroFeicoes {
   private hoverId: string | null = null;
   private hoverAgendado = false;
+  private rafId: number | null = null;
+  private timerId: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private p: PortasPonteiro) {}
+
+  private cancelarHoverAgendado(): void {
+    if (this.rafId !== null) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.timerId !== null) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+    this.hoverAgendado = false;
+  }
 
   /** Emite `cad-feicao-hover` quando a feição sob o mouse muda (uma checagem por quadro). */
   public aoMoverMouse(e: MouseEvent): void {
     const parado = e.buttons !== 0 || this.p.interacaoAtiva();
     if (parado) {
+      this.cancelarHoverAgendado();
       if (this.hoverId !== null) {
         this.hoverId = null;
         this.p.emitir('cad-feicao-hover', { feicao: null });
@@ -40,23 +55,20 @@ export class PonteiroFeicoes {
     const { clientX, clientY } = e;
     // um quadro; se a aba/painel não desenha (rAF parado), um timer garante que o hover não trave
     let feito = false;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
     const executar = (): void => {
-      if (feito) return;
+      if (feito || !this.hoverAgendado) return;
       feito = true;
-      if (timerId !== undefined) {
-        clearTimeout(timerId);
-        timerId = undefined;
-      }
-      this.hoverAgendado = false;
+      this.cancelarHoverAgendado();
       const r = this.p.feicaoSob(clientX, clientY);
       const id = r?.feicao ? `${r.feicao.camadaId}\u0000${r.feicao.id}` : null;
       if (id === this.hoverId) return;
       this.hoverId = id;
       this.p.emitir('cad-feicao-hover', { feicao: r?.feicao ?? null });
     };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(executar);
-    timerId = setTimeout(executar, 100);
+    if (typeof requestAnimationFrame === 'function') {
+      this.rafId = requestAnimationFrame(executar);
+    }
+    this.timerId = setTimeout(executar, 100);
   }
 
   /** Botão direito: emite `cad-feicao-menu` com a feição sob o cursor (ou `null`), para o consumidor abrir o próprio menu. */
@@ -81,8 +93,9 @@ export class PonteiroFeicoes {
     this.p.abrirPopup(r.feicao);
   }
 
-  /** Esquece a feição sob o cursor (ao destruir o componente). */
+  /** Esquece a feição sob o cursor e cancela checagens pendentes (ao destruir o componente). */
   public limpar(): void {
+    this.cancelarHoverAgendado();
     this.hoverId = null;
   }
 }

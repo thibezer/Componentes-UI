@@ -90,7 +90,9 @@ export function normalizarGeometriaElemento(bruto: unknown): GeometriaElemento |
       return { tipo: 'estrela', raioExterno: g.raioExterno, raioInterno: Math.min(g.raioInterno, g.raioExterno), pontas };
     }
     case 'linha':
-      return ehPar(g.de) && ehPar(g.ate) ? { tipo: 'linha', de: par(g.de), ate: par(g.ate) } : null;
+      return ehPar(g.de) && ehPar(g.ate) && (g.de[0] !== g.ate[0] || g.de[1] !== g.ate[1])
+        ? { tipo: 'linha', de: par(g.de), ate: par(g.ate) }
+        : null;
     case 'caminho': {
       const c = caminho(g.geometria);
       return c ? { tipo: 'caminho', geometria: c } : null;

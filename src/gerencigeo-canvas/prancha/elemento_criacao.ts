@@ -78,6 +78,7 @@ export function criarEstrela(base: BaseNovoElemento, centro: Par, raioExterno: n
 /** Linha da folha `de` → `ate`; a geometria fica centrada no meio do segmento. */
 export function criarLinha(base: BaseNovoElemento, de: Par, ate: Par): ElementoGrafico | null {
   if (![de?.[0], de?.[1], ate?.[0], ate?.[1]].every(fin)) return null;
+  if (de[0] === ate[0] && de[1] === ate[1]) return null;
   const mx = (de[0] + ate[0]) / 2;
   const my = (de[1] + ate[1]) / 2;
   return comBase(base, {

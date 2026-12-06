@@ -114,6 +114,7 @@ export class ControleDesenho {
   private arrastando: { i: number; qual: QualAlcaCaneta } | null = null;
   private ultimoClique: { x: number; y: number; t: number } | null = null;
   private avisoTimer: ReturnType<typeof setTimeout> | null = null;
+  private rafId: number | null = null;
   /** Painel padrão de valores no HUD (só existe depois que o usuário digita um número e o consumidor não assume). */
   private painelEntrada: HTMLElement | null = null;
   private nosDoPainel = 0;
@@ -184,6 +185,7 @@ export class ControleDesenho {
   }
 
   private desligar(): void {
+    this.cancelarAtualizacaoAgendada();
     const map = this.dep.map;
     map.off('click', this.aoClicar);
     map.off('dblclick', this.aoDuploClique);
@@ -319,8 +321,26 @@ export class ControleDesenho {
     s.mover(coord);
     if (this.arrastando) s.moverAlcaDaAncora(this.arrastando.i, this.arrastando.qual, coord, !e.originalEvent?.shiftKey);
     else if (s.ferramenta === 'caneta') this.dep.map.getContainer().style.cursor = this.alcaSobOPonteiro(e) ? 'move' : 'crosshair';
-    this.atualizar();
+    this.agendarAtualizacao();
   };
+
+  private agendarAtualizacao(): void {
+    if (this.rafId !== null) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      this.atualizar();
+      return;
+    }
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = null;
+      this.atualizar();
+    });
+  }
+
+  private cancelarAtualizacaoAgendada(): void {
+    if (this.rafId === null) return;
+    if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.rafId);
+    this.rafId = null;
+  }
 
   private aoDuploClique = (): void => {
     this.concluir();
@@ -452,6 +472,7 @@ export class ControleDesenho {
   // ---- desenho ----
 
   private atualizar(): void {
+    this.cancelarAtualizacaoAgendada();
     const s = this.sessao;
     if (!s || !this.grupo || !this.marcas) return;
 
