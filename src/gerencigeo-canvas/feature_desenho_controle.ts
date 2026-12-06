@@ -58,7 +58,7 @@ export interface EstadoEntradaValores {
 
 export interface DependenciasDesenho {
   map: L.Map;
-  buscarSnap: (coord: LatLonPar) => ResultadoSnap | null;
+  buscarSnap: (coord: LatLonPar, referencia?: LatLonPar) => ResultadoSnap | null;
   snapAtivo: () => boolean;
   /** Geometria pronta de uma ferramenta de criação/divisão (`texto` vem do campo de entrada). */
   aoGeometria: (ferramenta: Ferramenta, geometria: GeometriaFeicao) => void;
@@ -223,7 +223,7 @@ export class ControleDesenho {
       this.esconderSnap();
       return bruta;
     }
-    const s = this.dep.buscarSnap(bruta);
+    const s = this.dep.buscarSnap(bruta, this.sessao?.ancoraEntrada ?? undefined);
     if (s) {
       this.mostrarSnap(s.coordenada, s.tipo);
       return s.coordenada;

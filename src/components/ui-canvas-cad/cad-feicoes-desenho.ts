@@ -31,7 +31,7 @@ export interface PortasDesenho {
   aoFerramenta?: (ferramenta: Ferramenta | null) => void;
   lista: (camadaId: string) => Feicao[];
   adicionarFeicao: (camadaId: string, bruta: unknown) => Feicao | null;
-  buscarSnapEm: (coord: [number, number]) => ReturnType<typeof buscarSnap>;
+  buscarSnapEm: (coord: [number, number], referencia?: [number, number]) => ReturnType<typeof buscarSnap>;
   snapAtivo: () => boolean;
   /** Antes de ativar uma ferramenta: encerra a edição de vértices, fecha o popup e ajusta as margens do HUD. */
   prepararDesenho: () => void;
@@ -134,7 +134,7 @@ export class FerramentasDesenho {
     if (!this.desenho) {
       this.desenho = new ControleDesenho({
         map,
-        buscarSnap: (coord) => this.p.buscarSnapEm(coord),
+        buscarSnap: (coord, referencia) => this.p.buscarSnapEm(coord, referencia),
         snapAtivo: () => this.p.snapAtivo(),
         aoGeometria: (f, g) => this.concluirFerramenta(f, g),
         aoMedir: (info) => this.p.emitir('cad-medicao', info),

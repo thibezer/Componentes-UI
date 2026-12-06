@@ -28,7 +28,7 @@ export interface PortasEdicao {
   reabrirPopupDaSelecao: () => void;
   snapAtivo: () => boolean;
   alternarSnap: () => void;
-  buscarSnapEm: (coord: [number, number], excluir?: ExcluirSnap) => ReturnType<typeof import('../../gerencigeo-canvas/feature_snap').buscarSnap>;
+  buscarSnapEm: (coord: [number, number], excluir?: ExcluirSnap, referencia?: [number, number]) => ReturnType<typeof import('../../gerencigeo-canvas/feature_snap').buscarSnap>;
   /** Feições selecionadas agora (o botão "Editar" e o Enter editam quando há exatamente uma). */
   selecionadas: () => Feicao[];
   /** A edição começou (`true`) ou terminou (`false`), para refletir no botão "Editar" da barra. */
@@ -87,7 +87,7 @@ export class EdicaoFeicoes {
       map,
       snapLigado: () => this.p.snapAtivo(),
       alternarSnap: () => this.p.alternarSnap(),
-      buscarSnap: (coord, excluir) => this.p.buscarSnapEm(coord, excluir),
+      buscarSnap: (coord, excluir, referencia) => this.p.buscarSnapEm(coord, excluir, referencia),
       previsualizar: (nova) => {
         const instancia = lm.getLayerInstance(nova.camadaId);
         if (instancia && renderer) renderer.previsualizar(instancia as L.LayerGroup, nova);

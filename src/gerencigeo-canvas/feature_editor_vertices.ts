@@ -51,7 +51,7 @@ const PASSO_ANGULO_GRAUS = 45;
 export interface DependenciasEditor {
   map: L.Map;
   /** Snap para a posição do cursor, ignorando o vértice em arrasto. Já considera se o snap está ligado. */
-  buscarSnap: (coord: LatLonPar, excluir: { feicaoId: string; camadaId: string; vertice?: number }) => ResultadoSnap | null;
+  buscarSnap: (coord: LatLonPar, excluir: { feicaoId: string; camadaId: string; vertice?: number }, referencia?: LatLonPar) => ResultadoSnap | null;
   snapLigado: () => boolean;
   alternarSnap: () => void;
   /** Mostra a geometria nova no mapa sem gravar (durante o arrasto). */
@@ -602,8 +602,11 @@ export class EditorVertices {
     if (!f) return;
     let pos: LatLonPar = [alca.getLatLng().lat, alca.getLatLng().lng];
 
+    const ref = this.pts.length >= 2 && f.geometria.tipo !== 'Circle'
+      ? (indice > 0 ? this.pts[indice - 1] : (f.geometria.tipo === 'Polygon' ? this.pts[this.pts.length - 1] : this.pts[1]))
+      : undefined;
     const snap = this.dep.snapLigado()
-      ? this.dep.buscarSnap(pos, { feicaoId: f.id, camadaId: f.camadaId, vertice: indice })
+      ? this.dep.buscarSnap(pos, { feicaoId: f.id, camadaId: f.camadaId, vertice: indice }, ref)
       : null;
     if (snap) {
       pos = snap.coordenada;

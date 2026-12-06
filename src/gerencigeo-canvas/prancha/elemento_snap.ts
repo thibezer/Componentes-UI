@@ -98,6 +98,8 @@ export function buscarSnapPrancha(
     centro: false,
     centroGeometrico: false,
     quadrante: false,
+    perpendicular: false,
+    tangente: false,
     meio: false,
     aresta: false
   };

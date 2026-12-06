@@ -177,6 +177,45 @@ describe('buscarSnap', () => {
     const svgs = new Set(TIPOS_SNAP.map((t) => htmlMarcadorSnap(t)));
     expect(svgs.size).toBe(TIPOS_SNAP.length);
   });
+
+  it('perpendicular: projeta do ponto de referência sobre segmento e círculo', () => {
+    const seg = F('seg', { tipo: 'LineString', coordenadas: [[10, 10], [10, 70]] });
+    // vértices em x=10 e x=70, meio em x=40; referência em [30, 24] projeta em [10, 24] (x=24, y=10)
+    const r = buscarSnap({ x: 24, y: 12 }, [seg], proj, { referencia: [30, 24] });
+    expect(r).toMatchObject({ tipo: 'perpendicular' });
+    expect(r!.coordenada[0]).toBeCloseTo(10, 5);
+    expect(r!.coordenada[1]).toBeCloseTo(24, 5);
+    // sem referência ou com perpendicular: false, cai para aresta no cursor
+    expect(buscarSnap({ x: 24, y: 12 }, [seg], proj)?.tipo).toBe('aresta');
+    expect(buscarSnap({ x: 24, y: 12 }, [seg], proj, { referencia: [30, 24], perpendicular: false })?.tipo).toBe('aresta');
+  });
+
+  it('tangente: encontra os pontos de tangência no círculo a partir da referência externa', () => {
+    const centro: LatLonPar = [20, 20];
+    const raio = 5000;
+    const projCirc = (p: LatLonPar) => ({ x: p[1] * 1000, y: p[0] * 1000 });
+    const c = F('circ', { tipo: 'Circle', centro, raioMetros: raio });
+    const cPx = projCirc(centro);
+    const lestePx = projCirc(pontosDaBordaDoCirculo(centro, raio)[0]);
+    const rPx = Math.hypot(lestePx.x - cPx.x, lestePx.y - cPx.y);
+    // referência a 2*rPx à direita do centro: ângulo de tangência é 60° (cos = 1/2, sin = sqrt(3)/2)
+    const ref: LatLonPar = [centro[0], centro[1] + 2 * (pontosDaBordaDoCirculo(centro, raio)[0][1] - centro[1])];
+    const refPx = projCirc(ref);
+    const txEsperado = cPx.x + rPx * 0.5;
+    const tyEsperado = cPx.y + rPx * Math.SQRT1_2 * Math.sqrt(1.5); // sin(60°) = sqrt(3)/2
+
+    const r = buscarSnap(
+      { x: txEsperado, y: tyEsperado },
+      [c],
+      projCirc,
+      { referencia: ref, quadrante: false, perpendicular: false }
+    );
+    expect(r).toMatchObject({ tipo: 'tangente' });
+    const pPx = projCirc(r!.coordenada);
+    // produto escalar (p - centro) . (ref - p) deve ser ~ 0 (ortogonalidade da tangente)
+    const dot = (pPx.x - cPx.x) * (refPx.x - pPx.x) + (pPx.y - cPx.y) * (refPx.y - pPx.y);
+    expect(Math.abs(dot)).toBeLessThan(1e-3);
+  });
 });
 
 describe('ControleSnap', () => {

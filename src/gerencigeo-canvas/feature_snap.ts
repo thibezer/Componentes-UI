@@ -21,6 +21,8 @@ export type TipoSnap =
   | 'centro'
   | 'centroGeometrico'
   | 'quadrante'
+  | 'perpendicular'
+  | 'tangente'
   | 'meio'
   | 'aresta';
 
@@ -30,6 +32,8 @@ export const TIPOS_SNAP: readonly TipoSnap[] = [
   'centro',
   'centroGeometrico',
   'quadrante',
+  'perpendicular',
+  'tangente',
   'meio',
   'aresta'
 ];
@@ -45,16 +49,20 @@ export interface ResultadoSnap {
 
 export interface OpcoesSnap {
   toleranciaPx?: number;
+  /** Ponto de origem do segmento atual (ex.: último vértice desenhado), necessário para `perpendicular` e `tangente`. */
+  referencia?: LatLonPar | null;
   vertice?: boolean;
   intersecao?: boolean;
   centro?: boolean;
   centroGeometrico?: boolean;
   quadrante?: boolean;
+  perpendicular?: boolean;
+  tangente?: boolean;
   meio?: boolean;
   aresta?: boolean;
 }
 
-export type TiposSnapAtivos = Required<Omit<OpcoesSnap, 'toleranciaPx'>>;
+export type TiposSnapAtivos = Required<Omit<OpcoesSnap, 'toleranciaPx' | 'referencia'>>;
 
 export const TIPOS_SNAP_PADRAO: TiposSnapAtivos = {
   vertice: true,
@@ -62,6 +70,8 @@ export const TIPOS_SNAP_PADRAO: TiposSnapAtivos = {
   centro: true,
   centroGeometrico: false,
   quadrante: true,
+  perpendicular: true,
+  tangente: true,
   meio: true,
   aresta: true
 };
@@ -154,13 +164,16 @@ function segmentosSaoAdjacentes(s1: SegmentoSnap, s2: SegmentoSnap): boolean {
   return s1.indiceA === s2.indiceA || s1.indiceA === s2.indiceB || s1.indiceB === s2.indiceA || s1.indiceB === s2.indiceB;
 }
 
-function pontoNaBordaDoCirculo(
-  cursor: PontoPx,
-  centro: LatLonPar,
-  raioMetros: number,
-  projetar: Projetor,
-  tol: number
-): { coordenada: LatLonPar; distanciaPx: number } | null {
+interface DadosCirculoPx {
+  centro: LatLonPar;
+  cPx: PontoPx;
+  rPx: number;
+  dLonPorPx: number;
+  dLatPorPx: number;
+  quadrantes: LatLonPar[];
+}
+
+function dadosCirculoPx(centro: LatLonPar, raioMetros: number, projetar: Projetor): DadosCirculoPx | null {
   if (!Number.isFinite(raioMetros) || raioMetros <= 0) return null;
   const quadrantes = pontosDaBordaDoCirculo(centro, raioMetros);
   const cPx = projetar(centro);
@@ -168,23 +181,35 @@ function pontoNaBordaDoCirculo(
   const norte = quadrantes[1];
   const lestePx = projetar(leste);
   const nortePx = projetar(norte);
-  const rx = dist(cPx, lestePx);
-  const ry = dist(cPx, nortePx);
-  const rPx = (rx + ry) / 2;
-  if (!Number.isFinite(rPx) || rPx <= 0) return null;
-  const dCentro = dist(cursor, cPx);
-  if (dCentro <= 1e-6) return null;
-  const dBorda = Math.abs(dCentro - rPx);
-  if (dBorda > tol) return null;
-  const ux = (cursor.x - cPx.x) / dCentro;
-  const uy = (cursor.y - cPx.y) / dCentro;
+  const rPx = (dist(cPx, lestePx) + dist(cPx, nortePx)) / 2;
   const dxLestePx = lestePx.x - cPx.x;
   const dyNortePx = nortePx.y - cPx.y;
-  if (Math.abs(dxLestePx) <= 1e-9 || Math.abs(dyNortePx) <= 1e-9) return null;
-  const dLon = (ux * rPx / dxLestePx) * (leste[1] - centro[1]);
-  const dLat = (uy * rPx / dyNortePx) * (norte[0] - centro[0]);
-  const coord: LatLonPar = [centro[0] + dLat, centro[1] + dLon];
-  return { coordenada: coord, distanciaPx: dist(cursor, projetar(coord)) };
+  if (!Number.isFinite(rPx) || rPx <= 0 || Math.abs(dxLestePx) <= 1e-9 || Math.abs(dyNortePx) <= 1e-9) return null;
+  return {
+    centro,
+    cPx,
+    rPx,
+    dLonPorPx: (leste[1] - centro[1]) / dxLestePx,
+    dLatPorPx: (norte[0] - centro[0]) / dyNortePx,
+    quadrantes
+  };
+}
+
+function pontoCirculoPorDirecao(dc: DadosCirculoPx, ux: number, uy: number): LatLonPar {
+  return [
+    dc.centro[0] + uy * dc.rPx * dc.dLatPorPx,
+    dc.centro[1] + ux * dc.rPx * dc.dLonPorPx
+  ];
+}
+
+function projetarPerpendicularNoSegmento(refPx: PontoPx, aPx: PontoPx, bPx: PontoPx): { t: number; px: PontoPx } | null {
+  const dx = bPx.x - aPx.x;
+  const dy = bPx.y - aPx.y;
+  const c = dx * dx + dy * dy;
+  if (c <= 1e-12) return null;
+  const t = ((refPx.x - aPx.x) * dx + (refPx.y - aPx.y) * dy) / c;
+  if (t < 0 || t > 1) return null;
+  return { t, px: { x: aPx.x + t * dx, y: aPx.y + t * dy } };
 }
 
 export function buscarSnap(
@@ -200,6 +225,10 @@ export function buscarSnap(
   const usaCentro = opcoes.centro !== false;
   const usaCentroGeometrico = opcoes.centroGeometrico === true;
   const usaQuadrante = opcoes.quadrante !== false;
+  const ref = opcoes.referencia;
+  const refPx = ref && Number.isFinite(ref[0]) && Number.isFinite(ref[1]) ? projetar(ref) : null;
+  const usaPerpendicular = opcoes.perpendicular !== false && refPx !== null;
+  const usaTangente = opcoes.tangente !== false && refPx !== null;
   const usaMeio = opcoes.meio !== false;
   const usaAresta = opcoes.aresta !== false;
 
@@ -234,15 +263,43 @@ export function buscarSnap(
         const d = dist(cursor, projetar(g.centro));
         propor({ tipo: 'centro', coordenada: g.centro, distanciaPx: d, ...base });
       }
-      if (usaQuadrante && Number.isFinite(g.raioMetros) && g.raioMetros > 0) {
-        for (const q of pontosDaBordaDoCirculo(g.centro, g.raioMetros)) {
-          const d = dist(cursor, projetar(q));
-          propor({ tipo: 'quadrante', coordenada: q, distanciaPx: d, ...base });
+      const dc = (usaQuadrante || usaAresta || usaPerpendicular || usaTangente)
+        ? dadosCirculoPx(g.centro, g.raioMetros, projetar)
+        : null;
+      if (!dc) continue;
+      if (usaQuadrante) {
+        for (const q of dc.quadrantes) {
+          propor({ tipo: 'quadrante', coordenada: q, distanciaPx: dist(cursor, projetar(q)), ...base });
+        }
+      }
+      if (usaPerpendicular && refPx) {
+        const dRef = dist(refPx, dc.cPx);
+        if (dRef > 1e-6) {
+          const ux = (refPx.x - dc.cPx.x) / dRef;
+          const uy = (refPx.y - dc.cPx.y) / dRef;
+          for (const sinal of [1, -1] as const) {
+            const coord = pontoCirculoPorDirecao(dc, sinal * ux, sinal * uy);
+            propor({ tipo: 'perpendicular', coordenada: coord, distanciaPx: dist(cursor, projetar(coord)), ...base });
+          }
+        }
+      }
+      if (usaTangente && refPx) {
+        const dRef = dist(refPx, dc.cPx);
+        if (dRef > dc.rPx) {
+          const theta = Math.atan2(refPx.y - dc.cPx.y, refPx.x - dc.cPx.x);
+          const alpha = Math.acos(dc.rPx / dRef);
+          for (const ang of [theta + alpha, theta - alpha]) {
+            const coord = pontoCirculoPorDirecao(dc, Math.cos(ang), Math.sin(ang));
+            propor({ tipo: 'tangente', coordenada: coord, distanciaPx: dist(cursor, projetar(coord)), ...base });
+          }
         }
       }
       if (usaAresta) {
-        const borda = pontoNaBordaDoCirculo(cursor, g.centro, g.raioMetros, projetar, tol);
-        if (borda) propor({ tipo: 'aresta', coordenada: borda.coordenada, distanciaPx: borda.distanciaPx, ...base });
+        const dCentro = dist(cursor, dc.cPx);
+        if (dCentro > 1e-6 && Math.abs(dCentro - dc.rPx) <= tol) {
+          const coord = pontoCirculoPorDirecao(dc, (cursor.x - dc.cPx.x) / dCentro, (cursor.y - dc.cPx.y) / dCentro);
+          propor({ tipo: 'aresta', coordenada: coord, distanciaPx: dist(cursor, projetar(coord)), ...base });
+        }
       }
       continue;
     }
@@ -267,13 +324,13 @@ export function buscarSnap(
           propor({ tipo: 'meio', coordenada: m, distanciaPx: d, ...base });
         }
       }
-      if (usaAresta || usaIntersecao || (usaCentroGeometrico && g.tipo === 'Polygon')) {
+      if (usaAresta || usaIntersecao || usaPerpendicular || (usaCentroGeometrico && g.tipo === 'Polygon')) {
         const apoio = verticesDe(g);
         if (usaCentroGeometrico && g.tipo === 'Polygon') {
           const c = centroidePoligono(apoio);
           if (c) propor({ tipo: 'centroGeometrico', coordenada: c, distanciaPx: dist(cursor, projetar(c)), ...base });
         }
-        if (usaAresta || usaIntersecao) {
+        if (usaAresta || usaIntersecao || usaPerpendicular) {
           const px = apoio.map(projetar);
           const totalPares = g.tipo === 'Polygon' && apoio.length > 2 ? apoio.length : apoio.length - 1;
           const trechoId = proximoTrechoId++;
@@ -285,6 +342,16 @@ export function buscarSnap(
                 ...base, trechoId, indiceA: i, indiceB: j,
                 aGeo: apoio[i], bGeo: apoio[j], aPx: px[i], bPx: px[j]
               });
+            }
+            if (usaPerpendicular && refPx) {
+              const perp = projetarPerpendicularNoSegmento(refPx, px[i], px[j]);
+              if (perp) {
+                const d = dist(cursor, perp.px);
+                if (d <= tol) {
+                  const c: LatLonPar = [apoio[i][0] + perp.t * (apoio[j][0] - apoio[i][0]), apoio[i][1] + perp.t * (apoio[j][1] - apoio[i][1])];
+                  propor({ tipo: 'perpendicular', coordenada: c, distanciaPx: d, ...base });
+                }
+              }
             }
             if (usaAresta) {
               const { t, d } = projetarNoSegmento(cursor, px[i], px[j]);
@@ -320,7 +387,7 @@ export function buscarSnap(
         }
       }
 
-      if (!usaMeio && !usaAresta && !usaIntersecao) continue;
+      if (!usaMeio && !usaAresta && !usaIntersecao && !usaPerpendicular) continue;
       const totalPares = fechado && pts.length > 2 ? pts.length : pts.length - 1;
       const trechoId = proximoTrechoId++;
       for (let k = 0; k < totalPares; k++) {
@@ -338,6 +405,16 @@ export function buscarSnap(
             ...base, trechoId, indiceA: i, indiceB: j,
             aGeo: pts[i], bGeo: pts[j], aPx: px[i], bPx: px[j]
           });
+        }
+        if (usaPerpendicular && refPx) {
+          const perp = projetarPerpendicularNoSegmento(refPx, px[i], px[j]);
+          if (perp) {
+            const d = dist(cursor, perp.px);
+            if (d <= tol) {
+              const c: LatLonPar = [pts[i][0] + perp.t * (pts[j][0] - pts[i][0]), pts[i][1] + perp.t * (pts[j][1] - pts[i][1])];
+              propor({ tipo: 'perpendicular', coordenada: c, distanciaPx: d, ...base });
+            }
+          }
         }
         if (usaAresta) {
           const { t, d } = projetarNoSegmento(cursor, px[i], px[j]);
@@ -385,6 +462,8 @@ const ICONES_SNAP: Record<TipoSnap, string> = {
   centro: `<svg ${SVG_ATTRS}><circle cx="9" cy="9" r="6"/><circle cx="9" cy="9" r="1.5" fill="#22d3ee" stroke="none"/></svg>`,
   centroGeometrico: `<svg ${SVG_ATTRS}><rect x="2.5" y="2.5" width="13" height="13" rx="1"/><rect x="6.5" y="6.5" width="5" height="5" rx="0.5"/></svg>`,
   quadrante: `<svg ${SVG_ATTRS}><polygon points="9,2 16,9 9,16 2,9"/></svg>`,
+  perpendicular: `<svg ${SVG_ATTRS}><path d="M9 3v11M3 14h12M9 10h4v4"/></svg>`,
+  tangente: `<svg ${SVG_ATTRS}><circle cx="9" cy="10.5" r="5"/><path d="M3 4.5h12"/></svg>`,
   meio: `<svg ${SVG_ATTRS}><polygon points="9,3 15.5,14.5 2.5,14.5"/></svg>`,
   aresta: `<svg ${SVG_ATTRS}><polygon points="3,3 15,3 3,15 15,15"/></svg>`
 };

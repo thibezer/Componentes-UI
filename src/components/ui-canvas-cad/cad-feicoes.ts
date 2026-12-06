@@ -155,7 +155,7 @@ export class GerenciadorFeicoes {
       },
       snapAtivo: () => this.snap.ativo,
       alternarSnap: () => this.snap.alternar(),
-      buscarSnapEm: (coord, excluir) => this.buscarSnapEm(coord, excluir)
+      buscarSnapEm: (coord, excluir, referencia) => this.buscarSnapEm(coord, excluir, referencia)
     });
     this.teclado = new TecladoEdicao({
       ocupado: () => this.edicao.editando || this.ferramentas.ativo,
@@ -176,7 +176,7 @@ export class GerenciadorFeicoes {
       aoFerramenta: (f) => this.contexto.aoFerramenta?.(f),
       lista: (c) => this.lista(c),
       adicionarFeicao: (c, b) => this.adicionarFeicao(c, b),
-      buscarSnapEm: (coord) => this.buscarSnapEm(coord),
+      buscarSnapEm: (coord, referencia) => this.buscarSnapEm(coord, undefined, referencia),
       snapAtivo: () => this.snap.ativo,
       prepararDesenho: () => { this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
       normalizarCoordenada: (b) => normalizarCoordenada(b, this.opcoesNormalizacao()),
@@ -593,8 +593,9 @@ export class GerenciadorFeicoes {
   }
 
   /** Snap de uma coordenada contra as feições visíveis de todas as camadas de feições (via índice espacial). */
-  public buscarSnapEm(coord: [number, number], excluir?: ExcluirSnap) {
-    return this.consulta.buscarSnapEm(coord, excluir, this.snap.opcoes());
+  public buscarSnapEm(coord: [number, number], excluir?: ExcluirSnap, referencia?: [number, number]) {
+    const opcoes = referencia ? { ...this.snap.opcoes(), referencia } : this.snap.opcoes();
+    return this.consulta.buscarSnapEm(coord, excluir, opcoes);
   }
 
   // ---- edição de vértices ----
