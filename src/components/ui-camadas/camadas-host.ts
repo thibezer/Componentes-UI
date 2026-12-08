@@ -11,6 +11,8 @@ export interface CamadasHostCompleto extends UICamadasHost {
   expandedFeatureLimits: Map<string, number>;
   selectedFeatureIds: Set<string>;
   lastClickedFeatureId: string | null;
+  selectedLayerIds: Set<string>;
+  lastClickedLayerId: string | null;
   activeSettingsLayerId: string | null;
   searchQuery: string;
   readonly titulo: string;
@@ -32,6 +34,16 @@ export interface CamadasHostCompleto extends UICamadasHost {
   selecionarFeicoes(ids: string[], emitirEvento?: boolean): void;
   limparSelecao(emitirEvento?: boolean): void;
   notificarMudancaSelecao(): void;
+  selecionarCamada(
+    camadaId: string,
+    acumular?: boolean,
+    intervalo?: boolean,
+    emitirEvento?: boolean
+  ): void;
+  selecionarCamadas(ids: string[], emitirEvento?: boolean): void;
+  limparSelecaoCamadas(emitirEvento?: boolean): void;
+  notificarMudancaSelecaoCamadas(): void;
+  sincronizarSelecaoCamadasDOM(): void;
   alternarVisibilidadeTodas(emitirEvento?: boolean): void;
   alternarExpansao(camadaId: string): void;
   incrementarLimiteFeicoes(camadaId: string): void;

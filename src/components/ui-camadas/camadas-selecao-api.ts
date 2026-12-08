@@ -5,7 +5,12 @@
    ==================================================== */
 
 import type { CamadaItem, FeicaoItem } from './tipos';
-import { obterIdsVisiveisFeicoes, calcularSelecaoFeicao } from './camadas-selecao';
+import {
+  obterIdsVisiveisFeicoes,
+  obterIdsVisiveisCamadas,
+  calcularSelecaoFeicao,
+  calcularSelecaoCamada
+} from './camadas-selecao';
 
 /** Estado e ações do painel que a seleção usa. */
 export interface HostSelecao {
@@ -18,9 +23,15 @@ export interface HostSelecao {
   planoVirtual?: { readonly semLimite: boolean } | null;
   selectedFeatureIds: Set<string>;
   lastClickedFeatureId: string | null;
+  selectedLayerIds?: Set<string>;
+  lastClickedLayerId?: string | null;
+  camadaAtivaId?: string | null;
   searchQuery: string;
   sincronizarSelecaoDOM(): void;
+  sincronizarSelecaoCamadasDOM?(): void;
   notificarMudancaSelecao(): void;
+  notificarMudancaSelecaoCamadas?(): void;
+  definirCamadaAtiva?(camadaId: string, emitirEvento?: boolean): void;
   dispararEvento(nome: string, detalhe: unknown): void;
 }
 
@@ -101,4 +112,80 @@ export function emitirEventosSelecao(host: HostSelecao): void {
   } else if (selecionadas.length === 0) {
     host.dispararEvento('ui-feicao-selecionada', { feicaoId: null, feicao: null });
   }
+}
+
+export function idsVisiveisCamadasNoHost(
+  host: Pick<HostSelecao, 'camadas' | 'feicoes' | 'expandedLayers' | 'searchQuery' | 'ordemFilhosPorPai'>
+): string[] {
+  return obterIdsVisiveisCamadas(
+    host.camadas,
+    host.feicoes,
+    host.expandedLayers,
+    host.searchQuery,
+    host.ordemFilhosPorPai
+  );
+}
+
+export function selecionarCamadaNoHost(
+  host: HostSelecao,
+  camadaId: string,
+  acumular: boolean,
+  intervalo: boolean,
+  emitirEvento: boolean
+): void {
+  if (!host.selectedLayerIds) host.selectedLayerIds = new Set<string>();
+  const idsVisiveis = idsVisiveisCamadasNoHost(host);
+  const escondida = !intervalo && !idsVisiveis.includes(camadaId) && host.camadas.some((c) => c.id === camadaId);
+  const ancora = host.lastClickedLayerId ?? host.camadaAtivaId ?? null;
+  const resultado = calcularSelecaoCamada(
+    escondida ? [...idsVisiveis, camadaId] : idsVisiveis,
+    host.selectedLayerIds,
+    ancora,
+    camadaId,
+    acumular,
+    intervalo
+  );
+  if (!resultado) return;
+
+  host.selectedLayerIds = resultado.selecionados;
+  host.lastClickedLayerId = resultado.ultimoClicadoId;
+
+  // Atualiza a camada ativa de desenho quando não estamos apenas removendo via Ctrl
+  if (!acumular || host.selectedLayerIds.has(camadaId)) {
+    host.definirCamadaAtiva?.(camadaId, emitirEvento);
+  }
+
+  host.sincronizarSelecaoCamadasDOM?.();
+  if (emitirEvento) host.notificarMudancaSelecaoCamadas?.();
+}
+
+export function selecionarCamadasNoHost(host: HostSelecao, ids: string[], emitirEvento: boolean): void {
+  if (!host.selectedLayerIds) host.selectedLayerIds = new Set<string>();
+  const novosIds = ids || [];
+  const mesmoTamanho = novosIds.length === host.selectedLayerIds.size;
+  const iguais = mesmoTamanho && novosIds.every((id) => host.selectedLayerIds!.has(id));
+  if (iguais) return;
+
+  host.selectedLayerIds.clear();
+  novosIds.forEach((id) => host.selectedLayerIds!.add(id));
+  host.lastClickedLayerId = novosIds.length > 0 ? novosIds[novosIds.length - 1] : null;
+  host.sincronizarSelecaoCamadasDOM?.();
+  if (emitirEvento) host.notificarMudancaSelecaoCamadas?.();
+}
+
+export function limparSelecaoCamadasNoHost(host: HostSelecao, emitirEvento: boolean): void {
+  if (!host.selectedLayerIds || host.selectedLayerIds.size === 0) return;
+  host.selectedLayerIds.clear();
+  host.lastClickedLayerId = null;
+  host.sincronizarSelecaoCamadasDOM?.();
+  if (emitirEvento) host.notificarMudancaSelecaoCamadas?.();
+}
+
+export function emitirEventosSelecaoCamadas(host: HostSelecao): void {
+  const selIds = host.selectedLayerIds ?? new Set<string>();
+  const selecionadas = host.camadas.filter((c) => selIds.has(c.id));
+  host.dispararEvento('ui-camadas-selecionadas', {
+    camadasIds: Array.from(selIds),
+    camadas: selecionadas
+  });
 }

@@ -242,7 +242,89 @@ export function obterIdsVisiveisFeicoes(
 }
 
 /**
+ * IDs de camadas efetivamente exibidas na árvore, na ordem da tela:
+ * respeita hierarquia, camadas pai expandidas e filtro de busca.
+ */
+export function obterIdsVisiveisCamadas(
+  camadas: CamadaItem[],
+  feicoes: FeicaoItem[],
+  camadasExpandidas: Set<string>,
+  termoBusca = '',
+  ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>
+): string[] {
+  if (!Array.isArray(camadas) || camadas.length === 0) return [];
+  const busca = filtrarCamadasPorBusca(camadas, feicoes, termoBusca);
+  const hierarquia = construirHierarquiaCamadas(camadas);
+  const ids: string[] = [];
+
+  function visitarNodo(nodo: CamadaNodoHierarquico): void {
+    const l = nodo.camada;
+    if (busca && !busca.camadasVisiveis.has(l.id)) return;
+    ids.push(l.id);
+
+    const expandida = busca ? true : camadasExpandidas.has(l.id);
+    if (!expandida) return;
+
+    const subVisiveis = busca ? nodo.subcamadas.filter((s) => busca.camadasVisiveis.has(s.camada.id)) : nodo.subcamadas;
+    const filhos = mesclarFilhosOrdenados(subVisiveis, [], ordemFilhosPorPai?.get(l.id));
+    for (const item of filhos) {
+      if (item.tipo === 'layer') {
+        visitarNodo(item.nodo);
+      }
+    }
+  }
+
+  for (const raiz of hierarquia) {
+    visitarNodo(raiz);
+  }
+  return ids;
+}
+
+/**
  * Calcula a nova seleção após clique (simples, Ctrl/Cmd acumulado ou Shift em intervalo).
+ * Retorna null se o item clicado não estiver visível.
+ */
+export function calcularSelecaoItem(
+  idsVisiveis: string[],
+  selecionadosAtuais: Set<string>,
+  ultimoClicadoId: string | null,
+  itemId: string,
+  acumular: boolean,
+  intervalo: boolean
+): ResultadoSelecao | null {
+  if (!idsVisiveis.includes(itemId)) return null;
+
+  const selecionados = new Set(selecionadosAtuais);
+  let ultimo = ultimoClicadoId;
+
+  if (intervalo && ultimoClicadoId && idsVisiveis.includes(ultimoClicadoId)) {
+    const idxA = idsVisiveis.indexOf(ultimoClicadoId);
+    const idxB = idsVisiveis.indexOf(itemId);
+    const start = Math.min(idxA, idxB);
+    const end = Math.max(idxA, idxB);
+
+    if (!acumular) selecionados.clear();
+    for (let i = start; i <= end; i++) {
+      selecionados.add(idsVisiveis[i]);
+    }
+  } else if (acumular) {
+    if (selecionados.has(itemId)) {
+      selecionados.delete(itemId);
+    } else {
+      selecionados.add(itemId);
+    }
+    ultimo = itemId;
+  } else {
+    selecionados.clear();
+    selecionados.add(itemId);
+    ultimo = itemId;
+  }
+
+  return { selecionados, ultimoClicadoId: ultimo };
+}
+
+/**
+ * Calcula a nova seleção de feição após clique (simples, Ctrl/Cmd acumulado ou Shift em intervalo).
  * Retorna null se a feição clicada não estiver visível.
  */
 export function calcularSelecaoFeicao(
@@ -253,43 +335,30 @@ export function calcularSelecaoFeicao(
   acumular: boolean,
   intervalo: boolean
 ): ResultadoSelecao | null {
-  if (!idsVisiveis.includes(feicaoId)) return null;
-
-  const selecionados = new Set(selecionadosAtuais);
-  let ultimo = ultimoClicadoId;
-
-  if (intervalo && ultimoClicadoId && idsVisiveis.includes(ultimoClicadoId)) {
-    const idxA = idsVisiveis.indexOf(ultimoClicadoId);
-    const idxB = idsVisiveis.indexOf(feicaoId);
-    const start = Math.min(idxA, idxB);
-    const end = Math.max(idxA, idxB);
-
-    if (!acumular) selecionados.clear();
-    for (let i = start; i <= end; i++) {
-      selecionados.add(idsVisiveis[i]);
-    }
-  } else if (acumular) {
-    if (selecionados.has(feicaoId)) {
-      selecionados.delete(feicaoId);
-    } else {
-      selecionados.add(feicaoId);
-    }
-    ultimo = feicaoId;
-  } else {
-    selecionados.clear();
-    selecionados.add(feicaoId);
-    ultimo = feicaoId;
-  }
-
-  return { selecionados, ultimoClicadoId: ultimo };
+  return calcularSelecaoItem(idsVisiveis, selecionadosAtuais, ultimoClicadoId, feicaoId, acumular, intervalo);
 }
 
 /**
- * Remove da seleção IDs que não existem mais nas feições
+ * Calcula a nova seleção de camada após clique (simples, Ctrl/Cmd acumulado ou Shift em intervalo).
+ * Retorna null se a camada clicada não estiver visível.
  */
-export function removerSelecoesInvalidas(selecionados: Set<string>, feicoes: FeicaoItem[]): void {
+export function calcularSelecaoCamada(
+  idsVisiveis: string[],
+  selecionadosAtuais: Set<string>,
+  ultimoClicadoId: string | null,
+  camadaId: string,
+  acumular: boolean,
+  intervalo: boolean
+): ResultadoSelecao | null {
+  return calcularSelecaoItem(idsVisiveis, selecionadosAtuais, ultimoClicadoId, camadaId, acumular, intervalo);
+}
+
+/**
+ * Remove da seleção IDs que não existem mais na lista informada.
+ */
+export function removerSelecoesInvalidas(selecionados: Set<string>, itens: ReadonlyArray<{ id: string }>): void {
   if (selecionados.size === 0) return;
-  const validos = new Set(feicoes.map((f) => f.id));
+  const validos = new Set(itens.map((item) => item.id));
   for (const id of selecionados) {
     if (!validos.has(id)) selecionados.delete(id);
   }

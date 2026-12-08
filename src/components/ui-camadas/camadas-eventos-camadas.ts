@@ -27,7 +27,8 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       }
       const layerId = row.getAttribute('data-layer-row');
       if (layerId) {
-        host.definirCamadaAtiva(layerId, true);
+        const me = e as MouseEvent;
+        host.selecionarCamada(layerId, me.ctrlKey || me.metaKey, me.shiftKey, true);
       }
     });
   });
@@ -155,6 +156,9 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     const drawer = shadow.getElementById(`settings-drawer-${layerId}`);
     if (drawer) drawer.style.setProperty('--drawer-cor-camada', corSegura);
 
+    const strokePreviewLine = shadow.getElementById(`preview-stroke-line-${layerId}`);
+    if (strokePreviewLine) strokePreviewLine.setAttribute('stroke', corSegura);
+
     const row = buscarPorAtributo(shadow, 'data-layer-row', layerId);
     if (row) {
       const group = row.closest<HTMLElement>('.ui-layer-group');
@@ -256,6 +260,72 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       const val = parseFloat((e.target as HTMLInputElement).value);
       if (!Number.isFinite(val)) return;
       atualizarOpacidadeNoDOM(layerId, Math.min(1, Math.max(0, val)));
+    });
+  });
+
+  // Ajuste de traçado padrão no drawer da camada (espessura e estilo de linha)
+  const atualizarTracadoNoDOM = (
+    layerId: string,
+    novoStrokeWidth?: number,
+    novoDashArray?: string,
+    persistirAgora = false
+  ) => {
+    const layer = host.camadas.find((l) => l.id === layerId);
+    if (!layer) return;
+
+    if (typeof novoStrokeWidth === 'number' && Number.isFinite(novoStrokeWidth)) {
+      layer.strokeWidth = Math.min(8, Math.max(0.5, novoStrokeWidth));
+    }
+    if (typeof novoDashArray === 'string') {
+      layer.dashArray = novoDashArray;
+    }
+
+    const strokeWidthAtual =
+      typeof layer.strokeWidth === 'number' && Number.isFinite(layer.strokeWidth) ? layer.strokeWidth : 2;
+    const dashArrayAtual = typeof layer.dashArray === 'string' ? layer.dashArray : '';
+
+    const badge = shadow.getElementById(`badge-stroke-${layerId}`);
+    if (badge) badge.textContent = `${strokeWidthAtual}px`;
+
+    const previewLine = shadow.getElementById(`preview-stroke-line-${layerId}`);
+    if (previewLine) {
+      previewLine.setAttribute('stroke-width', String(strokeWidthAtual));
+      previewLine.setAttribute('stroke-dasharray', dashArrayAtual);
+    }
+
+    if (persistirAgora) host.salvarLembrancaEstado();
+    else host.agendarSalvarLembranca();
+
+    host.dispararEvento('ui-camada-tracado', {
+      camadaId: layer.id,
+      strokeWidth: strokeWidthAtual,
+      dashArray: dashArrayAtual
+    });
+  };
+
+  shadow.querySelectorAll('[data-layer-stroke-width]').forEach((slider) => {
+    slider.addEventListener('input', (e) => {
+      const layerId = slider.getAttribute('data-layer-stroke-width');
+      if (!layerId) return;
+      const val = parseFloat((e.target as HTMLInputElement).value);
+      if (!Number.isFinite(val)) return;
+      atualizarTracadoNoDOM(layerId, val, undefined, false);
+    });
+    slider.addEventListener('change', (e) => {
+      const layerId = slider.getAttribute('data-layer-stroke-width');
+      if (!layerId) return;
+      const val = parseFloat((e.target as HTMLInputElement).value);
+      if (!Number.isFinite(val)) return;
+      atualizarTracadoNoDOM(layerId, val, undefined, true);
+    });
+  });
+
+  shadow.querySelectorAll('[data-layer-dash-select]').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      const layerId = sel.getAttribute('data-layer-dash-select');
+      if (!layerId) return;
+      const dash = (e.target as HTMLSelectElement).value;
+      atualizarTracadoNoDOM(layerId, undefined, dash, true);
     });
   });
 

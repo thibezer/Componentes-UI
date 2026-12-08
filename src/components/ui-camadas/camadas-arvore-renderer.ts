@@ -39,6 +39,7 @@ export interface ParametrosRenderArvore {
   camadaAtivaId: string | null;
   expandedLayers: Set<string>;
   selectedFeatureIds: Set<string>;
+  selectedLayerIds?: Set<string>;
   activeSettingsLayerId: string | null;
   editingLayerId: string | null;
   editingFeatureId: string | null;
@@ -90,6 +91,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     camadaAtivaId,
     expandedLayers,
     selectedFeatureIds,
+    selectedLayerIds,
     activeSettingsLayerId,
     editingLayerId,
     editingFeatureId,
@@ -208,6 +210,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     const isExpanded = q ? true : expandedLayers.has(layer.id);
     const isSettingsOpen = activeSettingsLayerId === layer.id;
     const isActiveLayer = camadaAtivaId === layer.id;
+    const isSelectedLayer = selectedLayerIds?.has(layer.id) ?? false;
     const heranca = herdado.get(layer.id);
     const ocultaPorAncestral = heranca?.ocultaPorAncestral === true;
     const travadaPorAncestral = heranca?.travadaPorAncestral === true;
@@ -231,6 +234,13 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     const opacidadeBruta = Number(layer.opacity ?? 1);
     const currentOpacity = Number.isFinite(opacidadeBruta) ? Math.min(1, Math.max(0, opacidadeBruta)) : 1;
     const currentOpacityPct = Math.round(currentOpacity * 100);
+
+    // Traçado padrão da camada (espessura e padrão de tracejado)
+    const espessuraBruta = Number(layer.strokeWidth ?? 2);
+    const currentStrokeWidth = Number.isFinite(espessuraBruta) ? Math.min(8, Math.max(0.5, espessuraBruta)) : 2;
+    const currentDashArray = typeof layer.dashArray === 'string' ? layer.dashArray.trim() : '';
+    const presetsDash = ['', '6, 6', '2, 4', '8, 4, 2, 4'];
+    const dashPersonalizado = currentDashArray !== '' && !presetsDash.includes(currentDashArray);
 
     // Opções de outras camadas para selecionar grupo pai no drawer (exclui a si mesma e seus descendentes)
     const opcoesOutrosPais = isSettingsOpen
@@ -285,6 +295,31 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
             </div>
             <div class="ui-drawer-slider-container">
               <input type="range" aria-label="Opacidade da camada" min="0.05" max="1" step="0.05" value="${Number(currentOpacity) || 0}" data-layer-opacity-slider="${safeId}" class="ui-drawer-slider" />
+            </div>
+          </div>
+
+          <!-- Traçado Padrão da Camada -->
+          <div class="ui-drawer-row">
+            <div class="ui-drawer-row-label">
+              <span>Traçado Padrão</span>
+              <span class="ui-drawer-badge" id="badge-stroke-${safeId}">${currentStrokeWidth}px</span>
+            </div>
+            <div class="ui-drawer-stroke-controls">
+              <div class="ui-drawer-stroke-preview" title="Prévia do traçado padrão">
+                <svg viewBox="0 0 120 14" width="100%" height="14" preserveAspectRatio="none" aria-hidden="true">
+                  <line id="preview-stroke-line-${safeId}" x1="2" y1="7" x2="118" y2="7" stroke="${safeColor}" stroke-width="${currentStrokeWidth}" stroke-dasharray="${escapeHtml(currentDashArray)}" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div class="ui-drawer-stroke-inputs">
+                <input type="range" aria-label="Espessura do traço padrão" min="0.5" max="8" step="0.5" value="${currentStrokeWidth}" data-layer-stroke-width="${safeId}" class="ui-drawer-slider ui-drawer-stroke-slider" />
+                <select class="ui-drawer-select ui-drawer-dash-select" data-layer-dash-select="${safeId}" aria-label="Estilo do traço padrão">
+                  <option value="" ${currentDashArray === '' ? 'selected' : ''}>Sólido</option>
+                  <option value="6, 6" ${currentDashArray === '6, 6' ? 'selected' : ''}>Tracejado</option>
+                  <option value="2, 4" ${currentDashArray === '2, 4' ? 'selected' : ''}>Pontilhado</option>
+                  <option value="8, 4, 2, 4" ${currentDashArray === '8, 4, 2, 4' ? 'selected' : ''}>Traço-Ponto</option>
+                  ${dashPersonalizado ? `<option value="${escapeHtml(currentDashArray)}" selected>Personalizado (${escapeHtml(currentDashArray)})</option>` : ''}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -345,11 +380,17 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
       <div class="ui-layer-group ${depth > 0 ? 'is-sublayer-group' : ''}" data-layer-id="${safeId}" data-layer-depth="${depth}" role="treeitem" aria-level="${depth + 1}" aria-expanded="${isExpanded}" part="grupo" style="--layer-active-color: ${safeColor};"${atributosPosicaoAria(ariaGrupo)}>
         <div class="ui-layer-row ${!isVisible ? 'hidden-layer' : ''} ${
       isActiveLayer ? 'active-drawing-layer' : ''
-    } ${depth > 0 ? 'is-sublayer' : ''} ${isGroup ? 'is-group-row' : ''} ${ocultaPorAncestral ? 'herdado-oculto' : ''} ${
+    } ${isSelectedLayer ? 'selected-row' : ''} ${depth > 0 ? 'is-sublayer' : ''} ${isGroup ? 'is-group-row' : ''} ${ocultaPorAncestral ? 'herdado-oculto' : ''} ${
       travadaPorAncestral ? 'herdado-travado' : ''
     }" data-layer-row="${safeId}" data-layer-id="${safeId}" tabindex="-1" draggable="true" part="${
-      isActiveLayer ? 'camada camada-ativa' : 'camada'
-    }" ${isActiveLayer ? 'aria-current="true"' : ''} style="--layer-depth: ${depth};">
+      isActiveLayer
+        ? isSelectedLayer
+          ? 'camada camada-ativa camada-selecionada'
+          : 'camada camada-ativa'
+        : isSelectedLayer
+        ? 'camada camada-selecionada'
+        : 'camada'
+    }" aria-selected="${isSelectedLayer}" ${isActiveLayer ? 'aria-current="true"' : ''} style="--layer-depth: ${depth};">
           <div class="ui-col ui-col-drag" title="Arrastar para reordenar Z-Index">${ICONES.dragHandle}</div>
 
           <div class="ui-col ui-col-eye" data-layer-eye="${safeId}" role="button" tabindex="0" aria-label="${

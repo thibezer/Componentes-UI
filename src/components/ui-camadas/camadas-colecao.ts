@@ -19,6 +19,8 @@ export interface HostColecao {
   ordemFilhosPorPai?: Map<string, string[]>;
   selectedFeatureIds: Set<string>;
   lastClickedFeatureId: string | null;
+  selectedLayerIds?: Set<string>;
+  lastClickedLayerId?: string | null;
   activeSettingsLayerId: string | null;
   editingLayerId?: string | null;
   editingFeatureId?: string | null;
@@ -189,6 +191,12 @@ export function definirCamadasNoHost(host: HostColecao, camadas: CamadaItem[], f
   }
 
   const idsCamadasAtuais = new Set(host.camadas.map((l) => l.id));
+  if (host.selectedLayerIds) {
+    removerSelecoesInvalidas(host.selectedLayerIds, host.camadas);
+    if (host.lastClickedLayerId && !idsCamadasAtuais.has(host.lastClickedLayerId)) {
+      host.lastClickedLayerId = null;
+    }
+  }
   if (host.activeSettingsLayerId && !idsCamadasAtuais.has(host.activeSettingsLayerId)) {
     host.activeSettingsLayerId = null;
   }
@@ -295,6 +303,10 @@ export function removerCamadaNoHost(host: HostColecao, camadaId: string): void {
   // Remove da seleção as feições que deixaram de existir junto com a camada
   removerSelecoesInvalidas(host.selectedFeatureIds, host.feicoes);
   if (host.selectedFeatureIds.size === 0) host.lastClickedFeatureId = null;
+  if (host.selectedLayerIds) {
+    host.selectedLayerIds.delete(camadaId);
+    if (host.lastClickedLayerId === camadaId) host.lastClickedLayerId = null;
+  }
   if (host.camadaAtivaId === camadaId) {
     host.camadaAtivaId = host.camadas[0]?.id ?? null;
   }

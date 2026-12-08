@@ -73,6 +73,7 @@ export function renderizarPainel(
       camadaAtivaId: host.camadaAtivaId,
       expandedLayers: host.expandedLayers,
       selectedFeatureIds: host.selectedFeatureIds,
+      selectedLayerIds: host.selectedLayerIds,
       activeSettingsLayerId: host.activeSettingsLayerId,
       editingLayerId: host.editingLayerId,
       editingFeatureId: host.editingFeatureId,

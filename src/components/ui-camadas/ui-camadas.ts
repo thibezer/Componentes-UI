@@ -38,13 +38,18 @@ import { cancelarArrasteControles } from './camadas-arraste-controles';
 import { conectarTecladoEAcessibilidade } from './camadas-teclado';
 import {
   sincronizarCamadaAtivaDOM,
-  sincronizarSelecaoDOM
+  sincronizarSelecaoDOM,
+  sincronizarSelecaoCamadasDOM
 } from './camadas-sincronizacao-dom';
 import {
   selecionarFeicaoNoHost,
   selecionarFeicoesNoHost,
   limparSelecaoNoHost,
-  emitirEventosSelecao
+  emitirEventosSelecao,
+  selecionarCamadaNoHost,
+  selecionarCamadasNoHost,
+  limparSelecaoCamadasNoHost,
+  emitirEventosSelecaoCamadas
 } from './camadas-selecao-api';
 import { ICONES } from './camadas-icones';
 import { carregarEstadoPersistido } from './camadas-persistencia';
@@ -140,6 +145,8 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   public ordemFilhosPorPai = new Map<string, string[]>();
   public selectedFeatureIds = new Set<string>();
   public lastClickedFeatureId: string | null = null;
+  public selectedLayerIds = new Set<string>();
+  public lastClickedLayerId: string | null = null;
   public activeSettingsLayerId: string | null = null;
   public editingLayerId: string | null = null;
   public editingFeatureId: string | null = null;
@@ -616,6 +623,27 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     return this.feicoes.filter((f) => this.selectedFeatureIds.has(f.id));
   }
 
+  public obterCamadasSelecionadas(): CamadaItem[] {
+    return this.camadas.filter((c) => this.selectedLayerIds.has(c.id));
+  }
+
+  public selecionarCamada(
+    camadaId: string,
+    acumular = false,
+    intervalo = false,
+    emitirEvento = false
+  ): void {
+    selecionarCamadaNoHost(this, camadaId, acumular, intervalo, emitirEvento);
+  }
+
+  public selecionarCamadas(ids: string[], emitirEvento = false): void {
+    selecionarCamadasNoHost(this, ids, emitirEvento);
+  }
+
+  public limparSelecaoCamadas(emitirEvento = false): void {
+    limparSelecaoCamadasNoHost(this, emitirEvento);
+  }
+
   public adicionarCamada(camada: CamadaItem): void {
     adicionarCamadaNoHost(this, camada);
   }
@@ -997,10 +1025,18 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     sincronizarSelecaoDOM(this, this.shadow);
   }
 
+  public sincronizarSelecaoCamadasDOM(): void {
+    sincronizarSelecaoCamadasDOM(this, this.shadow);
+  }
+
   // --- Auxiliares Internos ---
 
   public notificarMudancaSelecao(): void {
     emitirEventosSelecao(this);
+  }
+
+  public notificarMudancaSelecaoCamadas(): void {
+    emitirEventosSelecaoCamadas(this);
   }
 }
 

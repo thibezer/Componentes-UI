@@ -53,6 +53,8 @@ export interface CamadaItem {
   visible?: boolean;
   locked?: boolean;
   opacity?: number;
+  strokeWidth?: number;
+  dashArray?: string;
   order?: number;
   count?: number;
   description?: string;
@@ -113,6 +115,17 @@ export interface DetalheEventoOpacidadeCamada {
 export interface DetalheEventoCorCamada {
   camadaId: string;
   cor: string;
+}
+
+export interface DetalheEventoTracadoCamada {
+  camadaId: string;
+  strokeWidth: number;
+  dashArray: string;
+}
+
+export interface DetalheEventoSelecaoCamadas {
+  camadasIds: string[];
+  camadas: CamadaItem[];
 }
 
 export interface DetalheEventoRenomearCamada {

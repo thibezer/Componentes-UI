@@ -12,6 +12,8 @@ export interface CamadaPropsPersistidas {
   visible?: boolean;
   locked?: boolean;
   opacity?: number;
+  strokeWidth?: number;
+  dashArray?: string;
   color?: string;
   parentId?: string | null;
 }
@@ -74,6 +76,10 @@ function normalizarProps(v: unknown): CamadaPropsPersistidas | undefined {
   if (typeof v.opacity === 'number' && Number.isFinite(v.opacity) && v.opacity >= 0 && v.opacity <= 1) {
     props.opacity = v.opacity;
   }
+  if (typeof v.strokeWidth === 'number' && Number.isFinite(v.strokeWidth) && v.strokeWidth > 0 && v.strokeWidth <= 20) {
+    props.strokeWidth = v.strokeWidth;
+  }
+  if (typeof v.dashArray === 'string') props.dashArray = v.dashArray;
   if (typeof v.color === 'string') props.color = v.color;
   if (typeof v.parentId === 'string' || v.parentId === null) props.parentId = v.parentId;
   return props;
@@ -176,6 +182,8 @@ export function snapshotCamada(camada: CamadaItem): CamadaPropsPersistidas {
     visible: camada.visible !== false,
     locked: !!camada.locked,
     opacity: typeof camada.opacity === 'number' ? camada.opacity : 1,
+    strokeWidth: typeof camada.strokeWidth === 'number' && Number.isFinite(camada.strokeWidth) ? camada.strokeWidth : 2,
+    dashArray: typeof camada.dashArray === 'string' ? camada.dashArray : '',
     color: camada.color || '#00E08A',
     parentId: camada.parentId !== undefined ? camada.parentId : null
   };
@@ -212,6 +220,8 @@ export function reidratarCamadasComOverrides(
       if (typeof ov.visible === 'boolean' && !aplicacaoAlterou('visible')) camada.visible = ov.visible;
       if (typeof ov.locked === 'boolean' && !aplicacaoAlterou('locked')) camada.locked = ov.locked;
       if (typeof ov.opacity === 'number' && !aplicacaoAlterou('opacity')) camada.opacity = ov.opacity;
+      if (typeof ov.strokeWidth === 'number' && !aplicacaoAlterou('strokeWidth')) camada.strokeWidth = ov.strokeWidth;
+      if (typeof ov.dashArray === 'string' && !aplicacaoAlterou('dashArray')) camada.dashArray = ov.dashArray;
       if (typeof ov.color === 'string' && !aplicacaoAlterou('color')) camada.color = ov.color;
       if (ov.parentId !== undefined && !aplicacaoAlterou('parentId')) camada.parentId = ov.parentId;
     }
@@ -308,6 +318,8 @@ export function montarEstadoPersistido(entrada: EntradaMontagemEstado): EstadoPe
         visible: l.visible !== false,
         locked: !!l.locked,
         opacity: typeof l.opacity === 'number' ? l.opacity : 1,
+        strokeWidth: typeof l.strokeWidth === 'number' && Number.isFinite(l.strokeWidth) ? l.strokeWidth : 2,
+        dashArray: typeof l.dashArray === 'string' ? l.dashArray : '',
         color: l.color || '#00E08A',
         parentId: l.parentId !== undefined ? l.parentId : null,
         origem: entrada.origensCamadas?.get(l.id) ?? overrides[l.id]?.origem

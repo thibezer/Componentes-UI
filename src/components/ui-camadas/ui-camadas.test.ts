@@ -927,6 +927,156 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       expect(subFilha?.parentId).toBeNull();
     });
   });
+
+  describe('Seleção Múltipla de Camadas (Shift / Ctrl)', () => {
+    const camadasLista: CamadaItem[] = [
+      { id: 'c1', name: 'Camada 1', color: '#00E08A' },
+      { id: 'c2', name: 'Camada 2', color: '#FF7033' },
+      { id: 'c3', name: 'Camada 3', color: '#33B5FF' },
+      { id: 'c4', name: 'Camada 4', color: '#FFB86C' }
+    ];
+
+    it('deve acumular e alternar camadas com Ctrl+Click emitindo ui-camadas-selecionadas', () => {
+      painel.setAttribute('persistir', 'false');
+      painel.definirCamadas(camadasLista, []);
+      const shadow = painel.shadowRoot!;
+      const spy = vi.fn();
+      painel.addEventListener('ui-camadas-selecionadas', spy);
+
+      const row1 = shadow.querySelector('[data-layer-row="c1"]') as HTMLElement;
+      const row3 = shadow.querySelector('[data-layer-row="c3"]') as HTMLElement;
+
+      row1.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(Array.from(painel.selectedLayerIds)).toEqual(['c1']);
+      expect(row1.classList.contains('selected-row')).toBe(true);
+      expect(row1.getAttribute('aria-selected')).toBe('true');
+
+      row3.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      expect(Array.from(painel.selectedLayerIds)).toEqual(['c1', 'c3']);
+      expect(row3.classList.contains('selected-row')).toBe(true);
+
+      // Ctrl+Click novamente remove c1
+      row1.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      expect(Array.from(painel.selectedLayerIds)).toEqual(['c3']);
+      expect(row1.classList.contains('selected-row')).toBe(false);
+      expect(row1.getAttribute('aria-selected')).toBe('false');
+
+      const ultimoEvento = spy.mock.calls[spy.mock.calls.length - 1][0].detail;
+      expect(ultimoEvento.camadasIds).toEqual(['c3']);
+      expect(ultimoEvento.camadas.map((c: CamadaItem) => c.id)).toEqual(['c3']);
+    });
+
+    it('deve selecionar intervalo de camadas visíveis com Shift+Click', () => {
+      painel.setAttribute('persistir', 'false');
+      const camadasHierarquia: CamadaItem[] = [
+        { id: 'g1', name: 'Grupo 1', isGroup: true },
+        { id: 'sub1', name: 'Sub 1', parentId: 'g1' },
+        { id: 'c2', name: 'Camada 2' },
+        { id: 'c3', name: 'Camada 3' }
+      ];
+      painel.definirCamadas(camadasHierarquia, []);
+      const shadow = painel.shadowRoot!;
+
+      // Recolhe g1 para garantir que sub1 (oculta) não entra no intervalo
+      (shadow.querySelector('[data-layer-expand="g1"]') as HTMLElement).click();
+
+      const rowG1 = shadow.querySelector('[data-layer-row="g1"]') as HTMLElement;
+      const rowC3 = shadow.querySelector('[data-layer-row="c3"]') as HTMLElement;
+
+      rowG1.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      rowC3.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+
+      expect(Array.from(painel.selectedLayerIds)).toEqual(['g1', 'c2', 'c3']);
+      expect(painel.selectedLayerIds.has('sub1')).toBe(false);
+    });
+
+    it('deve limpar seleção de camadas com Escape e ao remover camada selecionada', () => {
+      painel.setAttribute('persistir', 'false');
+      painel.definirCamadas(camadasLista, []);
+      painel.selecionarCamadas(['c1', 'c2'], false);
+      expect(painel.obterCamadasSelecionadas().map((c) => c.id)).toEqual(['c1', 'c2']);
+
+      painel.removerCamada('c1');
+      expect(Array.from(painel.selectedLayerIds)).toEqual(['c2']);
+
+      painel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(painel.selectedLayerIds.size).toBe(0);
+    });
+  });
+
+  describe('Ajuste de Traçado Padrão da Camada', () => {
+    it('deve exibir e atualizar espessura e estilo do traço padrão emitindo ui-camada-tracado', () => {
+      painel.definirCamadas([{ id: 'l1', name: 'Vias', color: '#FF7033', strokeWidth: 3, dashArray: '6, 6' }], []);
+      const shadow = painel.shadowRoot!;
+
+      // Abre o drawer de configurações
+      (shadow.querySelector('[data-layer-settings="l1"]') as HTMLElement).click();
+
+      const badge = shadow.getElementById('badge-stroke-l1');
+      const previewLine = shadow.getElementById('preview-stroke-line-l1');
+      const slider = shadow.querySelector('[data-layer-stroke-width="l1"]') as HTMLInputElement;
+      const selectDash = shadow.querySelector('[data-layer-dash-select="l1"]') as HTMLSelectElement;
+
+      expect(badge?.textContent).toBe('3px');
+      expect(slider.value).toBe('3');
+      expect(selectDash.value).toBe('6, 6');
+      expect(previewLine?.getAttribute('stroke-width')).toBe('3');
+      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('6, 6');
+
+      const spy = vi.fn();
+      painel.addEventListener('ui-camada-tracado', spy);
+
+      slider.value = '4.5';
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(badge?.textContent).toBe('4.5px');
+      expect(previewLine?.getAttribute('stroke-width')).toBe('4.5');
+      expect(painel.camadas[0].strokeWidth).toBe(4.5);
+
+      selectDash.value = '2, 4';
+      selectDash.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('2, 4');
+      expect(painel.camadas[0].dashArray).toBe('2, 4');
+
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.mock.calls[1][0].detail).toEqual({
+        camadaId: 'l1',
+        strokeWidth: 4.5,
+        dashArray: '2, 4'
+      });
+    });
+
+    it('deve persistir e restaurar strokeWidth e dashArray quando persistir estiver ativo', () => {
+      const storageKey = 'teste-tracado-padrao';
+      localStorage.removeItem(`ui_camadas_estado_${storageKey}`);
+
+      const p1 = document.createElement('ui-camadas') as UICamadas;
+      p1.setAttribute('persistir', 'true');
+      p1.setAttribute('storage-key', storageKey);
+      document.body.appendChild(p1);
+      p1.definirCamadas([{ id: 'l1', name: 'Limites', color: '#00E08A' }], []);
+
+      (p1.shadowRoot!.querySelector('[data-layer-settings="l1"]') as HTMLElement).click();
+      const slider = p1.shadowRoot!.querySelector('[data-layer-stroke-width="l1"]') as HTMLInputElement;
+      const selectDash = p1.shadowRoot!.querySelector('[data-layer-dash-select="l1"]') as HTMLSelectElement;
+
+      slider.value = '5';
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+      selectDash.value = '8, 4, 2, 4';
+      selectDash.dispatchEvent(new Event('change', { bubbles: true }));
+      p1.remove();
+
+      const p2 = document.createElement('ui-camadas') as UICamadas;
+      p2.setAttribute('persistir', 'true');
+      p2.setAttribute('storage-key', storageKey);
+      document.body.appendChild(p2);
+      p2.definirCamadas([{ id: 'l1', name: 'Limites', color: '#00E08A' }], []);
+
+      expect(p2.camadas[0].strokeWidth).toBe(5);
+      expect(p2.camadas[0].dashArray).toBe('8, 4, 2, 4');
+      p2.remove();
+      localStorage.removeItem(`ui_camadas_estado_${storageKey}`);
+    });
+  });
 });
 
 

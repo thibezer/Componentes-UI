@@ -25,6 +25,17 @@ export function sincronizarCamadaAtivaDOM(host: CamadasHostCompleto, shadow: Sha
   });
 }
 
+export function sincronizarSelecaoCamadasDOM(host: CamadasHostCompleto, shadow: ShadowRoot): void {
+  const rows = shadow.querySelectorAll('[data-layer-row]');
+  rows.forEach((row) => {
+    const lid = row.getAttribute('data-layer-row');
+    const isSelected = lid ? host.selectedLayerIds.has(lid) : false;
+    row.classList.toggle('selected-row', isSelected);
+    alternarPart(row, 'camada-selecionada', isSelected);
+    row.setAttribute('aria-selected', String(isSelected));
+  });
+}
+
 export function sincronizarSelecaoDOM(host: CamadasHostCompleto, shadow: ShadowRoot): void {
   // 1. Atualizar linhas e targets de feições
   shadow.querySelectorAll('.ui-feat-row').forEach((row) => {

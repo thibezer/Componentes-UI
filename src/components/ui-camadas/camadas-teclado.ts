@@ -100,6 +100,12 @@ function aoPressionarEscape(host: CamadasHostCompleto, shadow: ShadowRoot, e: Ke
   if (host.selectedFeatureIds.size > 0) {
     e.preventDefault();
     host.limparSelecao(true);
+    return;
+  }
+
+  if (host.selectedLayerIds.size > 0) {
+    e.preventDefault();
+    host.limparSelecaoCamadas(true);
   }
 }
 
