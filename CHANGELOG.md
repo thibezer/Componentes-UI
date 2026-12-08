@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.43.0 — 2026-12-08
+
+> No app: `npm install @thibezer/ui-components-kit@2.43.0`.
+
+### Canvas CAD (`<ui-canvas-cad>`): ícones de vegetação para feições de ponto
+
+- **7 novos símbolos** em `estilo.icone`: `tree_round` (árvore de copa redonda), `tree_conifer`, `palm`, `shrub`, `flower`, `grass` e `hedge` (cerca-viva), além do `tree` já existente. Usam cor, tamanho e rotação da feição.
+
 ## 2.42.1 — 2026-12-07
 
 > No app: `npm install @thibezer/ui-components-kit@2.42.1`.

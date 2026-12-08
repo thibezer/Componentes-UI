@@ -15,7 +15,15 @@ export const ICONES_FEICAO: Record<string, string> = {
   tree: '<path d="M12 22 V14 M12 3 L5 14 H19 Z" />',
   warning: '<path d="M12 3 L22 20 H2 Z M12 9 V14 M12 17 V17.5" />',
   water: '<path d="M12 3 C12 3 5 11 5 15.5 A7 7 0 0 0 19 15.5 C19 11 12 3 12 3 Z" />',
-  boundary: '<path d="M12 2 L22 12 L12 22 L2 12 Z" />'
+  boundary: '<path d="M12 2 L22 12 L12 22 L2 12 Z" />',
+  // Vegetação (paisagismo): árvores, palmeira, arbusto, flor, grama e cerca-viva
+  tree_round: '<path d="M12 22 V14" /><circle cx="12" cy="9" r="6.5" />',
+  tree_conifer: '<path d="M12 22 V19 M12 2 L6.5 10 H9.5 L5 16 H8.5 L4 19 H20 L15.5 16 H19 L14.5 10 H17.5 Z" />',
+  palm: '<path d="M12 22 C12 17 12.5 13 12 10 M12 10 C9 5 5 6 3 10 M12 10 C15 5 19 6 21 10 M12 10 C10 4 7 3 5 3.5 M12 10 C14 4 17 3 19 3.5 M12 10 V4" />',
+  shrub: '<path d="M3 20 C2.5 14.5 6.5 12 9 13.5 C10 8.5 15 8.5 16 13.5 C18.5 12 21.5 14.5 21 20 Z" />',
+  flower: '<path d="M12 22 V12 M12 18 C8.5 18 7 15.5 7 15.5 C10 14.5 12 16 12 18 M12 17 C15 17 17 15 17 15 C14.5 14 12 15 12 17" /><circle cx="12" cy="7.5" r="4" /><circle cx="12" cy="7.5" r="1.4" />',
+  grass: '<path d="M4 21 L6.5 10 M9 21 L10.5 7 M13 21 L13.5 8.5 M17 21 L15.5 10 M20 21 L18 13" />',
+  hedge: '<rect x="2.5" y="8.5" width="19" height="11" rx="4.5" /><path d="M7 8.5 V6.5 M12 8.5 V5 M17 8.5 V6.5" />'
 };
 
 export function iconeSvg(f: Feicao, estiloCamada: LayerStyleDef, selecionada = false): L.DivIcon {
