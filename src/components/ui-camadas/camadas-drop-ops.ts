@@ -69,6 +69,90 @@ export function moverCamada(
   return { tipo: 'ordem', camada: movida, parentAnteriorId, novoParentId: movida.parentId };
 }
 
+/**
+ * Filtra `ids` mantendo apenas camadas existentes em `camadas`, sem duplicatas,
+ * removendo descendentes de outra camada já incluída (pois movem junto com o ancestral)
+ * e preservando a ordem relativa em `camadas`.
+ */
+export function filtrarRaizesCamadasSelecionadas(camadas: CamadaItem[], ids: readonly string[]): string[] {
+  if (!ids || ids.length === 0) return [];
+  const selecionadas = new Set(ids.filter((id) => typeof id === 'string' && id.length > 0));
+  if (selecionadas.size === 0) return [];
+
+  const raizes: string[] = [];
+  for (const camada of camadas) {
+    if (!selecionadas.has(camada.id)) continue;
+    let temAncestralSelecionado = false;
+    for (const outroId of selecionadas) {
+      if (outroId !== camada.id && ehDescendente(camadas, camada.id, outroId)) {
+        temAncestralSelecionado = true;
+        break;
+      }
+    }
+    if (!temAncestralSelecionado) raizes.push(camada.id);
+  }
+  return raizes;
+}
+
+/**
+ * Move várias camadas juntas (`movidasIds`) em relação a `alvoId`, mantendo a ordem relativa
+ * entre elas. Recusa se `alvoId` for uma das movidas ou descendente de qualquer uma delas.
+ */
+export function moverCamadas(
+  camadas: CamadaItem[],
+  movidasIds: readonly string[],
+  alvoId: string,
+  zona: ZonaDrop
+): ResultadoMoverCamada[] {
+  if (!alvoId || !movidasIds || movidasIds.length === 0) return [];
+  const raizes = filtrarRaizesCamadasSelecionadas(camadas, movidasIds);
+  if (raizes.length === 0) return [];
+
+  const alvo = camadas.find((l) => l.id === alvoId);
+  if (!alvo) return [];
+  const setMovidas = new Set(raizes);
+  if (setMovidas.has(alvoId)) return [];
+  for (const id of raizes) {
+    if (ehDescendente(camadas, alvoId, id)) return [];
+  }
+
+  if (raizes.length === 1) {
+    const unico = moverCamada(camadas, raizes[0], alvoId, zona);
+    return unico ? [unico] : [];
+  }
+
+  const resultados: ResultadoMoverCamada[] = [];
+  if (zona === 'dentro') {
+    for (const id of raizes) {
+      const movida = camadas.find((l) => l.id === id);
+      if (!movida) continue;
+      const parentAnteriorId = movida.parentId !== undefined ? movida.parentId : null;
+      movida.parentId = alvo.id;
+      resultados.push({ tipo: 'hierarquia', camada: movida, novoParentId: alvo.id, parentAnteriorId });
+    }
+    return resultados;
+  }
+
+  const bloco: CamadaItem[] = [];
+  for (let i = camadas.length - 1; i >= 0; i--) {
+    if (setMovidas.has(camadas[i].id)) {
+      bloco.unshift(camadas[i]);
+      camadas.splice(i, 1);
+    }
+  }
+  const destino = camadas.findIndex((l) => l.id === alvoId);
+  if (destino === -1) camadas.push(...bloco);
+  else camadas.splice(zona === 'acima' ? destino : destino + 1, 0, ...bloco);
+
+  const novoParentId = alvo.parentId ?? null;
+  for (const movida of bloco) {
+    const parentAnteriorId = movida.parentId !== undefined ? movida.parentId : null;
+    movida.parentId = novoParentId;
+    resultados.push({ tipo: 'ordem', camada: movida, parentAnteriorId, novoParentId });
+  }
+  return resultados;
+}
+
 /** Reordena apenas (sem aninhar), como no arraste por toque. Muta `camadas`; `false` se nada mudou. */
 export function reordenarCamada(camadas: CamadaItem[], movidaId: string, alvoId: string, acima: boolean): boolean {
   if (!movidaId || !alvoId || movidaId === alvoId) return false;
@@ -436,5 +520,92 @@ export function sincronizarOrdemFilhosAposMoverFeicao(
   if (camadaDestinoId && ordemFilhosPorPai.has(camadaDestinoId)) {
     const lista = ordemFilhosPorPai.get(camadaDestinoId)!;
     if (!lista.includes(chave)) lista.push(chave);
+  }
+}
+
+function inserirBlocoNaLista(lista: string[], chavesMovidas: string[], chaveAlvo: string, acima: boolean): void {
+  const movidasSet = new Set(chavesMovidas);
+  const semMovidas = lista.filter((c) => !movidasSet.has(c));
+  const idx = semMovidas.indexOf(chaveAlvo);
+  if (idx === -1) semMovidas.push(...chavesMovidas);
+  else semMovidas.splice(acima ? idx : idx + 1, 0, ...chavesMovidas);
+  lista.length = 0;
+  lista.push(...semMovidas);
+}
+
+/**
+ * Move várias camadas/subcamadas juntas para acima ou abaixo de uma feição (`alvoFeicaoId`),
+ * adotando o `layerId` da feição alvo como `parentId` e mantendo a ordem relativa entre elas.
+ */
+export function moverCamadasEmRelacaoAFeicao(
+  camadas: CamadaItem[],
+  feicoes: FeicaoItem[],
+  ordemFilhosPorPai: Map<string, string[]>,
+  movidasIds: readonly string[],
+  alvoFeicaoId: string,
+  acima: boolean
+): ResultadoMoverCamada[] {
+  if (!alvoFeicaoId || !movidasIds || movidasIds.length === 0) return [];
+  const raizes = filtrarRaizesCamadasSelecionadas(camadas, movidasIds);
+  if (raizes.length === 0) return [];
+
+  const alvoFeicao = feicoes.find((f) => f.id === alvoFeicaoId);
+  if (!alvoFeicao || !alvoFeicao.layerId) return [];
+  const novoParentId = alvoFeicao.layerId;
+  if (raizes.includes(novoParentId)) return [];
+  for (const id of raizes) {
+    if (ehDescendente(camadas, novoParentId, id)) return [];
+  }
+
+  const resultados: ResultadoMoverCamada[] = [];
+  for (const id of raizes) {
+    const movida = camadas.find((c) => c.id === id);
+    if (!movida) continue;
+    const parentAnteriorId = movida.parentId !== undefined ? movida.parentId : null;
+    if (parentAnteriorId && parentAnteriorId !== novoParentId) {
+      removerChaveDeOrdemFilhos(ordemFilhosPorPai, parentAnteriorId, chaveFilhoCamada(id));
+    }
+    movida.parentId = novoParentId;
+    resultados.push({
+      tipo: parentAnteriorId !== novoParentId ? 'hierarquia' : 'ordem',
+      camada: movida,
+      parentAnteriorId,
+      novoParentId
+    });
+  }
+
+  const lista = sincronizarListaFilhos(ordemFilhosPorPai, novoParentId, camadas, feicoes);
+  inserirBlocoNaLista(lista, raizes.map(chaveFilhoCamada), chaveFilhoFeicao(alvoFeicaoId), acima);
+  ordemFilhosPorPai.set(novoParentId, lista);
+  alinharSubcamadasEmCamadas(camadas, lista);
+  return resultados;
+}
+
+/** Mantém `ordemFilhosPorPai` coerente após `moverCamadas`. */
+export function sincronizarOrdemFilhosAposMoverCamadas(
+  camadas: CamadaItem[],
+  feicoes: FeicaoItem[],
+  ordemFilhosPorPai: Map<string, string[]>,
+  alvoId: string,
+  zona: ZonaDrop,
+  resultados: readonly ResultadoMoverCamada[]
+): void {
+  if (resultados.length === 0) return;
+  for (const r of resultados) {
+    const chave = chaveFilhoCamada(r.camada.id);
+    if (r.parentAnteriorId && (r.parentAnteriorId !== r.novoParentId || zona === 'dentro')) {
+      removerChaveDeOrdemFilhos(ordemFilhosPorPai, r.parentAnteriorId, chave);
+    }
+  }
+  const novoParentId = resultados[0].novoParentId;
+  if (zona !== 'dentro' && novoParentId && ordemFilhosPorPai.has(novoParentId)) {
+    const lista = sincronizarListaFilhos(ordemFilhosPorPai, novoParentId, camadas, feicoes);
+    inserirBlocoNaLista(
+      lista,
+      resultados.map((r) => chaveFilhoCamada(r.camada.id)),
+      chaveFilhoCamada(alvoId),
+      zona === 'acima'
+    );
+    ordemFilhosPorPai.set(novoParentId, lista);
   }
 }

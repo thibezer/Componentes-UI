@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   ehDescendente, zonaDeDropCamada, moverCamada, reordenarCamada, moverFeicaoParaCamada, reordenarFeicao,
-  mesclarFilhosOrdenados, moverCamadaEmRelacaoAFeicao, moverFeicaoEmRelacaoACamada
+  mesclarFilhosOrdenados, moverCamadaEmRelacaoAFeicao, moverFeicaoEmRelacaoACamada,
+  filtrarRaizesCamadasSelecionadas, moverCamadas, moverCamadasEmRelacaoAFeicao
 } from './camadas-drop-ops';
 import type { CamadaItem, FeicaoItem } from './tipos';
 
@@ -226,5 +227,44 @@ describe('ordenação mista de subcamadas e feições dentro de uma camada', () 
     expect(r).toMatchObject({ mudouDeCamada: true, camadaOrigemId: 'raiz', camadaDestinoId: 'p' });
     expect(f.find((x) => x.id === 'f1')!.layerId).toBe('p');
     expect(ordem.get('p')).toEqual(['F:f1', 'L:s1', 'F:f2']);
+  });
+});
+
+describe('movimentação em lote de camadas', () => {
+  it('filtrarRaizesCamadasSelecionadas preserva ordem da árvore e remove descendentes de outra selecionada', () => {
+    const c = [cam('a'), cam('a1', 'a'), cam('b'), cam('c')];
+    expect(filtrarRaizesCamadasSelecionadas(c, ['c', 'a1', 'a', 'inexistente'])).toEqual(['a', 'c']);
+  });
+
+  it('moverCamadas reordena várias camadas juntas mantendo a ordem relativa entre elas', () => {
+    const c = [cam('a'), cam('b'), cam('c'), cam('d')];
+    // Selecionadas em ordem inversa ('c', 'a'), movidas para depois de 'd'
+    const res = moverCamadas(c, ['c', 'a'], 'd', 'abaixo');
+    expect(res).toHaveLength(2);
+    expect(ids(c)).toEqual(['b', 'd', 'a', 'c']);
+  });
+
+  it('moverCamadas aninha várias camadas dentro de um grupo e recusa se alvo for uma delas ou descendente', () => {
+    const c = [cam('a'), cam('a1', 'a'), cam('b'), cam('g')];
+    expect(moverCamadas(c, ['a', 'b'], 'a1', 'dentro')).toEqual([]);
+    expect(moverCamadas(c, ['a', 'b'], 'b', 'acima')).toEqual([]);
+
+    const res = moverCamadas(c, ['a', 'b'], 'g', 'dentro');
+    expect(res).toHaveLength(2);
+    expect(c.find((x) => x.id === 'a')!.parentId).toBe('g');
+    expect(c.find((x) => x.id === 'b')!.parentId).toBe('g');
+    expect(c.find((x) => x.id === 'a1')!.parentId).toBe('a');
+  });
+
+  it('moverCamadasEmRelacaoAFeicao move várias camadas juntas para acima/abaixo de uma feição', () => {
+    const c = [cam('p'), cam('a'), cam('b')];
+    const f = [fei('f1', 'p'), fei('f2', 'p')];
+    const ordem = new Map<string, string[]>();
+
+    const res = moverCamadasEmRelacaoAFeicao(c, f, ordem, ['b', 'a'], 'f1', false);
+    expect(res).toHaveLength(2);
+    expect(c.find((x) => x.id === 'a')!.parentId).toBe('p');
+    expect(c.find((x) => x.id === 'b')!.parentId).toBe('p');
+    expect(ordem.get('p')).toEqual(['F:f1', 'L:a', 'L:b', 'F:f2']);
   });
 });

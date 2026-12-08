@@ -75,12 +75,16 @@ function ativarLinha(linha: HTMLElement, e: KeyboardEvent): void {
   );
 }
 
+const eventosEscapeTratados = new WeakSet<KeyboardEvent>();
+
 function aoPressionarEscape(host: CamadasHostCompleto, shadow: ShadowRoot, e: KeyboardEvent): void {
+  if (eventosEscapeTratados.has(e) || e.defaultPrevented) return;
   if (ehCampoDeTexto(e.composedPath()[0])) return;
 
   // Cancela confirmação pendente de exclusão do rodapé ou drawer (restaurando rótulo e limpando timer)
   const delBtn = shadow.querySelector('.confirming') as HTMLElement | null;
   if (delBtn) {
+    eventosEscapeTratados.add(e);
     e.preventDefault();
     delBtn.dispatchEvent(new Event('ui-cancelar-confirmacao'));
     delBtn.classList.remove('confirming');
@@ -88,6 +92,7 @@ function aoPressionarEscape(host: CamadasHostCompleto, shadow: ShadowRoot, e: Ke
   }
 
   if (host.activeSettingsLayerId) {
+    eventosEscapeTratados.add(e);
     e.preventDefault();
     const layerId = host.activeSettingsLayerId;
     host.activeSettingsLayerId = null;
@@ -98,12 +103,14 @@ function aoPressionarEscape(host: CamadasHostCompleto, shadow: ShadowRoot, e: Ke
   }
 
   if (host.selectedFeatureIds.size > 0) {
+    eventosEscapeTratados.add(e);
     e.preventDefault();
     host.limparSelecao(true);
     return;
   }
 
   if (host.selectedLayerIds.size > 0) {
+    eventosEscapeTratados.add(e);
     e.preventDefault();
     host.limparSelecaoCamadas(true);
   }
@@ -259,6 +266,12 @@ export function conectarTecladoEAcessibilidade(
   listeners.add(hostElement, 'keydown', (e: KeyboardEvent) => {
     if (e.key === 'Escape') aoPressionarEscape(host, shadow, e);
   });
+
+  if (typeof document !== 'undefined') {
+    listeners.add(document, 'keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Escape') aoPressionarEscape(host, shadow, e);
+    });
+  }
 
   listeners.add(corpo, 'keydown', (e: KeyboardEvent) => aoPressionarTeclaNoCorpo(host, corpo, shadow, e));
 

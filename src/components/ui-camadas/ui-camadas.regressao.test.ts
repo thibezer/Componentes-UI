@@ -2317,4 +2317,75 @@ describe('UICamadas - auditoria de melhorias, bugs e UX', () => {
     vi.advanceTimersByTime(150);
     expect(renderSpy).not.toHaveBeenCalled();
   });
+
+  it('Escape no document deseleciona uma ou várias camadas mesmo com foco fora do painel, mas respeita inputs e preventDefault', () => {
+    const el = criarPainel(
+      [
+        { id: 'c0', name: 'C0' },
+        { id: 'c1', name: 'C1' },
+        { id: 'c2', name: 'C2' }
+      ],
+      []
+    );
+    el.selecionarCamadas(['c0', 'c2'], false);
+    expect(Array.from(el.selectedLayerIds)).toEqual(['c0', 'c2']);
+
+    // Input fora do painel com foco: Escape não deve limpar seleção do painel
+    const inputExterno = document.createElement('input');
+    document.body.appendChild(inputExterno);
+    inputExterno.focus();
+    inputExterno.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    expect(Array.from(el.selectedLayerIds)).toEqual(['c0', 'c2']);
+    inputExterno.remove();
+
+    // Escape no document (ex: foco no body/canvas) limpa seleção de camadas
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(el.selectedLayerIds.size).toBe(0);
+
+    // Uma única camada selecionada também é limpa com Escape no document
+    el.selecionarCamadas(['c1'], false);
+    expect(Array.from(el.selectedLayerIds)).toEqual(['c1']);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(el.selectedLayerIds.size).toBe(0);
+  });
+
+  it('arrastar uma camada dentre várias selecionadas move todas juntas mantendo a ordem relativa (drag HTML5 e toque)', () => {
+    const el = criarPainel(
+      [
+        { id: 'c0', name: 'C0' },
+        { id: 'c1', name: 'C1' },
+        { id: 'c2', name: 'C2' },
+        { id: 'c3', name: 'C3' }
+      ],
+      []
+    );
+    el.selecionarCamadas(['c2', 'c0'], false);
+
+    const row0 = q(el, '[data-layer-row="c0"]');
+    const row2 = q(el, '[data-layer-row="c2"]');
+    const row3 = q(el, '[data-layer-row="c3"]');
+
+    // Drag HTML5 iniciado em c2 deve mover c0 e c2 juntas para baixo de c3
+    row2.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    expect(row0.classList.contains('dragging')).toBe(true);
+    expect(row2.classList.contains('dragging')).toBe(true);
+
+    vi.spyOn(row3, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      height: 40,
+      bottom: 40,
+      left: 0,
+      right: 100,
+      width: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    });
+    const dragOver = new Event('dragover', { bubbles: true, cancelable: true }) as unknown as DragEvent;
+    Object.defineProperty(dragOver, 'clientY', { value: 38 });
+    row3.dispatchEvent(dragOver);
+    row3.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    expect(el.camadas.map((c) => c.id)).toEqual(['c1', 'c3', 'c0', 'c2']);
+  });
 });

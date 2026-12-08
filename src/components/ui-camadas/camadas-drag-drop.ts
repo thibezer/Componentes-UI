@@ -11,20 +11,23 @@ import { idsCamadasTravadas } from './camadas-hierarquia';
 import {
   ehDescendente,
   zonaDeDropCamada,
-  moverCamada,
-  moverCamadaEmRelacaoAFeicao,
+  filtrarRaizesCamadasSelecionadas,
+  moverCamadas,
+  moverCamadasEmRelacaoAFeicao,
   moverFeicaoParaCamada,
   moverFeicaoEmRelacaoACamada,
   reordenarFeicao,
-  sincronizarOrdemFilhosAposMoverCamada,
+  sincronizarOrdemFilhosAposMoverCamadas,
   sincronizarOrdemFilhosAposReordenarFeicao,
   sincronizarOrdemFilhosAposMoverFeicao,
+  type ResultadoMoverCamada,
   type ZonaDrop
 } from './camadas-drop-ops';
 
 export interface UICamadasHost {
   camadas: CamadaItem[];
   feicoes: FeicaoItem[];
+  selectedLayerIds?: ReadonlySet<string>;
   editingLayerId: string | null;
   editingFeatureId: string | null;
   /** Camadas expandidas; ao aninhar uma camada, o pai se expande. */
@@ -47,9 +50,15 @@ export class CamadasDragDropManager {
    * Arraste HTML5 em andamento. Fica no gerenciador (e não numa closure de `bindDragAndDrop`) para que linhas
    * ligadas depois, na atualização incremental, enxerguem o arraste iniciado numa linha mais antiga.
    */
-  private arraste: { tipo: 'layer' | 'feature' | null; camadaId: string | null; feicaoId: string | null } = {
+  private arraste: {
+    tipo: 'layer' | 'feature' | null;
+    camadaId: string | null;
+    camadaIds: string[];
+    feicaoId: string | null;
+  } = {
     tipo: null,
     camadaId: null,
+    camadaIds: [],
     feicaoId: null
   };
 
@@ -111,9 +120,48 @@ export class CamadasDragDropManager {
     return !!alvo.closest('input, button, select') || !!this.host.editingLayerId || !!this.host.editingFeatureId;
   }
 
+  /** Se a camada arrastada faz parte de uma seleção múltipla, move todas as raízes selecionadas juntas. */
+  private resolverCamadasArrastadas(camadaId: string): string[] {
+    const sel = this.host.selectedLayerIds;
+    if (sel && sel.size > 1 && sel.has(camadaId)) {
+      const raizes = filtrarRaizesCamadasSelecionadas(this.host.camadas, Array.from(sel));
+      if (raizes.length > 0) return raizes;
+    }
+    return [camadaId];
+  }
+
+  private marcarLinhasArrastadas(ids: readonly string[]): void {
+    const setIds = new Set(ids);
+    this.shadow.querySelectorAll('.ui-layer-row').forEach((el) => {
+      const id = el.getAttribute('data-layer-id');
+      if (id && setIds.has(id)) el.classList.add('dragging');
+    });
+  }
+
+  private camadaAlvoInvalida(alvoCamadaId: string, movidasIds: readonly string[]): boolean {
+    if (movidasIds.includes(alvoCamadaId)) return true;
+    return movidasIds.some((id) => ehDescendente(this.host.camadas, alvoCamadaId, id));
+  }
+
+  private emitirEventosHierarquia(resultados: readonly ResultadoMoverCamada[], expandirHierarquia = true): void {
+    for (const r of resultados) {
+      if (r.tipo === 'hierarquia' && expandirHierarquia && r.novoParentId) {
+        this.host.expandedLayers?.add(r.novoParentId);
+      }
+      if (r.tipo === 'hierarquia' || r.parentAnteriorId !== r.novoParentId) {
+        this.host.dispararEvento('ui-camada-mover-hierarquia', {
+          camadaId: r.camada.id,
+          novoParentId: r.novoParentId,
+          parentAnteriorId: r.parentAnteriorId,
+          camada: r.camada
+        });
+      }
+    }
+  }
+
   /** Render completo: zera o arraste e liga camadas e feições do painel todo. */
   public bindDragAndDrop(): void {
-    this.arraste = { tipo: null, camadaId: null, feicaoId: null };
+    this.arraste = { tipo: null, camadaId: null, camadaIds: [], feicaoId: null };
     this.vincularArrasteCamadas(this.shadow);
     this.vincularArrasteFeicoes(this.shadow);
   }
@@ -138,13 +186,15 @@ export class CamadasDragDropManager {
           de.preventDefault();
           return;
         }
+        const ids = this.resolverCamadasArrastadas(camadaId);
         this.arraste.tipo = 'layer';
         this.arraste.camadaId = camadaId;
+        this.arraste.camadaIds = ids;
         if (de.dataTransfer) {
-          de.dataTransfer.setData('text/plain', JSON.stringify({ type: 'layer', id: camadaId }));
+          de.dataTransfer.setData('text/plain', JSON.stringify({ type: 'layer', id: camadaId, ids }));
           de.dataTransfer.effectAllowed = 'move';
         }
-        linha.classList.add('dragging');
+        this.marcarLinhasArrastadas(ids);
       });
 
       linha.addEventListener('dragover', (e: Event) => {
@@ -154,10 +204,7 @@ export class CamadasDragDropManager {
         if (de.dataTransfer) de.dataTransfer.dropEffect = 'move';
 
         if (this.arraste.tipo === 'layer') {
-          if (
-            this.arraste.camadaId === camadaId ||
-            (this.arraste.camadaId && ehDescendente(this.host.camadas, camadaId, this.arraste.camadaId))
-          ) {
+          if (this.camadaAlvoInvalida(camadaId, this.arraste.camadaIds)) {
             return;
           }
           const rect = linha.getBoundingClientRect();
@@ -196,38 +243,23 @@ export class CamadasDragDropManager {
         this.limparClassesDeArraste();
 
         if (this.arraste.tipo === 'layer') {
-          if (!this.arraste.camadaId || this.arraste.camadaId === camadaId) return;
-          if (!this.host.camadas.some((l) => l.id === this.arraste.camadaId) || !this.host.camadas.some((l) => l.id === camadaId)) return;
+          const movidasIds = this.arraste.camadaIds;
+          if (movidasIds.length === 0 || this.camadaAlvoInvalida(camadaId, movidasIds)) return;
+          if (!this.host.camadas.some((l) => l.id === camadaId)) return;
 
-          const resultado = moverCamada(this.host.camadas, this.arraste.camadaId, camadaId, zona);
-          if (resultado && this.host.ordemFilhosPorPai) {
-            sincronizarOrdemFilhosAposMoverCamada(
+          const resultados = moverCamadas(this.host.camadas, movidasIds, camadaId, zona);
+          if (resultados.length === 0) return;
+          if (this.host.ordemFilhosPorPai) {
+            sincronizarOrdemFilhosAposMoverCamadas(
               this.host.camadas,
               this.host.feicoes,
               this.host.ordemFilhosPorPai,
-              this.arraste.camadaId,
               camadaId,
               zona,
-              resultado.parentAnteriorId,
-              resultado.novoParentId
+              resultados
             );
           }
-          if (resultado?.tipo === 'hierarquia') {
-            this.host.expandedLayers?.add(resultado.novoParentId);
-            this.host.dispararEvento('ui-camada-mover-hierarquia', {
-              camadaId: resultado.camada.id,
-              novoParentId: resultado.novoParentId,
-              parentAnteriorId: resultado.parentAnteriorId,
-              camada: resultado.camada
-            });
-          } else if (resultado && resultado.parentAnteriorId !== resultado.novoParentId) {
-            this.host.dispararEvento('ui-camada-mover-hierarquia', {
-              camadaId: resultado.camada.id,
-              novoParentId: resultado.novoParentId,
-              parentAnteriorId: resultado.parentAnteriorId,
-              camada: resultado.camada
-            });
-          }
+          this.emitirEventosHierarquia(resultados);
           this.aposReordenarCamadas();
         } else if (this.arraste.tipo === 'feature') {
           if (!this.arraste.feicaoId) return;
@@ -271,6 +303,7 @@ export class CamadasDragDropManager {
       linha.addEventListener('dragend', () => {
         this.arraste.tipo = null;
         this.arraste.camadaId = null;
+        this.arraste.camadaIds = [];
         this.arraste.feicaoId = null;
         this.limparClassesDeArraste();
       });
@@ -305,10 +338,9 @@ export class CamadasDragDropManager {
         const ehFeicaoValida = this.arraste.tipo === 'feature' && this.arraste.feicaoId !== feicaoId;
         const ehCamadaValida =
           this.arraste.tipo === 'layer' &&
-          !!this.arraste.camadaId &&
+          this.arraste.camadaIds.length > 0 &&
           !!camadaDaFeicaoId &&
-          this.arraste.camadaId !== camadaDaFeicaoId &&
-          !ehDescendente(this.host.camadas, camadaDaFeicaoId, this.arraste.camadaId);
+          !this.camadaAlvoInvalida(camadaDaFeicaoId, this.arraste.camadaIds);
         if (!ehFeicaoValida && !ehCamadaValida) return;
 
         de.preventDefault();
@@ -363,29 +395,21 @@ export class CamadasDragDropManager {
           this.host.salvarLembrancaEstado?.();
           this.host.solicitarRenderizacao();
         } else if (this.arraste.tipo === 'layer') {
-          if (!this.arraste.camadaId || !camadaDaFeicaoId || !this.host.ordemFilhosPorPai) return;
+          if (this.arraste.camadaIds.length === 0 || !camadaDaFeicaoId || !this.host.ordemFilhosPorPai) return;
           de.preventDefault();
           de.stopPropagation();
           this.limparClassesDeArraste();
 
-          const resultado = moverCamadaEmRelacaoAFeicao(
+          const resultados = moverCamadasEmRelacaoAFeicao(
             this.host.camadas,
             this.host.feicoes,
             this.host.ordemFilhosPorPai,
-            this.arraste.camadaId,
+            this.arraste.camadaIds,
             feicaoId,
             acima
           );
-          if (!resultado) return;
-          if (resultado.parentAnteriorId !== resultado.novoParentId && resultado.novoParentId) {
-            this.host.expandedLayers?.add(resultado.novoParentId);
-            this.host.dispararEvento('ui-camada-mover-hierarquia', {
-              camadaId: resultado.camada.id,
-              novoParentId: resultado.novoParentId,
-              parentAnteriorId: resultado.parentAnteriorId,
-              camada: resultado.camada
-            });
-          }
+          if (resultados.length === 0) return;
+          this.emitirEventosHierarquia(resultados);
           this.aposReordenarCamadas();
         }
       });
@@ -395,6 +419,7 @@ export class CamadasDragDropManager {
         this.arraste.tipo = null;
         this.arraste.feicaoId = null;
         this.arraste.camadaId = null;
+        this.arraste.camadaIds = [];
         this.limparClassesDeArraste();
       });
     });
@@ -420,12 +445,13 @@ export class CamadasDragDropManager {
         if (this.host.editingLayerId || this.host.editingFeatureId) return;
 
         this.cancelarToque?.();
+        const movidasIds = this.resolverCamadasArrastadas(camadaId);
         let linhaAlvo: HTMLElement | null = null;
         let zonaAtual: ZonaDrop = 'abaixo';
 
         const aoMover = (me: PointerEvent): void => {
           me.preventDefault();
-          linhaOrigem.classList.add('dragging');
+          this.marcarLinhasArrastadas(movidasIds);
 
           const sob = this.shadow.elementFromPoint(me.clientX, me.clientY) as HTMLElement | null;
           const alvo = sob ? (sob.closest('.ui-layer-row, .ui-feat-row') as HTMLElement | null) : null;
@@ -438,7 +464,7 @@ export class CamadasDragDropManager {
             const ehFeicao = alvo.classList.contains('ui-feat-row');
             if (ehFeicao) {
               const camadaAlvo = alvo.getAttribute('data-feat-layer');
-              if (!camadaAlvo || camadaAlvo === camadaId || ehDescendente(this.host.camadas, camadaAlvo, camadaId)) {
+              if (!camadaAlvo || this.camadaAlvoInvalida(camadaAlvo, movidasIds)) {
                 linhaAlvo = null;
                 return;
               }
@@ -451,7 +477,7 @@ export class CamadasDragDropManager {
               alvo.classList.remove('drop-into');
             } else {
               const alvoCamadaId = alvo.getAttribute('data-layer-id');
-              if (alvoCamadaId && ehDescendente(this.host.camadas, alvoCamadaId, camadaId)) {
+              if (alvoCamadaId && this.camadaAlvoInvalida(alvoCamadaId, movidasIds)) {
                 linhaAlvo = null;
                 return;
               }
@@ -486,59 +512,34 @@ export class CamadasDragDropManager {
           this.limparClassesDeArraste();
 
           if (alvoFeicaoId && this.host.ordemFilhosPorPai) {
-            const resultado = moverCamadaEmRelacaoAFeicao(
+            const resultados = moverCamadasEmRelacaoAFeicao(
               this.host.camadas,
               this.host.feicoes,
               this.host.ordemFilhosPorPai,
-              camadaId,
+              movidasIds,
               alvoFeicaoId,
               zonaAtual === 'acima'
             );
-            if (!resultado) return;
-            if (resultado.parentAnteriorId !== resultado.novoParentId && resultado.novoParentId) {
-              this.host.expandedLayers?.add(resultado.novoParentId);
-              this.host.dispararEvento('ui-camada-mover-hierarquia', {
-                camadaId: resultado.camada.id,
-                novoParentId: resultado.novoParentId,
-                parentAnteriorId: resultado.parentAnteriorId,
-                camada: resultado.camada
-              });
-            }
+            if (resultados.length === 0) return;
+            this.emitirEventosHierarquia(resultados);
             this.aposReordenarCamadas();
             return;
           }
 
-          if (!alvoCamadaId || alvoCamadaId === camadaId) return;
-          const resultado = moverCamada(this.host.camadas, camadaId, alvoCamadaId, zonaAtual);
-          if (!resultado) return;
+          if (!alvoCamadaId || this.camadaAlvoInvalida(alvoCamadaId, movidasIds)) return;
+          const resultados = moverCamadas(this.host.camadas, movidasIds, alvoCamadaId, zonaAtual);
+          if (resultados.length === 0) return;
           if (this.host.ordemFilhosPorPai) {
-            sincronizarOrdemFilhosAposMoverCamada(
+            sincronizarOrdemFilhosAposMoverCamadas(
               this.host.camadas,
               this.host.feicoes,
               this.host.ordemFilhosPorPai,
-              camadaId,
               alvoCamadaId,
               zonaAtual,
-              resultado.parentAnteriorId,
-              resultado.novoParentId
+              resultados
             );
           }
-          if (resultado.tipo === 'hierarquia') {
-            this.host.expandedLayers?.add(resultado.novoParentId);
-            this.host.dispararEvento('ui-camada-mover-hierarquia', {
-              camadaId: resultado.camada.id,
-              novoParentId: resultado.novoParentId,
-              parentAnteriorId: resultado.parentAnteriorId,
-              camada: resultado.camada
-            });
-          } else if (resultado.parentAnteriorId !== resultado.novoParentId) {
-            this.host.dispararEvento('ui-camada-mover-hierarquia', {
-              camadaId: resultado.camada.id,
-              novoParentId: resultado.novoParentId,
-              parentAnteriorId: resultado.parentAnteriorId,
-              camada: resultado.camada
-            });
-          }
+          this.emitirEventosHierarquia(resultados);
           this.aposReordenarCamadas();
         };
 
