@@ -883,36 +883,6 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       expect(children.style.display).toBe('none');
     });
 
-    it('deve emitir ui-camada-mover-hierarquia ao alterar grupo pai pelo drawer', () => {
-      const camadas: CamadaItem[] = [
-        { id: 'grupo-1', name: 'Grupo A', isGroup: true },
-        { id: 'camada-1', name: 'Camada 1' }
-      ];
-
-      painel.definirCamadas(camadas, []);
-      const shadow = painel.shadowRoot!;
-
-      // Abre drawer da camada 1
-      const btnSettings = shadow.querySelector('[data-layer-settings="camada-1"]') as HTMLElement;
-      btnSettings.click();
-
-      const spy = vi.fn();
-      painel.addEventListener('ui-camada-mover-hierarquia', spy);
-
-      const parentSelect = shadow.querySelector('[data-layer-parent-select="camada-1"]') as HTMLSelectElement;
-      expect(parentSelect).toBeTruthy();
-
-      parentSelect.value = 'grupo-1';
-      parentSelect.dispatchEvent(new Event('change'));
-
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.mock.calls[0][0].detail.camadaId).toBe('camada-1');
-      expect(spy.mock.calls[0][0].detail.novoParentId).toBe('grupo-1');
-
-      const camadaAtualizada = painel.camadas.find((c) => c.id === 'camada-1');
-      expect(camadaAtualizada?.parentId).toBe('grupo-1');
-    });
-
     it('deve promover subcamadas para o nível raiz ao excluir uma camada pai', () => {
       const camadas: CamadaItem[] = [
         { id: 'grupo-pai', name: 'Grupo Pai', isGroup: true },
@@ -1022,7 +992,8 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       expect(slider.value).toBe('3');
       expect(selectDash.value).toBe('6, 6');
       expect(previewLine?.getAttribute('stroke-width')).toBe('3');
-      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('6, 6');
+      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('8, 6');
+      expect(previewLine?.getAttribute('stroke-linecap')).toBe('butt');
 
       const spy = vi.fn();
       painel.addEventListener('ui-camada-tracado', spy);
@@ -1031,11 +1002,13 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       slider.dispatchEvent(new Event('input', { bubbles: true }));
       expect(badge?.textContent).toBe('4.5px');
       expect(previewLine?.getAttribute('stroke-width')).toBe('4.5');
+      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('10, 7');
       expect(painel.camadas[0].strokeWidth).toBe(4.5);
 
       selectDash.value = '2, 4';
       selectDash.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('2, 4');
+      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('0.01, 10');
+      expect(previewLine?.getAttribute('stroke-linecap')).toBe('round');
       expect(painel.camadas[0].dashArray).toBe('2, 4');
 
       expect(spy).toHaveBeenCalledTimes(2);

@@ -9,7 +9,7 @@ import { ICONES } from './camadas-icones';
 import { sanitizarCorCss, buscarPorAtributo, definirRotuloControle } from './camadas-utils';
 import { renderizarThumbGeometria } from './camadas-thumb';
 import { obterFeicoesVisiveisNoEscopo } from './camadas-selecao';
-import { ehDescendente } from './camadas-drop-ops';
+import { calcularEstiloPreviewTracado } from './camadas-arvore-renderer';
 import { sincronizarHerancaDOM } from './camadas-sincronizacao-dom';
 import { abrirSeletorCor } from '../ui-cores/ui-seletor-cor';
 
@@ -320,8 +320,10 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
 
     const previewLine = shadow.getElementById(`preview-stroke-line-${layerId}`);
     if (previewLine) {
+      const estiloPreview = calcularEstiloPreviewTracado(dashArrayAtual, strokeWidthAtual);
       previewLine.setAttribute('stroke-width', String(strokeWidthAtual));
-      previewLine.setAttribute('stroke-dasharray', dashArrayAtual);
+      previewLine.setAttribute('stroke-dasharray', estiloPreview.dasharray);
+      previewLine.setAttribute('stroke-linecap', estiloPreview.linecap);
     }
 
     if (persistirAgora) host.salvarLembrancaEstado();
@@ -400,33 +402,6 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
         });
         host.removerCamada(layerId);
         if (host.selectedFeatureIds.size !== selecionadasAntes) host.notificarMudancaSelecao();
-      }
-    });
-  });
-
-  // Mudar grupo pai da camada no drawer de configurações
-  shadow.querySelectorAll('[data-layer-parent-select]').forEach((sel) => {
-    sel.addEventListener('change', (e) => {
-      const selectEl = e.target as HTMLSelectElement;
-      const layerId = selectEl.getAttribute('data-layer-parent-select');
-      const novoParentId = selectEl.value || null;
-      const layer = host.camadas.find((l) => l.id === layerId);
-      if (layer) {
-        if (novoParentId && (novoParentId === layer.id || ehDescendente(host.camadas, novoParentId, layer.id))) {
-          selectEl.value = layer.parentId || '';
-          return;
-        }
-        const parentAnteriorId = layer.parentId ?? null;
-        layer.parentId = novoParentId;
-        if (novoParentId) host.expandedLayers.add(novoParentId);
-        host.salvarLembrancaEstado();
-        host.dispararEvento('ui-camada-mover-hierarquia', {
-          camadaId: layer.id,
-          novoParentId,
-          parentAnteriorId,
-          camada: layer
-        });
-        host.solicitarRenderizacao();
       }
     });
   });

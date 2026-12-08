@@ -20,7 +20,6 @@ import {
 import {
   construirHierarquiaCamadas,
   calcularEstadoHerdado,
-  obterIdsSubarvoreCamada,
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
 import { filtrarCamadasPorBusca, indexarMetricasEscopo, LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
@@ -56,6 +55,35 @@ export interface ParametrosRenderArvore {
 
 export { escapeHtml, renderizarThumbGeometria, construirHierarquiaCamadas };
 export type { CamadaNodoHierarquico };
+
+/**
+ * Calcula `stroke-dasharray` e `stroke-linecap` para a prévia SVG do traçado padrão,
+ * escalando os intervalos conforme a espessura para que pontos e traços nunca se fundam.
+ */
+export function calcularEstiloPreviewTracado(
+  dashArray: string,
+  strokeWidth: number
+): { dasharray: string; linecap: 'round' | 'butt' } {
+  const dash = (dashArray || '').trim();
+  const w = Number.isFinite(strokeWidth) ? Math.max(0.5, strokeWidth) : 2;
+  if (!dash) return { dasharray: '', linecap: 'round' };
+  if (dash === '2, 4') {
+    const gap = Math.max(5, Math.round(w * 2.2));
+    return { dasharray: `0.01, ${gap}`, linecap: 'round' };
+  }
+  if (dash === '6, 6') {
+    const traco = Math.max(8, Math.round(w * 2.2));
+    const gap = Math.max(6, Math.round(w * 1.6));
+    return { dasharray: `${traco}, ${gap}`, linecap: 'butt' };
+  }
+  if (dash === '8, 4, 2, 4') {
+    const traco = Math.max(10, Math.round(w * 2.6));
+    const gap = Math.max(5, Math.round(w * 1.4));
+    const ponto = Math.max(2, Math.round(w * 0.6));
+    return { dasharray: `${traco}, ${gap}, ${ponto}, ${gap}`, linecap: 'butt' };
+  }
+  return { dasharray: dash, linecap: 'butt' };
+}
 
 export function renderizarArvoreCamadas(params: ParametrosRenderArvore): string {
   return renderizarArvoreComPlano(params).html;
@@ -241,22 +269,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     const currentDashArray = typeof layer.dashArray === 'string' ? layer.dashArray.trim() : '';
     const presetsDash = ['', '6, 6', '2, 4', '8, 4, 2, 4'];
     const dashPersonalizado = currentDashArray !== '' && !presetsDash.includes(currentDashArray);
-
-    // Opções de outras camadas para selecionar grupo pai no drawer (exclui a si mesma e seus descendentes)
-    const opcoesOutrosPais = isSettingsOpen
-      ? (() => {
-          const descendentes = obterIdsSubarvoreCamada(camadas, layer.id);
-          return camadas
-            .filter((l) => !descendentes.has(l.id))
-            .map(
-              (l) =>
-                `<option value="${escapeHtml(l.id)}" ${layer.parentId === l.id ? 'selected' : ''}>${
-                  l.isGroup ? '📁 ' : ''
-                }${escapeHtml(l.name)}</option>`
-            )
-            .join('');
-        })()
-      : '';
+    const previewTracado = calcularEstiloPreviewTracado(currentDashArray, currentStrokeWidth);
 
     const settingsDrawerHtml = isSettingsOpen
       ? `
@@ -306,8 +319,8 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
             </div>
             <div class="ui-drawer-stroke-controls">
               <div class="ui-drawer-stroke-preview" title="Prévia do traçado padrão">
-                <svg viewBox="0 0 120 12" width="100%" height="12" preserveAspectRatio="none" aria-hidden="true">
-                  <line id="preview-stroke-line-${safeId}" x1="2" y1="6" x2="118" y2="6" stroke="${safeColor}" stroke-width="${currentStrokeWidth}" stroke-dasharray="${escapeHtml(currentDashArray)}" stroke-linecap="round" />
+                <svg viewBox="0 0 260 14" width="100%" height="14" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <line id="preview-stroke-line-${safeId}" x1="4" y1="7" x2="256" y2="7" stroke="${safeColor}" stroke-width="${currentStrokeWidth}" stroke-dasharray="${escapeHtml(previewTracado.dasharray)}" stroke-linecap="${previewTracado.linecap}" />
                 </svg>
               </div>
               <div class="ui-drawer-stroke-inputs">
@@ -320,19 +333,6 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
                   ${dashPersonalizado ? `<option value="${escapeHtml(currentDashArray)}" selected>Personalizado (${escapeHtml(currentDashArray)})</option>` : ''}
                 </ui-lista-flutuante>
               </div>
-            </div>
-          </div>
-
-          <!-- Hierarquia / Grupo Pai -->
-          <div class="ui-drawer-row">
-            <div class="ui-drawer-row-label">
-              <span>Grupo Pai</span>
-            </div>
-            <div class="ui-drawer-select-wrapper">
-              <ui-lista-flutuante class="ui-drawer-lista ui-drawer-select-full" data-layer-parent-select="${safeId}" value="${escapeHtml(layer.parentId || '')}" aria-label="Grupo pai da camada">
-                <option value="">(Nenhum — Raiz)</option>
-                ${opcoesOutrosPais}
-              </ui-lista-flutuante>
             </div>
           </div>
         </div>

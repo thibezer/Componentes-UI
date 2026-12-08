@@ -799,87 +799,6 @@ describe('UICamadas - regressões', () => {
       expect(idsRenderizados.sort()).toEqual(['a', 'b', 'c']);
     });
 
-    it('mover subcamada originada de children não duplica a camada no grupo antigo', () => {
-      const aninhadas: CamadaItem[] = [
-        {
-          id: 'g1',
-          name: 'Grupo 1',
-          isGroup: true,
-          children: [{ id: 'sub1', name: 'Subcamada 1' }]
-        },
-        { id: 'g2', name: 'Grupo 2', isGroup: true }
-      ];
-      const el = criarPainel(aninhadas, []);
-      q(el, '[data-layer-settings="sub1"]').click();
-      const select = q<HTMLSelectElement>(el, '[data-layer-parent-select="sub1"]');
-      select.value = 'g2';
-      select.dispatchEvent(new Event('change'));
-
-      const ocorrencias = sr(el).querySelectorAll('[data-layer-row="sub1"]');
-      expect(ocorrencias.length).toBe(1);
-    });
-
-    it('o select de grupo pai no drawer oculta os próprios descendentes e recusa ciclos', () => {
-      const camadas: CamadaItem[] = [
-        { id: 'g1', name: 'Grupo Pai', isGroup: true },
-        { id: 'sub1', name: 'Sub 1', parentId: 'g1' },
-        { id: 'neta1', name: 'Neta 1', parentId: 'sub1' },
-        { id: 'outra', name: 'Outra Raiz' }
-      ];
-      const el = criarPainel(camadas, []);
-      q(el, '[data-layer-settings="g1"]').click();
-      const select = q<HTMLSelectElement>(el, '[data-layer-parent-select="g1"]');
-      const valoresOpcoes = Array.from(select.options).map((o) => o.value);
-
-      expect(valoresOpcoes).toContain('');
-      expect(valoresOpcoes).toContain('outra');
-      expect(valoresOpcoes).not.toContain('g1');
-      expect(valoresOpcoes).not.toContain('sub1');
-      expect(valoresOpcoes).not.toContain('neta1');
-    });
-
-    it('ui-camada-mover-hierarquia informa parentAnteriorId e persiste parentId no storage', () => {
-      const el = document.createElement('ui-camadas') as UICamadas;
-      el.setAttribute('storage-key', 'teste-parent-persist');
-      document.body.appendChild(el);
-      el.definirCamadas(
-        [
-          { id: 'g1', name: 'Grupo 1', isGroup: true },
-          { id: 'c1', name: 'Camada 1', parentId: null }
-        ],
-        []
-      );
-
-      const spy = vi.fn();
-      el.addEventListener('ui-camada-mover-hierarquia', (e) => spy((e as CustomEvent).detail));
-
-      q(el, '[data-layer-settings="c1"]').click();
-      const select = q<HTMLSelectElement>(el, '[data-layer-parent-select="c1"]');
-      select.value = 'g1';
-      select.dispatchEvent(new Event('change'));
-
-      expect(spy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          camadaId: 'c1',
-          novoParentId: 'g1',
-          parentAnteriorId: null
-        })
-      );
-
-      // Nova sessão deve lembrar o parentId alterado pelo usuário
-      const el2 = document.createElement('ui-camadas') as UICamadas;
-      el2.setAttribute('storage-key', 'teste-parent-persist');
-      document.body.appendChild(el2);
-      el2.definirCamadas(
-        [
-          { id: 'g1', name: 'Grupo 1', isGroup: true },
-          { id: 'c1', name: 'Camada 1', parentId: null }
-        ],
-        []
-      );
-      expect(el2.obterCamada('c1')?.parentId).toBe('g1');
-    });
-
     it('tolera entradas nulas, indefinidas e malformadas sem estourar exceção', () => {
       const el = document.createElement('ui-camadas') as UICamadas;
       el.setAttribute('persistir', 'false');
@@ -1084,40 +1003,6 @@ describe('UICamadas - revisão profunda (falhavam antes)', () => {
     alvo.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...extra }));
 
   describe('hierarquia', () => {
-    it('o seletor de grupo pai do drawer não oferece a própria camada nem os descendentes', () => {
-      const el = criarPainel(arvore(), []);
-      abrirDrawer(el, 'g');
-      const sel = q<HTMLSelectElement>(el, '[data-layer-parent-select="g"]');
-      expect(Array.from(sel.options).map((o) => o.value)).toEqual(['', 'x']);
-    });
-
-    it('mudar o pai pelo drawer informa parentAnteriorId', () => {
-      const el = criarPainel(arvore(), []);
-      const spy = vi.fn();
-      el.addEventListener('ui-camada-mover-hierarquia', spy);
-      abrirDrawer(el, 'm');
-      const sel = q<HTMLSelectElement>(el, '[data-layer-parent-select="m"]');
-      sel.value = 'x';
-      sel.dispatchEvent(new Event('change'));
-      expect(spy.mock.calls[0][0].detail).toMatchObject({ camadaId: 'm', novoParentId: 'x', parentAnteriorId: 'g' });
-    });
-
-    it('o drawer recusa um pai que criaria ciclo, mesmo com <option> forjada', () => {
-      const el = criarPainel(arvore(), []);
-      const spy = vi.fn();
-      el.addEventListener('ui-camada-mover-hierarquia', spy);
-      abrirDrawer(el, 'g');
-      const sel = q<HTMLSelectElement>(el, '[data-layer-parent-select="g"]');
-      const forjada = document.createElement('option');
-      forjada.value = 'c';
-      sel.appendChild(forjada);
-      sel.value = 'c';
-      sel.dispatchEvent(new Event('change'));
-      expect(spy).not.toHaveBeenCalled();
-      expect(el.obterCamada('g')!.parentId ?? null).toBeNull();
-      expect(q(el, '[data-layer-row="c"]')).toBeTruthy();
-    });
-
     it('camadas com parentId em ciclo continuam visíveis na árvore', () => {
       const el = criarPainel([{ id: 'a', name: 'A', parentId: 'b' }, { id: 'b', name: 'B', parentId: 'a' }], []);
       expect(q(el, '[data-layer-row="a"]')).toBeTruthy();
@@ -1304,10 +1189,8 @@ describe('UICamadas - revisão profunda (falhavam antes)', () => {
         { id: 'c', name: 'C' }
       ];
       const s1 = montar(base());
-      abrirDrawer(s1, 'c');
-      const sel = q<HTMLSelectElement>(s1, '[data-layer-parent-select="c"]');
-      sel.value = 'g';
-      sel.dispatchEvent(new Event('change'));
+      s1.obterCamada('c')!.parentId = 'g';
+      s1.salvarLembrancaEstado();
 
       const s2 = montar(base());
       expect(s2.obterCamada('c')!.parentId).toBe('g');
