@@ -272,27 +272,29 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
         </div>
 
         <div class="ui-drawer-body">
-          <!-- Cor & Opacidade lado a lado -->
-          <div class="ui-drawer-grid-2">
-            <div class="ui-drawer-row">
-              <div class="ui-drawer-row-label">
-                <span>Cor</span>
-              </div>
-              <label class="ui-drawer-color-pill" title="Clique para alterar a cor da camada">
-                <span class="ui-drawer-color-sample" id="sample-color-${safeId}" style="background-color: ${safeColor};"></span>
-                <span class="ui-drawer-color-hex" id="hex-color-${safeId}">${safeColor.toUpperCase()}</span>
-                <input type="color" aria-label="Cor da camada" data-layer-color-picker="${safeId}" value="${corParaHex(safeColor, '#00e08a')}" class="ui-drawer-color-native" />
-              </label>
+          <!-- Cor + Opacidade em barra única compacta -->
+          <div class="ui-drawer-row">
+            <div class="ui-drawer-row-label">
+              <span>Cor e Opacidade</span>
+              <span class="ui-drawer-color-hex" id="hex-color-${safeId}">${safeColor.toUpperCase()}</span>
             </div>
-
-            <div class="ui-drawer-row">
-              <div class="ui-drawer-row-label">
-                <span>Opacidade</span>
-                <span class="ui-drawer-badge" id="badge-op-${safeId}">${currentOpacityPct}%</span>
+            <div class="ui-drawer-opacity-bar">
+              <div class="ui-drawer-color-swatch-wrap">
+                <button type="button" class="ui-drawer-color-swatch" id="sample-color-${safeId}" data-layer-color-swatch="${safeId}" style="background-color: ${safeColor};" title="Alterar cor da camada (${safeColor.toUpperCase()})" aria-label="Alterar cor da camada"></button>
+                <input type="color" aria-label="Cor da camada" data-layer-color-picker="${safeId}" value="${corParaHex(safeColor, '#00e08a')}" class="ui-drawer-color-native" tabindex="-1" />
               </div>
-              <div class="ui-drawer-slider-container">
-                <input type="range" aria-label="Opacidade da camada" min="0.05" max="1" step="0.05" value="${Number(currentOpacity) || 0}" data-layer-opacity-slider="${safeId}" class="ui-drawer-slider" />
+              <div class="ui-drawer-checker-track">
+                <input type="range" aria-label="Opacidade da camada" min="0.05" max="1" step="0.05" value="${Number(currentOpacity) || 0}" data-layer-opacity-slider="${safeId}" class="ui-drawer-opacity-slider" />
               </div>
+              <span class="ui-drawer-badge-sr" id="badge-op-${safeId}">${currentOpacityPct}%</span>
+              <ui-lista-flutuante class="ui-drawer-lista ui-drawer-opacity-preset" data-layer-opacity-preset="${safeId}" value="${Number(currentOpacity) || 1}" aria-label="Opacidade predefinida" inline>
+                <option value="1">100%</option>
+                <option value="0.75">75%</option>
+                <option value="0.5">50%</option>
+                <option value="0.25">25%</option>
+                <option value="0.1">10%</option>
+                ${![1, 0.75, 0.5, 0.25, 0.1].includes(currentOpacity) ? `<option value="${currentOpacity}" selected>${currentOpacityPct}%</option>` : ''}
+              </ui-lista-flutuante>
             </div>
           </div>
 
@@ -304,19 +306,19 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
             </div>
             <div class="ui-drawer-stroke-controls">
               <div class="ui-drawer-stroke-preview" title="Prévia do traçado padrão">
-                <svg viewBox="0 0 120 14" width="100%" height="14" preserveAspectRatio="none" aria-hidden="true">
-                  <line id="preview-stroke-line-${safeId}" x1="2" y1="7" x2="118" y2="7" stroke="${safeColor}" stroke-width="${currentStrokeWidth}" stroke-dasharray="${escapeHtml(currentDashArray)}" stroke-linecap="round" />
+                <svg viewBox="0 0 120 12" width="100%" height="12" preserveAspectRatio="none" aria-hidden="true">
+                  <line id="preview-stroke-line-${safeId}" x1="2" y1="6" x2="118" y2="6" stroke="${safeColor}" stroke-width="${currentStrokeWidth}" stroke-dasharray="${escapeHtml(currentDashArray)}" stroke-linecap="round" />
                 </svg>
               </div>
               <div class="ui-drawer-stroke-inputs">
                 <input type="range" aria-label="Espessura do traço padrão" min="0.5" max="8" step="0.5" value="${currentStrokeWidth}" data-layer-stroke-width="${safeId}" class="ui-drawer-slider ui-drawer-stroke-slider" />
-                <select class="ui-drawer-select ui-drawer-dash-select" data-layer-dash-select="${safeId}" aria-label="Estilo do traço padrão">
-                  <option value="" ${currentDashArray === '' ? 'selected' : ''}>Sólido</option>
-                  <option value="6, 6" ${currentDashArray === '6, 6' ? 'selected' : ''}>Tracejado</option>
-                  <option value="2, 4" ${currentDashArray === '2, 4' ? 'selected' : ''}>Pontilhado</option>
-                  <option value="8, 4, 2, 4" ${currentDashArray === '8, 4, 2, 4' ? 'selected' : ''}>Traço-Ponto</option>
+                <ui-lista-flutuante class="ui-drawer-lista ui-drawer-dash-select" data-layer-dash-select="${safeId}" value="${escapeHtml(currentDashArray)}" aria-label="Estilo do traço padrão">
+                  <option value="">Sólido</option>
+                  <option value="6, 6">Tracejado</option>
+                  <option value="2, 4">Pontilhado</option>
+                  <option value="8, 4, 2, 4">Traço-Ponto</option>
                   ${dashPersonalizado ? `<option value="${escapeHtml(currentDashArray)}" selected>Personalizado (${escapeHtml(currentDashArray)})</option>` : ''}
-                </select>
+                </ui-lista-flutuante>
               </div>
             </div>
           </div>
@@ -327,10 +329,10 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
               <span>Grupo Pai</span>
             </div>
             <div class="ui-drawer-select-wrapper">
-              <select class="ui-drawer-select ui-drawer-select-full" data-layer-parent-select="${safeId}" aria-label="Grupo pai da camada">
-                <option value="" ${!layer.parentId ? 'selected' : ''}>(Nenhum — Raiz)</option>
+              <ui-lista-flutuante class="ui-drawer-lista ui-drawer-select-full" data-layer-parent-select="${safeId}" value="${escapeHtml(layer.parentId || '')}" aria-label="Grupo pai da camada">
+                <option value="">(Nenhum — Raiz)</option>
                 ${opcoesOutrosPais}
-              </select>
+              </ui-lista-flutuante>
             </div>
           </div>
         </div>

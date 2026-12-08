@@ -209,11 +209,11 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     p.addEventListener('change', onColorChange(true));
   });
 
-  // Barra de cor da linha: abre o seletor de cor ao lado (prévia ao vivo; Cancelar restaura)
-  shadow.querySelectorAll('[data-layer-color]').forEach((bar) => {
+  // Barra de cor da linha e swatch do drawer: abrem o seletor de cor do kit ao lado (prévia ao vivo; Cancelar restaura)
+  shadow.querySelectorAll('[data-layer-color], [data-layer-color-swatch]').forEach((bar) => {
     const abrir = (e: Event) => {
       e.stopPropagation();
-      const layerId = bar.getAttribute('data-layer-color');
+      const layerId = bar.getAttribute('data-layer-color') || bar.getAttribute('data-layer-color-swatch');
       const layer = host.camadas.find((l) => l.id === layerId);
       if (!layerId || !layer) return;
       abrirSeletorCor({
@@ -243,11 +243,32 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     if (!layer) return;
     layer.opacity = val;
 
+    const pct = Math.round(val * 100);
     const badge = shadow.getElementById(`badge-op-${layerId}`);
-    if (badge) badge.textContent = `${Math.round(val * 100)}%`;
+    if (badge) badge.textContent = `${pct}%`;
 
     const slider = buscarPorAtributo(shadow, 'data-layer-opacity-slider', layerId) as HTMLInputElement | null;
     if (slider && parseFloat(slider.value) !== val) slider.value = String(val);
+
+    const preset = buscarPorAtributo(shadow, 'data-layer-opacity-preset', layerId) as
+      | (HTMLElement & { value: string; itens: { id: string; label: string }[] })
+      | null;
+    if (preset) {
+      const presetsBase = [
+        { id: '1', label: '100%' },
+        { id: '0.75', label: '75%' },
+        { id: '0.5', label: '50%' },
+        { id: '0.25', label: '25%' },
+        { id: '0.1', label: '10%' }
+      ];
+      const valStr = String(val);
+      if (!presetsBase.some((p) => parseFloat(p.id) === val)) {
+        presetsBase.push({ id: valStr, label: `${pct}%` });
+      }
+      preset.itens = presetsBase;
+      const matched = presetsBase.find((p) => parseFloat(p.id) === val);
+      preset.value = matched ? matched.id : valStr;
+    }
 
     host.agendarSalvarLembranca();
     host.dispararEvento('ui-camada-opacidade', { camadaId: layer.id, opacidade: val });
@@ -260,6 +281,16 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       const val = parseFloat((e.target as HTMLInputElement).value);
       if (!Number.isFinite(val)) return;
       atualizarOpacidadeNoDOM(layerId, Math.min(1, Math.max(0, val)));
+    });
+  });
+
+  shadow.querySelectorAll('[data-layer-opacity-preset]').forEach((preset) => {
+    preset.addEventListener('change', (e) => {
+      const layerId = preset.getAttribute('data-layer-opacity-preset');
+      if (!layerId) return;
+      const val = parseFloat((e.target as HTMLSelectElement).value);
+      if (!Number.isFinite(val)) return;
+      atualizarOpacidadeNoDOM(layerId, Math.min(1, Math.max(0.05, val)));
     });
   });
 

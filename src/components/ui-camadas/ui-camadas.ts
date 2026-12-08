@@ -5,6 +5,7 @@
    ==================================================== */
 
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
+import '../ui-lista-flutuante/ui-lista-flutuante';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { ListenerBag } from '../../core/listener-bag';
 import estilos from './ui-camadas.css?inline';
