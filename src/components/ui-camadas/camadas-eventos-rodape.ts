@@ -77,6 +77,59 @@ export function conectarEventosRodape(host: CamadasHostCompleto, shadow: ShadowR
     });
   }
 
+  // Excluir camada(s) selecionada(s) ou ativa fixo no rodapé (confirmação em 2 passos)
+  const btnFooterDelLayer = shadow.getElementById('btn-footer-del-layer');
+  if (btnFooterDelLayer) {
+    let confirmTimeout: ReturnType<typeof setTimeout> | null = null;
+    const rotuloPadrao = 'Excluir camada selecionada';
+    const resetarConfirmacao = () => {
+      if (confirmTimeout) {
+        clearTimeout(confirmTimeout);
+        confirmTimeout = null;
+      }
+      btnFooterDelLayer.classList.remove('confirming');
+      definirRotuloControle(btnFooterDelLayer, rotuloPadrao);
+    };
+    btnFooterDelLayer.addEventListener('ui-cancelar-confirmacao', resetarConfirmacao);
+
+    btnFooterDelLayer.addEventListener('click', () => {
+      const idsExistentes = new Set(host.camadas.map((c) => c.id));
+      const alvoIds =
+        host.selectedLayerIds.size > 0
+          ? Array.from(host.selectedLayerIds).filter((id) => idsExistentes.has(id))
+          : host.camadaAtivaId && idsExistentes.has(host.camadaAtivaId)
+            ? [host.camadaAtivaId]
+            : [];
+      if (alvoIds.length === 0) return;
+
+      if (!btnFooterDelLayer.classList.contains('confirming')) {
+        btnFooterDelLayer.classList.add('confirming');
+        definirRotuloControle(
+          btnFooterDelLayer,
+          alvoIds.length === 1
+            ? 'Clique novamente para excluir a camada'
+            : `Clique novamente para excluir ${alvoIds.length} camadas`
+        );
+        confirmTimeout = setTimeout(() => {
+          confirmTimeout = null;
+          if (!btnFooterDelLayer.isConnected) return;
+          resetarConfirmacao();
+        }, 3500);
+        return;
+      }
+
+      resetarConfirmacao();
+      const feicoesAntes = host.selectedFeatureIds.size;
+      const camadasAntes = host.selectedLayerIds.size;
+      for (const camadaId of alvoIds) {
+        host.dispararEvento('ui-camada-excluida', { camadaId });
+        host.removerCamada(camadaId);
+      }
+      if (host.selectedFeatureIds.size !== feicoesAntes) host.notificarMudancaSelecao();
+      if (host.selectedLayerIds.size !== camadasAntes) host.notificarMudancaSelecaoCamadas();
+    });
+  }
+
   // Excluir selecionados
   const btnFooterDel = shadow.getElementById('btn-footer-del');
   if (btnFooterDel) {

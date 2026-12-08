@@ -58,10 +58,16 @@ export function rotuloRodape(
 export function renderizarRodapeAcoes(
   camadas: CamadaItem[],
   feicoes: FeicaoItem[],
-  selecionadasIds: Set<string>
+  selecionadasIds: Set<string>,
+  camadaAtivaId: string | null = null,
+  selectedLayerIds?: ReadonlySet<string>
 ): string {
   const feicoesSelecionadas = feicoes.filter((f) => selecionadasIds.has(f.id));
   const temSelecao = feicoesSelecionadas.length > 0;
+  const temCamadaAlvo = Boolean(
+    (selectedLayerIds && selectedLayerIds.size > 0) ||
+      (camadaAtivaId && camadas.some((c) => c.id === camadaAtivaId))
+  );
 
   const totalCount = temSelecao ? feicoesSelecionadas.length : camadas.length;
   const rotulo = rotuloRodape(camadas.length, feicoesSelecionadas.length);
@@ -84,6 +90,9 @@ export function renderizarRodapeAcoes(
         <button type="button" class="ui-footer-chip-btn primario" id="btn-footer-new-layer" title="Criar Nova Camada Vetorial" aria-label="Criar Nova Camada">
           ${ICONES.mais}
           <span>Camada</span>
+        </button>
+        <button type="button" class="ui-footer-btn btn-danger-footer ${!temCamadaAlvo ? 'disabled' : ''}" id="btn-footer-del-layer" title="Excluir camada selecionada" aria-label="Excluir camada selecionada" ${!temCamadaAlvo ? 'disabled' : ''}>
+          ${ICONES.lixeira}
         </button>
       </div>
 

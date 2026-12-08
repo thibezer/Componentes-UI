@@ -23,6 +23,7 @@ export function sincronizarCamadaAtivaDOM(host: CamadasHostCompleto, shadow: Sha
     if (isAtiva) row.setAttribute('aria-current', 'true');
     else row.removeAttribute('aria-current');
   });
+  sincronizarBotaoExcluirCamadaRodape(host, shadow);
 }
 
 export function sincronizarSelecaoCamadasDOM(host: CamadasHostCompleto, shadow: ShadowRoot): void {
@@ -34,6 +35,21 @@ export function sincronizarSelecaoCamadasDOM(host: CamadasHostCompleto, shadow: 
     alternarPart(row, 'camada-selecionada', isSelected);
     row.setAttribute('aria-selected', String(isSelected));
   });
+  sincronizarBotaoExcluirCamadaRodape(host, shadow);
+}
+
+function sincronizarBotaoExcluirCamadaRodape(
+  host: Pick<CamadasHostCompleto, 'camadas' | 'camadaAtivaId' | 'selectedLayerIds'>,
+  shadow: ShadowRoot
+): void {
+  const btn = shadow.getElementById('btn-footer-del-layer') as HTMLButtonElement | null;
+  if (!btn) return;
+  const temAlvo = Boolean(
+    (host.selectedLayerIds && host.selectedLayerIds.size > 0) ||
+      (host.camadaAtivaId && host.camadas.some((c) => c.id === host.camadaAtivaId))
+  );
+  btn.disabled = !temAlvo;
+  btn.classList.toggle('disabled', !temAlvo);
 }
 
 export function sincronizarSelecaoDOM(host: CamadasHostCompleto, shadow: ShadowRoot): void {
@@ -113,7 +129,8 @@ export function aplicarEstadoTarget(
 
 /** Contador, rótulo e modo (resumo × ações em massa) do rodapé, conforme a seleção atual. */
 export function sincronizarRodapeDOM(
-  host: Pick<CamadasHostCompleto, 'camadas' | 'feicoes' | 'selectedFeatureIds'>,
+  host: Pick<CamadasHostCompleto, 'camadas' | 'feicoes' | 'selectedFeatureIds'> &
+    Partial<Pick<CamadasHostCompleto, 'camadaAtivaId' | 'selectedLayerIds'>>,
   shadow: ShadowRoot
 ): void {
   const feicoesSel = host.feicoes.filter((f) => host.selectedFeatureIds.has(f.id));
@@ -156,6 +173,14 @@ export function sincronizarRodapeDOM(
       btn.classList.toggle('disabled', !temSel);
     }
   });
+  sincronizarBotaoExcluirCamadaRodape(
+    {
+      camadas: host.camadas,
+      camadaAtivaId: host.camadaAtivaId ?? null,
+      selectedLayerIds: host.selectedLayerIds ?? new Set<string>()
+    },
+    shadow
+  );
 
   const moveWrap = shadow.querySelector('.ui-footer-move-wrapper');
   if (moveWrap) moveWrap.classList.toggle('disabled', !temSel);

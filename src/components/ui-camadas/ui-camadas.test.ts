@@ -774,9 +774,10 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       expect(label?.getAttribute('aria-label')).toBe('2 camadas');
       expect(label?.querySelector('svg')).toBeTruthy();
 
-      // Criação de camada/grupo fica só no rodapé (sem duplicar na toolbar)
+      // Criação de camada/grupo e exclusão de camada ficam no rodapé (sem duplicar na toolbar)
       expect(shadow.getElementById('btn-footer-new-group')).toBeTruthy();
       expect(shadow.getElementById('btn-footer-new-layer')).toBeTruthy();
+      expect(shadow.getElementById('btn-footer-del-layer')).toBeTruthy();
       expect(shadow.getElementById('btn-add-group')).toBeNull();
       expect(shadow.getElementById('btn-add-layer')).toBeNull();
 
@@ -1075,6 +1076,38 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       expect(p2.camadas[0].dashArray).toBe('8, 4, 2, 4');
       p2.remove();
       localStorage.removeItem(`ui_camadas_estado_${storageKey}`);
+    });
+
+    it('deve excluir camadas selecionadas pelo botão fixo no rodapé com confirmação em 2 passos', () => {
+      painel.setAttribute('persistir', 'false');
+      painel.definirCamadas(
+        [
+          { id: 'c1', name: 'Camada 1' },
+          { id: 'c2', name: 'Camada 2' },
+          { id: 'c3', name: 'Camada 3' }
+        ],
+        []
+      );
+      painel.selecionarCamadas(['c1', 'c2'], false);
+
+      const shadow = painel.shadowRoot!;
+      const btnDelLayer = shadow.getElementById('btn-footer-del-layer') as HTMLButtonElement;
+      expect(btnDelLayer).toBeTruthy();
+      expect(btnDelLayer.disabled).toBe(false);
+
+      const spy = vi.fn();
+      painel.addEventListener('ui-camada-excluida', spy);
+
+      // 1º clique entra em confirmação
+      btnDelLayer.click();
+      expect(btnDelLayer.classList.contains('confirming')).toBe(true);
+      expect(spy).not.toHaveBeenCalled();
+
+      // 2º clique exclui as camadas selecionadas
+      btnDelLayer.click();
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(painel.camadas.map((c) => c.id)).toEqual(['c3']);
+      expect(painel.selectedLayerIds.size).toBe(0);
     });
   });
 });

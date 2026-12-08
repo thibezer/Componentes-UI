@@ -92,7 +92,13 @@ export function renderizarPainel(
       : '';
 
     const rodapeHtml = host.mostrarRodape
-      ? renderizarRodapeAcoes(host.camadas, host.feicoes, host.selectedFeatureIds)
+      ? renderizarRodapeAcoes(
+          host.camadas,
+          host.feicoes,
+          host.selectedFeatureIds,
+          host.camadaAtivaId,
+          host.selectedLayerIds
+        )
       : '';
 
     // O innerHTML recria a árvore inteira: guarda scroll e foco para devolvê-los depois

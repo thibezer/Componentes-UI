@@ -724,16 +724,16 @@
 
 /* Drawer de Ajustes da Camada - Estética CAD / Figma / ArcGIS */
 .ui-layer-settings-drawer {
-  background: linear-gradient(180deg, var(--ui-cor-fundo-elevado, #17171e) 0%, var(--ui-cor-superficie, #0f0f13) 100%);
-  padding: 10px 14px 12px 14px;
+  background: color-mix(in srgb, var(--ui-cor-superficie, #0f0f13) 85%, var(--ui-cor-fundo-elevado, #17171e));
+  padding: 8px 12px 10px 12px;
   border-top: 1px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 8%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 12%, transparent);
   border-left: 3px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 6%, transparent), 0 6px 16px rgba(0, 0, 0, 0.45);
-  animation: drawerSlideDown 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  gap: 8px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 5%, transparent);
+  animation: drawerSlideDown 0.16s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   z-index: 10;
 }
@@ -817,23 +817,32 @@
 .ui-drawer-body {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.ui-drawer-grid-2 {
+  display: grid;
+  grid-template-columns: auto 1fr;
   gap: 10px;
+  align-items: end;
 }
 
 .ui-drawer-row {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
 }
 
 .ui-drawer-row-label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 10px;
+  gap: 6px;
+  font-size: 9.5px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.45px;
   color: var(--ui-cor-texto-secundario, #888899);
 }
 
@@ -905,46 +914,46 @@
 
 .ui-drawer-slider-container {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  height: 22px;
 }
 
 .ui-drawer-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 5px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 8%, transparent) 0%, var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A)) 100%);
-  border-radius: 3px;
+  height: 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 10%, transparent) 0%, var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A)) 100%);
+  border-radius: 2px;
   outline: none;
-  margin: 3px 0;
+  margin: 0;
   cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 10%, transparent);
 }
 
 .ui-drawer-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--ui-camadas-slider-thumb, #ffffff);
-  border: 3px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.6), 0 0 10px var(--drawer-cor-camada, rgba(0, 224, 138, 0.6));
+  border: 2px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: transform 0.12s ease;
 }
 
 .ui-drawer-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.22);
+  transform: scale(1.16);
 }
 
 .ui-drawer-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--ui-camadas-slider-thumb, #ffffff);
-  border: 3px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.6), 0 0 10px var(--drawer-cor-camada, rgba(0, 224, 138, 0.6));
+  border: 2px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
 
@@ -1257,6 +1266,11 @@
   padding: 0 6px;
   cursor: pointer;
   max-width: 140px;
+}
+
+.ui-drawer-select-full {
+  width: 100%;
+  max-width: none;
 }
 
 /* Grid de Mapas Base */

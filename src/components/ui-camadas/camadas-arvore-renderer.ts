@@ -264,8 +264,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
         <div class="ui-drawer-header">
           <div class="ui-drawer-header-left">
             <span class="ui-drawer-icon">${ICONES.engrenagem}</span>
-            <span class="ui-drawer-title">Configurações da Camada</span>
-            <span class="ui-drawer-layer-chip" title="${safeName}">${safeName}</span>
+            <span class="ui-drawer-title">Propriedades</span>
           </div>
           <button type="button" class="ui-drawer-btn-fechar" data-layer-settings-close="${safeId}" title="Fechar configurações (Esc)" aria-label="Fechar configurações">
             ${ICONES.fechar}
@@ -273,28 +272,27 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
         </div>
 
         <div class="ui-drawer-body">
-          <!-- Cor da Camada -->
-          <div class="ui-drawer-row">
-            <div class="ui-drawer-row-label">
-              <span>Cor do Vetor</span>
-            </div>
-            <div class="ui-drawer-color-group">
+          <!-- Cor & Opacidade lado a lado -->
+          <div class="ui-drawer-grid-2">
+            <div class="ui-drawer-row">
+              <div class="ui-drawer-row-label">
+                <span>Cor</span>
+              </div>
               <label class="ui-drawer-color-pill" title="Clique para alterar a cor da camada">
                 <span class="ui-drawer-color-sample" id="sample-color-${safeId}" style="background-color: ${safeColor};"></span>
                 <span class="ui-drawer-color-hex" id="hex-color-${safeId}">${safeColor.toUpperCase()}</span>
                 <input type="color" aria-label="Cor da camada" data-layer-color-picker="${safeId}" value="${corParaHex(safeColor, '#00e08a')}" class="ui-drawer-color-native" />
               </label>
             </div>
-          </div>
 
-          <!-- Opacidade da Camada -->
-          <div class="ui-drawer-row">
-            <div class="ui-drawer-row-label">
-              <span>Opacidade</span>
-              <span class="ui-drawer-badge" id="badge-op-${safeId}">${currentOpacityPct}%</span>
-            </div>
-            <div class="ui-drawer-slider-container">
-              <input type="range" aria-label="Opacidade da camada" min="0.05" max="1" step="0.05" value="${Number(currentOpacity) || 0}" data-layer-opacity-slider="${safeId}" class="ui-drawer-slider" />
+            <div class="ui-drawer-row">
+              <div class="ui-drawer-row-label">
+                <span>Opacidade</span>
+                <span class="ui-drawer-badge" id="badge-op-${safeId}">${currentOpacityPct}%</span>
+              </div>
+              <div class="ui-drawer-slider-container">
+                <input type="range" aria-label="Opacidade da camada" min="0.05" max="1" step="0.05" value="${Number(currentOpacity) || 0}" data-layer-opacity-slider="${safeId}" class="ui-drawer-slider" />
+              </div>
             </div>
           </div>
 
@@ -326,11 +324,11 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
           <!-- Hierarquia / Grupo Pai -->
           <div class="ui-drawer-row">
             <div class="ui-drawer-row-label">
-              <span>Pertence ao Grupo</span>
+              <span>Grupo Pai</span>
             </div>
             <div class="ui-drawer-select-wrapper">
-              <select class="ui-drawer-select" data-layer-parent-select="${safeId}" aria-label="Grupo pai da camada">
-                <option value="" ${!layer.parentId ? 'selected' : ''}>(Nenhum - Nível Principal)</option>
+              <select class="ui-drawer-select ui-drawer-select-full" data-layer-parent-select="${safeId}" aria-label="Grupo pai da camada">
+                <option value="" ${!layer.parentId ? 'selected' : ''}>(Nenhum — Raiz)</option>
                 ${opcoesOutrosPais}
               </select>
             </div>
