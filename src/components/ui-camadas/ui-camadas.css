@@ -986,11 +986,11 @@
 
 .ui-drawer-color-hex {
   font-size: 10px;
-  font-family: var(--ui-fonte-codigo, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ui-cor-texto, #e1e1e6);
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
 }
 
 .ui-drawer-color-native {
@@ -1003,14 +1003,15 @@
 
 .ui-drawer-badge {
   font-size: 9.5px;
-  font-family: var(--ui-fonte-codigo, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ui-cor-texto, #e1e1e6);
   background: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 10%, transparent);
   padding: 1px 6px;
   border-radius: var(--ui-raio-sm, 4px);
   border: 1px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 12%, transparent);
+  text-transform: none;
 }
 
 .ui-drawer-slider-container {
@@ -1099,9 +1100,8 @@
 }
 
 .ui-drawer-meta-info {
-  font-size: 9px;
+  font-size: 9.5px;
   color: var(--ui-cor-texto-secundario, #888899);
-  font-style: italic;
 }
 
 .ui-drawer-actions {

@@ -28,6 +28,10 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       const layerId = row.getAttribute('data-layer-row');
       if (layerId) {
         const me = e as MouseEvent;
+        if (host.activeSettingsLayerId && host.activeSettingsLayerId !== layerId) {
+          host.activeSettingsLayerId = null;
+          host.solicitarRenderizacao();
+        }
         host.selecionarCamada(layerId, me.ctrlKey || me.metaKey, me.shiftKey, true);
       }
     });
