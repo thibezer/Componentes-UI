@@ -1091,7 +1091,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  height: var(--ui-campo-altura, 22px);
+  height: 22px;
   padding: 0 7px;
   background: var(--ui-degrade-interno, var(--ui-lista-flutuante-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1a1a1e))));
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
@@ -1117,8 +1117,8 @@
   background: transparent;
   color: var(--ui-cor-texto, #e1e1e6);
   font-family: inherit;
-  font-size: var(--ui-lista-flutuante-font-size, 10px);
-  line-height: var(--ui-altura-linha-compacta, 1.2);
+  font-size: 10px;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   text-align: right;
@@ -1133,8 +1133,8 @@
 }
 
 .ui-drawer-stroke-unit {
-  font-size: var(--ui-lista-flutuante-font-size, 10px);
-  line-height: var(--ui-altura-linha-compacta, 1.2);
+  font-size: 10px;
+  line-height: 1.2;
   font-weight: 500;
   color: var(--ui-cor-texto-secundario, #888899);
   user-select: none;
