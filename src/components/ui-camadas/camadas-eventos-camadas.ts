@@ -241,8 +241,8 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     });
   });
 
-  // Slider de opacidade no drawer da camada (atualização cirúrgica em tempo real)
-  const atualizarOpacidadeNoDOM = (layerId: string, val: number) => {
+  // Slider e campo digitável de opacidade no drawer da camada (atualização cirúrgica em tempo real)
+  const atualizarOpacidadeNoDOM = (layerId: string, val: number, preservarInputDigitacao = false) => {
     const layer = host.camadas.find((l) => l.id === layerId);
     if (!layer) return;
     layer.opacity = val;
@@ -254,24 +254,9 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     const slider = buscarPorAtributo(shadow, 'data-layer-opacity-slider', layerId) as HTMLInputElement | null;
     if (slider && parseFloat(slider.value) !== val) slider.value = String(val);
 
-    const preset = buscarPorAtributo(shadow, 'data-layer-opacity-preset', layerId) as
-      | (HTMLElement & { value: string; itens: { id: string; label: string }[] })
-      | null;
-    if (preset) {
-      const presetsBase = [
-        { id: '1', label: '100%' },
-        { id: '0.75', label: '75%' },
-        { id: '0.5', label: '50%' },
-        { id: '0.25', label: '25%' },
-        { id: '0.1', label: '10%' }
-      ];
-      const valStr = String(val);
-      if (!presetsBase.some((p) => parseFloat(p.id) === val)) {
-        presetsBase.push({ id: valStr, label: `${pct}%` });
-      }
-      preset.itens = presetsBase;
-      const matched = presetsBase.find((p) => parseFloat(p.id) === val);
-      preset.value = matched ? matched.id : valStr;
+    if (!preservarInputDigitacao) {
+      const inputOp = shadow.getElementById(`input-op-${layerId}`) as HTMLInputElement | null;
+      if (inputOp) inputOp.value = String(pct);
     }
 
     host.agendarSalvarLembranca();
@@ -288,14 +273,32 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     });
   });
 
-  shadow.querySelectorAll('[data-layer-opacity-preset]').forEach((preset) => {
-    preset.addEventListener('change', (e) => {
-      const layerId = preset.getAttribute('data-layer-opacity-preset');
+  shadow.querySelectorAll('[data-layer-opacity-input]').forEach((inputEl) => {
+    const input = inputEl as HTMLInputElement;
+    input.addEventListener('input', () => {
+      const layerId = input.getAttribute('data-layer-opacity-input');
       if (!layerId) return;
-      const val = parseFloat((e.target as HTMLSelectElement).value);
-      if (!Number.isFinite(val)) return;
-      atualizarOpacidadeNoDOM(layerId, Math.min(1, Math.max(0.05, val)));
+      const pct = parseFloat(input.value.replace(',', '.'));
+      if (!Number.isFinite(pct)) return;
+      const val = Math.min(1, Math.max(0, Math.round(pct) / 100));
+      atualizarOpacidadeNoDOM(layerId, val, true);
     });
+    const confirmar = () => {
+      const layerId = input.getAttribute('data-layer-opacity-input');
+      if (!layerId) return;
+      const layer = host.camadas.find((l) => l.id === layerId);
+      if (!layer) return;
+      const pct = parseFloat(input.value.replace(',', '.'));
+      if (Number.isFinite(pct)) {
+        const val = Math.min(1, Math.max(0, Math.round(pct) / 100));
+        atualizarOpacidadeNoDOM(layerId, val, false);
+      } else {
+        const atual = typeof layer.opacity === 'number' && Number.isFinite(layer.opacity) ? layer.opacity : 1;
+        input.value = String(Math.round(atual * 100));
+      }
+    };
+    input.addEventListener('change', confirmar);
+    input.addEventListener('blur', confirmar);
   });
 
   // Ajuste de traçado no drawer da camada (espessura e estilo de linha)

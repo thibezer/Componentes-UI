@@ -190,6 +190,34 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
     expect(drawer).toBeTruthy();
     expect(drawer?.querySelector('[data-layer-color-picker="camada-1"]')).toBeTruthy();
     expect(drawer?.querySelector('[data-layer-opacity-slider="camada-1"]')).toBeTruthy();
+
+    const inputOp = drawer?.querySelector('[data-layer-opacity-input="camada-1"]') as HTMLInputElement;
+    const sliderOp = drawer?.querySelector('[data-layer-opacity-slider="camada-1"]') as HTMLInputElement;
+    expect(inputOp).toBeTruthy();
+    expect(inputOp.value).toBe('100');
+
+    const spyOp = vi.fn();
+    painel.addEventListener('ui-camada-opacidade', spyOp);
+
+    inputOp.value = '42';
+    inputOp.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(painel.camadas[0].opacity).toBe(0.42);
+    expect(sliderOp.value).toBe('0.42');
+
+    inputOp.value = '150';
+    inputOp.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(inputOp.value).toBe('100');
+    expect(painel.camadas[0].opacity).toBe(1);
+
+    sliderOp.value = '0.25';
+    sliderOp.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(inputOp.value).toBe('25');
+
+    inputOp.value = '';
+    inputOp.dispatchEvent(new Event('blur', { bubbles: true }));
+    expect(inputOp.value).toBe('25');
+
+    expect(spyOp).toHaveBeenCalledTimes(3);
   });
 
   it('deve colapsar e expandir através dos métodos e atributos', () => {

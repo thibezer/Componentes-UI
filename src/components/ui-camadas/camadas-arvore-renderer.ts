@@ -300,14 +300,10 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
                 <input type="range" aria-label="Opacidade da camada" min="0.05" max="1" step="0.05" value="${Number(currentOpacity) || 0}" data-layer-opacity-slider="${safeId}" class="ui-drawer-opacity-slider" />
               </div>
               <span class="ui-drawer-badge-sr" id="badge-op-${safeId}">${currentOpacityPct}%</span>
-              <ui-lista-flutuante class="ui-drawer-lista ui-drawer-opacity-preset" data-layer-opacity-preset="${safeId}" value="${Number(currentOpacity) || 1}" aria-label="Opacidade predefinida" inline>
-                <option value="1">100%</option>
-                <option value="0.75">75%</option>
-                <option value="0.5">50%</option>
-                <option value="0.25">25%</option>
-                <option value="0.1">10%</option>
-                ${![1, 0.75, 0.5, 0.25, 0.1].includes(currentOpacity) ? `<option value="${currentOpacity}" selected>${currentOpacityPct}%</option>` : ''}
-              </ui-lista-flutuante>
+              <label class="ui-drawer-stroke-width-wrap ui-drawer-opacity-input-wrap" title="Opacidade da camada em porcentagem (0 a 100)">
+                <input type="number" class="ui-drawer-stroke-number ui-drawer-opacity-number" id="input-op-${safeId}" data-layer-opacity-input="${safeId}" min="0" max="100" step="1" value="${currentOpacityPct}" aria-label="Opacidade da camada em porcentagem" />
+                <span class="ui-drawer-stroke-unit" aria-hidden="true">%</span>
+              </label>
             </div>
           </div>
 
