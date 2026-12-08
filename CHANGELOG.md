@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.42.1 — 2026-12-07
+
+> No app: `npm install @thibezer/ui-components-kit@2.42.1`.
+
+### Painel de Camadas (`<ui-camadas>`): ações em lote e atalhos de teclado
+
+- **Arraste em lote de camadas e feições:** arrastar uma camada ou feição que faz parte da seleção múltipla agora move/reordena todos os itens selecionados juntos, mantendo a ordem relativa (respeitando grupos/descendentes e bloqueios).
+- **Atalhos `Esc` e `Delete`:** `Esc` passa a limpar seleções de camadas e feições mesmo quando o foco estiver fora do painel (com guarda para campos de texto e `defaultPrevented`), limpando ambas em um único toque; `Delete` em linha de camada selecionada aciona a confirmação de exclusão no rodapé.
+- **Visibilidade e bloqueio em lote:** clicar no olho ou cadeado de uma camada pertencente à seleção múltipla aplica o estado a todas as camadas selecionadas.
+
 ## 2.42.0 — 2026-12-07
 
 > No app: `npm install @thibezer/ui-components-kit@2.42.0`.
