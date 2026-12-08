@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   ehDescendente, zonaDeDropCamada, moverCamada, reordenarCamada, moverFeicaoParaCamada, reordenarFeicao,
   mesclarFilhosOrdenados, moverCamadaEmRelacaoAFeicao, moverFeicaoEmRelacaoACamada,
-  filtrarRaizesCamadasSelecionadas, moverCamadas, moverCamadasEmRelacaoAFeicao
+  filtrarRaizesCamadasSelecionadas, moverCamadas, moverCamadasEmRelacaoAFeicao,
+  moverFeicoesParaCamada, reordenarFeicoes, moverFeicoesEmRelacaoACamada
 } from './camadas-drop-ops';
 import type { CamadaItem, FeicaoItem } from './tipos';
 
@@ -266,5 +267,36 @@ describe('movimentação em lote de camadas', () => {
     expect(c.find((x) => x.id === 'a')!.parentId).toBe('p');
     expect(c.find((x) => x.id === 'b')!.parentId).toBe('p');
     expect(ordem.get('p')).toEqual(['F:f1', 'L:a', 'L:b', 'F:f2']);
+  });
+});
+
+describe('movimentação em lote de feições', () => {
+  it('moverFeicoesParaCamada move várias feições selecionadas mantendo a ordem', () => {
+    const c = [cam('c1'), cam('c2')];
+    const f = [fei('f1', 'c1'), fei('f2', 'c1'), fei('f3', 'c2')];
+
+    const res = moverFeicoesParaCamada(f, c, ['f2', 'f1'], 'c2');
+    expect(res).toHaveLength(2);
+    expect(f.find((x) => x.id === 'f1')!.layerId).toBe('c2');
+    expect(f.find((x) => x.id === 'f2')!.layerId).toBe('c2');
+  });
+
+  it('reordenarFeicoes reordena várias feições em bloco mantendo a ordem relativa', () => {
+    const f = [fei('f1', 'c1'), fei('f2', 'c1'), fei('f3', 'c1'), fei('f4', 'c1')];
+    const res = reordenarFeicoes(f, ['f3', 'f1'], 'f4', false);
+    expect(res).toHaveLength(2);
+    expect(ids(f)).toEqual(['f2', 'f4', 'f1', 'f3']);
+  });
+
+  it('moverFeicoesEmRelacaoACamada move várias feições juntas para acima/abaixo de subcamada', () => {
+    const c = [cam('raiz'), cam('p'), cam('s1', 'p')];
+    const f = [fei('f1', 'raiz'), fei('f2', 'raiz'), fei('f3', 'p')];
+    const ordem = new Map<string, string[]>();
+
+    const res = moverFeicoesEmRelacaoACamada(c, f, ordem, ['f2', 'f1'], 's1', true);
+    expect(res).toHaveLength(2);
+    expect(f.find((x) => x.id === 'f1')!.layerId).toBe('p');
+    expect(f.find((x) => x.id === 'f2')!.layerId).toBe('p');
+    expect(ordem.get('p')).toEqual(['F:f1', 'F:f2', 'L:s1', 'F:f3']);
   });
 });

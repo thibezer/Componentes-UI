@@ -14,11 +14,11 @@ import {
   filtrarRaizesCamadasSelecionadas,
   moverCamadas,
   moverCamadasEmRelacaoAFeicao,
-  moverFeicaoParaCamada,
-  moverFeicaoEmRelacaoACamada,
-  reordenarFeicao,
+  moverFeicoesParaCamada,
+  moverFeicoesEmRelacaoACamada,
+  reordenarFeicoes,
   sincronizarOrdemFilhosAposMoverCamadas,
-  sincronizarOrdemFilhosAposReordenarFeicao,
+  sincronizarOrdemFilhosAposReordenarFeicoes,
   sincronizarOrdemFilhosAposMoverFeicao,
   type ResultadoMoverCamada,
   type ZonaDrop
@@ -28,6 +28,7 @@ export interface UICamadasHost {
   camadas: CamadaItem[];
   feicoes: FeicaoItem[];
   selectedLayerIds?: ReadonlySet<string>;
+  selectedFeatureIds?: ReadonlySet<string>;
   editingLayerId: string | null;
   editingFeatureId: string | null;
   /** Camadas expandidas; ao aninhar uma camada, o pai se expande. */
@@ -55,11 +56,13 @@ export class CamadasDragDropManager {
     camadaId: string | null;
     camadaIds: string[];
     feicaoId: string | null;
+    feicaoIds: string[];
   } = {
     tipo: null,
     camadaId: null,
     camadaIds: [],
-    feicaoId: null
+    feicaoId: null,
+    feicaoIds: []
   };
 
   constructor(host: UICamadasHost, shadow: ShadowRoot) {
@@ -138,6 +141,32 @@ export class CamadasDragDropManager {
     });
   }
 
+  private marcarLinhasFeicaoArrastadas(ids: readonly string[]): void {
+    const setIds = new Set(ids);
+    this.shadow.querySelectorAll('.ui-feat-row').forEach((el) => {
+      const id = el.getAttribute('data-feat-row');
+      if (id && setIds.has(id)) el.classList.add('dragging');
+    });
+  }
+
+  /** Se a feição arrastada faz parte de uma seleção múltipla, move todas as selecionadas juntas na ordem da lista. */
+  private resolverFeicoesArrastadas(feicaoId: string): string[] {
+    const sel = this.host.selectedFeatureIds;
+    if (sel && sel.size > 1 && sel.has(feicaoId)) {
+      const ids = this.host.feicoes.filter((f) => sel.has(f.id)).map((f) => f.id);
+      if (ids.length > 0) return ids;
+    }
+    return [feicaoId];
+  }
+
+  private limparEstadoArraste(): void {
+    this.arraste.tipo = null;
+    this.arraste.camadaId = null;
+    this.arraste.camadaIds = [];
+    this.arraste.feicaoId = null;
+    this.arraste.feicaoIds = [];
+  }
+
   private camadaAlvoInvalida(alvoCamadaId: string, movidasIds: readonly string[]): boolean {
     if (movidasIds.includes(alvoCamadaId)) return true;
     return movidasIds.some((id) => ehDescendente(this.host.camadas, alvoCamadaId, id));
@@ -161,7 +190,7 @@ export class CamadasDragDropManager {
 
   /** Render completo: zera o arraste e liga camadas e feições do painel todo. */
   public bindDragAndDrop(): void {
-    this.arraste = { tipo: null, camadaId: null, camadaIds: [], feicaoId: null };
+    this.limparEstadoArraste();
     this.vincularArrasteCamadas(this.shadow);
     this.vincularArrasteFeicoes(this.shadow);
   }
@@ -262,37 +291,43 @@ export class CamadasDragDropManager {
           this.emitirEventosHierarquia(resultados);
           this.aposReordenarCamadas();
         } else if (this.arraste.tipo === 'feature') {
-          if (!this.arraste.feicaoId) return;
+          const movidasFeicaoIds = this.arraste.feicaoIds.filter((id) => !this.trocaEntreCamadasTravada(id, camadaId));
+          if (movidasFeicaoIds.length === 0) return;
           const alvoCamada = this.host.camadas.find((c) => c.id === camadaId);
           if (alvoCamada?.parentId && (zona === 'acima' || zona === 'abaixo')) {
-            if (this.trocaEntreCamadasTravada(this.arraste.feicaoId, alvoCamada.parentId)) return;
-            if (!this.host.ordemFilhosPorPai) return;
-            const resultado = moverFeicaoEmRelacaoACamada(
+            const moviveisParaPai = this.arraste.feicaoIds.filter((id) => !this.trocaEntreCamadasTravada(id, alvoCamada.parentId!));
+            if (moviveisParaPai.length === 0 || !this.host.ordemFilhosPorPai) return;
+            const resultados = moverFeicoesEmRelacaoACamada(
               this.host.camadas,
               this.host.feicoes,
               this.host.ordemFilhosPorPai,
-              this.arraste.feicaoId,
+              moviveisParaPai,
               camadaId,
               zona === 'acima'
             );
-            if (!resultado) return;
+            if (resultados.length === 0) return;
             this.host.dispararEvento('ui-feicoes-reordenadas', { feicoes: [...this.host.feicoes] });
-            if (resultado.mudouDeCamada) this.emitirFeicaoMovida(resultado);
+            for (const r of resultados) {
+              if (r.mudouDeCamada) this.emitirFeicaoMovida(r);
+            }
             this.host.salvarLembrancaEstado?.();
             this.host.solicitarRenderizacao();
           } else {
-            if (this.trocaEntreCamadasTravada(this.arraste.feicaoId, camadaId)) return;
-            const movida = moverFeicaoParaCamada(this.host.feicoes, this.host.camadas, this.arraste.feicaoId, camadaId);
-            if (movida) {
+            const movidas = moverFeicoesParaCamada(this.host.feicoes, this.host.camadas, movidasFeicaoIds, camadaId);
+            if (movidas.length > 0) {
               if (this.host.ordemFilhosPorPai) {
-                sincronizarOrdemFilhosAposMoverFeicao(
-                  this.host.ordemFilhosPorPai,
-                  movida.feicao.id,
-                  movida.camadaOrigemId,
-                  movida.camadaDestinoId
-                );
+                for (const movida of movidas) {
+                  sincronizarOrdemFilhosAposMoverFeicao(
+                    this.host.ordemFilhosPorPai,
+                    movida.feicao.id,
+                    movida.camadaOrigemId,
+                    movida.camadaDestinoId
+                  );
+                }
               }
-              this.emitirFeicaoMovida(movida);
+              for (const movida of movidas) {
+                this.emitirFeicaoMovida(movida);
+              }
               this.host.salvarLembrancaEstado?.();
               this.host.solicitarRenderizacao();
             }
@@ -301,10 +336,7 @@ export class CamadasDragDropManager {
       });
 
       linha.addEventListener('dragend', () => {
-        this.arraste.tipo = null;
-        this.arraste.camadaId = null;
-        this.arraste.camadaIds = [];
-        this.arraste.feicaoId = null;
+        this.limparEstadoArraste();
         this.limparClassesDeArraste();
       });
     });
@@ -323,19 +355,21 @@ export class CamadasDragDropManager {
           return;
         }
         de.stopPropagation();
+        const ids = this.resolverFeicoesArrastadas(feicaoId);
         this.arraste.tipo = 'feature';
         this.arraste.feicaoId = feicaoId;
+        this.arraste.feicaoIds = ids;
         this.arraste.camadaId = camadaDaFeicaoId;
         if (de.dataTransfer) {
-          de.dataTransfer.setData('text/plain', JSON.stringify({ type: 'feature', id: feicaoId, layerId: camadaDaFeicaoId }));
+          de.dataTransfer.setData('text/plain', JSON.stringify({ type: 'feature', id: feicaoId, ids, layerId: camadaDaFeicaoId }));
           de.dataTransfer.effectAllowed = 'move';
         }
-        linha.classList.add('dragging');
+        this.marcarLinhasFeicaoArrastadas(ids);
       });
 
       linha.addEventListener('dragover', (e: Event) => {
         const de = e as DragEvent;
-        const ehFeicaoValida = this.arraste.tipo === 'feature' && this.arraste.feicaoId !== feicaoId;
+        const ehFeicaoValida = this.arraste.tipo === 'feature' && !this.arraste.feicaoIds.includes(feicaoId);
         const ehCamadaValida =
           this.arraste.tipo === 'layer' &&
           this.arraste.camadaIds.length > 0 &&
@@ -369,29 +403,30 @@ export class CamadasDragDropManager {
             : rect.height > 0 && de.clientY - rect.top < rect.height / 2;
 
         if (this.arraste.tipo === 'feature') {
-          if (!this.arraste.feicaoId || this.arraste.feicaoId === feicaoId) return;
+          if (this.arraste.feicaoIds.length === 0 || this.arraste.feicaoIds.includes(feicaoId)) return;
           de.preventDefault();
           de.stopPropagation();
           this.limparClassesDeArraste();
 
-          if (this.trocaEntreCamadasTravada(this.arraste.feicaoId, camadaDaFeicaoId)) return;
-          const resultado = reordenarFeicao(this.host.feicoes, this.arraste.feicaoId, feicaoId, acima);
-          if (!resultado) return;
+          const moviveisIds = this.arraste.feicaoIds.filter((id) => !this.trocaEntreCamadasTravada(id, camadaDaFeicaoId));
+          if (moviveisIds.length === 0) return;
+          const resultados = reordenarFeicoes(this.host.feicoes, moviveisIds, feicaoId, acima);
+          if (resultados.length === 0) return;
           if (this.host.ordemFilhosPorPai) {
-            sincronizarOrdemFilhosAposReordenarFeicao(
+            sincronizarOrdemFilhosAposReordenarFeicoes(
               this.host.camadas,
               this.host.feicoes,
               this.host.ordemFilhosPorPai,
-              this.arraste.feicaoId,
               feicaoId,
               acima,
-              resultado.camadaOrigemId,
-              resultado.camadaDestinoId
+              resultados
             );
           }
           // Emite reordenação antes da transferência para que ouvintes que sincronizam em ui-feicao-movida já tenham a posição
           this.host.dispararEvento('ui-feicoes-reordenadas', { feicoes: [...this.host.feicoes] });
-          if (resultado.mudouDeCamada) this.emitirFeicaoMovida(resultado);
+          for (const r of resultados) {
+            if (r.mudouDeCamada) this.emitirFeicaoMovida(r);
+          }
           this.host.salvarLembrancaEstado?.();
           this.host.solicitarRenderizacao();
         } else if (this.arraste.tipo === 'layer') {
@@ -416,10 +451,7 @@ export class CamadasDragDropManager {
 
       linha.addEventListener('dragend', (e: Event) => {
         e.stopPropagation();
-        this.arraste.tipo = null;
-        this.arraste.feicaoId = null;
-        this.arraste.camadaId = null;
-        this.arraste.camadaIds = [];
+        this.limparEstadoArraste();
         this.limparClassesDeArraste();
       });
     });

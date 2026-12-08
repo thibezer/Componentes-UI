@@ -523,6 +523,133 @@ export function sincronizarOrdemFilhosAposMoverFeicao(
   }
 }
 
+/** Move várias feições para outra camada, mantendo a ordem relativa entre elas. */
+export function moverFeicoesParaCamada(
+  feicoes: FeicaoItem[],
+  camadas: CamadaItem[],
+  feicoesIds: readonly string[],
+  camadaDestinoId: string
+): ResultadoMoverFeicao[] {
+  if (!camadaDestinoId || !feicoesIds || feicoesIds.length === 0) return [];
+  const destino = camadas.find((l) => l.id === camadaDestinoId);
+  if (!destino) return [];
+
+  const setIds = new Set(feicoesIds);
+  const resultados: ResultadoMoverFeicao[] = [];
+  for (const f of feicoes) {
+    if (!setIds.has(f.id) || f.layerId === camadaDestinoId) continue;
+    const camadaOrigemId = f.layerId;
+    f.layerId = camadaDestinoId;
+    resultados.push({ feicao: f, camadaOrigemId, camadaDestinoId, mudouDeCamada: true });
+  }
+  return resultados;
+}
+
+/** Reordena várias feições em bloco em relação a `alvoId`, adotando a camada do alvo. */
+export function reordenarFeicoes(
+  feicoes: FeicaoItem[],
+  movidasIds: readonly string[],
+  alvoId: string,
+  acima: boolean
+): ResultadoMoverFeicao[] {
+  if (!alvoId || !movidasIds || movidasIds.length === 0) return [];
+  const alvo = feicoes.find((f) => f.id === alvoId);
+  if (!alvo) return [];
+
+  const setIds = new Set(movidasIds);
+  if (setIds.has(alvoId)) return [];
+
+  const bloco: FeicaoItem[] = [];
+  for (let i = feicoes.length - 1; i >= 0; i--) {
+    if (setIds.has(feicoes[i].id)) {
+      bloco.unshift(feicoes[i]);
+      feicoes.splice(i, 1);
+    }
+  }
+  if (bloco.length === 0) return [];
+
+  const destino = feicoes.findIndex((f) => f.id === alvoId);
+  if (destino === -1) feicoes.push(...bloco);
+  else feicoes.splice(acima ? destino : destino + 1, 0, ...bloco);
+
+  const camadaDestinoId = alvo.layerId;
+  return bloco.map((movida) => {
+    const camadaOrigemId = movida.layerId;
+    const mudouDeCamada = camadaOrigemId !== camadaDestinoId;
+    if (mudouDeCamada) movida.layerId = camadaDestinoId;
+    return { feicao: movida, camadaOrigemId, camadaDestinoId, mudouDeCamada };
+  });
+}
+
+/** Move várias feições juntas para acima ou abaixo de uma subcamada (`alvoCamadaId`). */
+export function moverFeicoesEmRelacaoACamada(
+  camadas: CamadaItem[],
+  feicoes: FeicaoItem[],
+  ordemFilhosPorPai: Map<string, string[]>,
+  movidasFeicoesIds: readonly string[],
+  alvoCamadaId: string,
+  acima: boolean
+): ResultadoMoverFeicao[] {
+  if (!alvoCamadaId || !movidasFeicoesIds || movidasFeicoesIds.length === 0) return [];
+  const alvoCamada = camadas.find((c) => c.id === alvoCamadaId);
+  if (!alvoCamada || !alvoCamada.parentId) return [];
+
+  const parentId = alvoCamada.parentId;
+  const setIds = new Set(movidasFeicoesIds);
+  const movidas = feicoes.filter((f) => setIds.has(f.id));
+  if (movidas.length === 0) return [];
+
+  const resultados: ResultadoMoverFeicao[] = [];
+  for (const movida of movidas) {
+    const camadaOrigemId = movida.layerId;
+    const mudouDeCamada = camadaOrigemId !== parentId;
+    if (mudouDeCamada) {
+      removerChaveDeOrdemFilhos(ordemFilhosPorPai, camadaOrigemId, chaveFilhoFeicao(movida.id));
+      movida.layerId = parentId;
+    }
+    resultados.push({ feicao: movida, camadaOrigemId, camadaDestinoId: parentId, mudouDeCamada });
+  }
+
+  const lista = sincronizarListaFilhos(ordemFilhosPorPai, parentId, camadas, feicoes);
+  inserirBlocoNaLista(
+    lista,
+    movidas.map((f) => chaveFilhoFeicao(f.id)),
+    chaveFilhoCamada(alvoCamadaId),
+    acima
+  );
+  ordemFilhosPorPai.set(parentId, lista);
+  alinharFeicoesEmLista(feicoes, lista);
+  return resultados;
+}
+
+/** Mantém `ordemFilhosPorPai` coerente após `reordenarFeicoes`. */
+export function sincronizarOrdemFilhosAposReordenarFeicoes(
+  camadas: CamadaItem[],
+  feicoes: FeicaoItem[],
+  ordemFilhosPorPai: Map<string, string[]>,
+  alvoId: string,
+  acima: boolean,
+  resultados: readonly ResultadoMoverFeicao[]
+): void {
+  if (resultados.length === 0) return;
+  for (const r of resultados) {
+    if (r.camadaOrigemId && r.camadaOrigemId !== r.camadaDestinoId) {
+      removerChaveDeOrdemFilhos(ordemFilhosPorPai, r.camadaOrigemId, chaveFilhoFeicao(r.feicao.id));
+    }
+  }
+  const camadaDestinoId = resultados[0].camadaDestinoId;
+  if (camadaDestinoId && ordemFilhosPorPai.has(camadaDestinoId)) {
+    const lista = sincronizarListaFilhos(ordemFilhosPorPai, camadaDestinoId, camadas, feicoes);
+    inserirBlocoNaLista(
+      lista,
+      resultados.map((r) => chaveFilhoFeicao(r.feicao.id)),
+      chaveFilhoFeicao(alvoId),
+      acima
+    );
+    ordemFilhosPorPai.set(camadaDestinoId, lista);
+  }
+}
+
 function inserirBlocoNaLista(lista: string[], chavesMovidas: string[], chaveAlvo: string, acima: boolean): void {
   const movidasSet = new Set(chavesMovidas);
   const semMovidas = lista.filter((c) => !movidasSet.has(c));

@@ -102,17 +102,11 @@ function aoPressionarEscape(host: CamadasHostCompleto, shadow: ShadowRoot, e: Ke
     return;
   }
 
-  if (host.selectedFeatureIds.size > 0) {
+  if (host.selectedFeatureIds.size > 0 || host.selectedLayerIds.size > 0) {
     eventosEscapeTratados.add(e);
     e.preventDefault();
-    host.limparSelecao(true);
-    return;
-  }
-
-  if (host.selectedLayerIds.size > 0) {
-    eventosEscapeTratados.add(e);
-    e.preventDefault();
-    host.limparSelecaoCamadas(true);
+    if (host.selectedFeatureIds.size > 0) host.limparSelecao(true);
+    if (host.selectedLayerIds.size > 0) host.limparSelecaoCamadas(true);
   }
 }
 
@@ -174,12 +168,18 @@ function aoPressionarTeclaNoCorpo(
     return;
   }
 
-  // Atalho Delete: aciona exclusão coletiva se houver feições selecionadas
+  // Atalho Delete: aciona exclusão coletiva de feições ou de camadas selecionadas
   if (e.key === 'Delete') {
     const btnDel = shadow.getElementById('btn-footer-del');
     if (btnDel && !btnDel.hasAttribute('disabled') && host.selectedFeatureIds.size > 0) {
       e.preventDefault();
       btnDel.click();
+      return;
+    }
+    const btnDelLayer = shadow.getElementById('btn-footer-del-layer');
+    if (btnDelLayer && !btnDelLayer.hasAttribute('disabled') && host.selectedLayerIds.size > 0) {
+      e.preventDefault();
+      btnDelLayer.click();
       return;
     }
   }

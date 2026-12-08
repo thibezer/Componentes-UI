@@ -2388,4 +2388,87 @@ describe('UICamadas - auditoria de melhorias, bugs e UX', () => {
 
     expect(el.camadas.map((c) => c.id)).toEqual(['c1', 'c3', 'c0', 'c2']);
   });
+
+  it('arrastar uma feição dentre várias selecionadas move todas juntas para outra camada e na reordenação', () => {
+    const el = criarPainel(
+      [
+        { id: 'c0', name: 'C0' },
+        { id: 'c1', name: 'C1' }
+      ],
+      [
+        { id: 'f0', name: 'F0', layerId: 'c0' },
+        { id: 'f1', name: 'F1', layerId: 'c0' },
+        { id: 'f2', name: 'F2', layerId: 'c0' },
+        { id: 'f3', name: 'F3', layerId: 'c1' }
+      ]
+    );
+    el.selecionarFeicoes(['f2', 'f0'], false);
+
+    const rowF0 = q(el, '[data-feat-row="f0"]');
+    const rowF2 = q(el, '[data-feat-row="f2"]');
+    const rowC1 = q(el, '[data-layer-row="c1"]');
+
+    rowF2.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    expect(rowF0.classList.contains('dragging')).toBe(true);
+    expect(rowF2.classList.contains('dragging')).toBe(true);
+
+    rowC1.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+    rowC1.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    expect(el.feicoes.find((f) => f.id === 'f0')?.layerId).toBe('c1');
+    expect(el.feicoes.find((f) => f.id === 'f2')?.layerId).toBe('c1');
+    expect(el.feicoes.find((f) => f.id === 'f1')?.layerId).toBe('c0');
+  });
+
+  it('Delete na linha de camada selecionada aciona confirmação de exclusão de camadas', () => {
+    const el = criarPainel(
+      [
+        { id: 'c0', name: 'C0' },
+        { id: 'c1', name: 'C1' }
+      ],
+      []
+    );
+    el.selecionarCamadas(['c0', 'c1'], false);
+    const row0 = q(el, '[data-layer-row="c0"]');
+    row0.focus();
+    row0.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, composed: true }));
+
+    const btnDelLayer = q(el, '#btn-footer-del-layer');
+    expect(btnDelLayer.classList.contains('confirming')).toBe(true);
+  });
+
+  it('olho e cadeado em camada pertencente à seleção múltipla aplicam em todas as selecionadas', () => {
+    const el = criarPainel(
+      [
+        { id: 'c0', name: 'C0', visible: true, locked: false },
+        { id: 'c1', name: 'C1', visible: true, locked: false },
+        { id: 'c2', name: 'C2', visible: true, locked: false }
+      ],
+      []
+    );
+    el.selecionarCamadas(['c0', 'c2'], false);
+
+    q(el, '[data-layer-eye="c0"]').click();
+    expect(el.camadas.find((c) => c.id === 'c0')?.visible).toBe(false);
+    expect(el.camadas.find((c) => c.id === 'c2')?.visible).toBe(false);
+    expect(el.camadas.find((c) => c.id === 'c1')?.visible).toBe(true);
+
+    q(el, '[data-layer-lock="c2"]').click();
+    expect(el.camadas.find((c) => c.id === 'c0')?.locked).toBe(true);
+    expect(el.camadas.find((c) => c.id === 'c2')?.locked).toBe(true);
+    expect(el.camadas.find((c) => c.id === 'c1')?.locked).toBe(false);
+  });
+
+  it('um único Esc limpa feições e camadas selecionadas quando ambos estão selecionados', () => {
+    const el = criarPainel(
+      [{ id: 'c0', name: 'C0' }],
+      [{ id: 'f0', name: 'F0', layerId: 'c0' }]
+    );
+    el.selecionarFeicoes(['f0'], false);
+    el.selecionarCamadas(['c0'], false);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(el.selectedFeatureIds.size).toBe(0);
+    expect(el.selectedLayerIds.size).toBe(0);
+  });
 });

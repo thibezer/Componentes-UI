@@ -68,48 +68,73 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     });
   });
 
-  // Olho (visibilidade) da camada (cirúrgico in-place 0ms)
+  // Olho (visibilidade) da camada (cirúrgico in-place 0ms; em lote se fizer parte de seleção múltipla)
   shadow.querySelectorAll('[data-layer-eye]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const layerId = btn.getAttribute('data-layer-eye');
       const layer = host.camadas.find((l) => l.id === layerId);
       if (layer) {
-        layer.visible = layer.visible === false;
-        const isVis = layer.visible !== false;
-        btn.innerHTML = isVis ? ICONES.olhoAberto : ICONES.olhoFechado;
-        definirRotuloControle(btn, isVis ? 'Ocultar Camada' : 'Exibir Camada');
-        const row = btn.closest('.ui-layer-row');
-        if (row) row.classList.toggle('hidden-layer', !isVis);
+        const isVis = layer.visible === false;
+        const alvos =
+          host.selectedLayerIds.size > 1 && host.selectedLayerIds.has(layer.id)
+            ? host.camadas.filter((l) => host.selectedLayerIds.has(l.id))
+            : [layer];
+
+        for (const alvo of alvos) {
+          alvo.visible = isVis;
+          const alvoBtn = buscarPorAtributo(shadow, 'data-layer-eye', alvo.id);
+          if (alvoBtn) {
+            alvoBtn.innerHTML = isVis ? ICONES.olhoAberto : ICONES.olhoFechado;
+            definirRotuloControle(alvoBtn, isVis ? 'Ocultar Camada' : 'Exibir Camada');
+          }
+          const row = alvoBtn?.closest('.ui-layer-row') ?? buscarPorAtributo(shadow, 'data-layer-row', alvo.id);
+          if (row) row.classList.toggle('hidden-layer', !isVis);
+        }
         atualizarIconeVisibilidadeGlobal(host, shadow);
         sincronizarHerancaDOM(host, shadow);
 
         host.salvarLembrancaEstado();
-        host.dispararEvento('ui-camada-visibilidade', {
-          camadaId: layer.id,
-          visivel: isVis
-        });
+        for (const alvo of alvos) {
+          host.dispararEvento('ui-camada-visibilidade', {
+            camadaId: alvo.id,
+            visivel: isVis
+          });
+        }
       }
     });
   });
 
-  // Bloqueio (trava) da camada
+  // Bloqueio (trava) da camada (em lote se fizer parte de seleção múltipla)
   shadow.querySelectorAll('[data-layer-lock]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const layerId = btn.getAttribute('data-layer-lock');
       const layer = host.camadas.find((l) => l.id === layerId);
       if (layer) {
-        layer.locked = !layer.locked;
-        btn.innerHTML = layer.locked ? ICONES.cadeadoTrancado : ICONES.cadeadoAberto;
-        btn.classList.toggle('ui-lock-open', !layer.locked);
-        definirRotuloControle(btn, layer.locked ? 'Desbloquear Camada' : 'Bloquear Camada');
+        const novoLocked = !layer.locked;
+        const alvos =
+          host.selectedLayerIds.size > 1 && host.selectedLayerIds.has(layer.id)
+            ? host.camadas.filter((l) => host.selectedLayerIds.has(l.id))
+            : [layer];
+
+        for (const alvo of alvos) {
+          alvo.locked = novoLocked;
+          const alvoBtn = buscarPorAtributo(shadow, 'data-layer-lock', alvo.id);
+          if (alvoBtn) {
+            alvoBtn.innerHTML = novoLocked ? ICONES.cadeadoTrancado : ICONES.cadeadoAberto;
+            alvoBtn.classList.toggle('ui-lock-open', !novoLocked);
+            definirRotuloControle(alvoBtn, novoLocked ? 'Desbloquear Camada' : 'Bloquear Camada');
+          }
+        }
         sincronizarHerancaDOM(host, shadow);
         host.salvarLembrancaEstado();
-        host.dispararEvento('ui-camada-bloqueio', {
-          camadaId: layer.id,
-          bloqueado: layer.locked
-        });
+        for (const alvo of alvos) {
+          host.dispararEvento('ui-camada-bloqueio', {
+            camadaId: alvo.id,
+            bloqueado: novoLocked
+          });
+        }
       }
     });
   });
