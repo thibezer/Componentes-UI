@@ -6,6 +6,7 @@ Nomes novos usam o prefixo `cad-`; os eventos já existentes no componente não 
 | Callback / hook do MapEngine | Evento | `detail` | Estado |
 |---|---|---|---|
 | `onFeaturesSelected(lista)` | `cad-selecao` | `{ feicoes: Feicao[] }` (sempre que a seleção muda) | Fase 3 |
+| (novo) | `cad-feicao-escalada` | `{ camadaId, id, centro, raioM }` ao soltar a alça de escala (`estilo.alcaEscala`); o consumidor refaz a feição | 2.44.0 |
 | `onFeatureSelected(feat \| null)` | `cad-feicao-selecionada` | `{ feicao: Feicao \| null }` (só com ≤ 1 feição) | Fase 3 |
 | `onFeatureUpdated` | `cad-feicao-atualizada` | `{ camadaId, feicao }` (texto arrastado; fim de cada gesto de edição de vértices; também ao desfazer, refazer e cancelar a edição) | Fase 2/5 / 2.4.0 |
 | `onFeatureAction` | `cad-feicao-acao` | `{ acao: 'inspecionar' \| 'zoom' \| 'vertices' \| 'copiar', feicao }` (com `definirOpcoesPopup({ copiarParaAreaDeTransferencia: false })` o componente não escreve na área de transferência; o evento sai igual) | Fase 3 / 2.1.0 |

@@ -92,6 +92,12 @@ export interface EstiloFeicao {
   terminacaoTraco?: TerminacaoTraco;
   /** Cantos do traço: `'arredondada'` (padrão), `'chanfrada'` ou `'angular'`. */
   juncaoTraco?: JuncaoTraco;
+  /**
+   * Alça de escala: com a feição selecionada, aparece um quadradinho na borda (a `raioM` metros do `centro`). Arrastar
+   * mostra um círculo de prévia e, ao soltar, o componente dispara `cad-feicao-escalada` `{ camadaId, id, centro, raioM }`;
+   * quem refaz a feição no tamanho novo é o consumidor. Limites: `minM`/`maxM` (padrão 0,05 a 5000 m).
+   */
+  alcaEscala?: { centro: LatLonPar; raioM: number; minM?: number; maxM?: number };
   icone?: string;
   tamanhoIcone?: number;
   rotacaoIcone?: number;

@@ -21,6 +21,7 @@ import { EdicaoFeicoes } from './cad-feicoes-edicao';
 import { ConsultaEspacialFeicoes } from './cad-feicoes-consulta';
 import { PonteiroFeicoes } from './cad-feicoes-ponteiro';
 import { SelecaoPorRegiao } from './cad-feicoes-selecao-regiao';
+import { AlcaEscala } from '../../gerencigeo-canvas/alca_escala';
 import { TecladoEdicao } from './cad-feicoes-teclado';
 import type { EditorVertices } from '../../gerencigeo-canvas/feature_editor_vertices';
 import type { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
@@ -96,6 +97,7 @@ export class GerenciadorFeicoes {
   private camera: CameraFeicoes;
   private repositorio: RepositorioFeicoes;
   private cursores: CursoresRemotos;
+  private alcaEscala: AlcaEscala;
   private margensHud: Partial<MargensHud> = {};
   /** Aceita a coordenada (0, 0) exata nas feições de entrada (atributo `aceitar-origem`). */
   public aceitarOrigem = false;
@@ -212,6 +214,10 @@ export class GerenciadorFeicoes {
       divisaoAtiva: () => this.ferramentas.ferramentaAtiva === 'dividir',
       encerrarDesenho: () => this.ferramentas.desativarFerramenta()
     });
+    this.alcaEscala = new AlcaEscala({
+      obterMapa: () => this.contexto.obterMapa(),
+      emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe)
+    });
     this.cursores = new CursoresRemotos(() => this.contexto.obterMapa());
     this.snap = new ControleSnap({
       aplica: () => this.atalhosValem(),
@@ -239,6 +245,7 @@ export class GerenciadorFeicoes {
       },
       aoSelecionar: (feicoes) => {
         this.contexto.emitir('cad-selecao', { feicoes });
+        this.alcaEscala.atualizar(feicoes);
         if (this.edicao.editando) {
           // sair da feição em edição encerra a edição; o popup volta conforme a seleção nova
           const ed = this.edicao.feicao!;
@@ -259,6 +266,7 @@ export class GerenciadorFeicoes {
   /** Depois de qualquer mudança nos dados: descarta seleção órfã e atualiza/fecha o popup aberto. */
   private aposDados(): void {
     this.selecao.reconciliar();
+    this.alcaEscala.atualizar(this.selecao.obter());
     if (this.edicao.editando) {
       const ed = this.edicao.feicao!;
       const atualEd = this.buscar(ed.camadaId, ed.id);
@@ -520,6 +528,7 @@ export class GerenciadorFeicoes {
   }
 
   public destruir(): void {
+    this.alcaEscala.destruir();
     // o controle guarda o mapa; depois de reconectar o componente o mapa é outro
     this.ferramentas.destruir();
     this.cursores.limpar();

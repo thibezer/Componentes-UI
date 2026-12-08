@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.44.0 — 2026-12-08
+
+> No app: `npm install @thibezer/ui-components-kit@2.44.0`.
+
+### Canvas CAD (`<ui-canvas-cad>`): alça de escala
+
+- **`estilo.alcaEscala = { centro, raioM, minM?, maxM? }`:** com a feição selecionada, aparece um quadradinho na borda (a `raioM` metros do `centro`). Arrastar mostra um círculo de prévia e, ao soltar, o componente dispara `cad-feicao-escalada` `{ camadaId, id, centro, raioM }` (valor limitado a `minM`/`maxM`). O kit não altera a geometria: o consumidor refaz a feição no tamanho novo. Feições bloqueadas, ocultas ou excluídas não mostram a alça; seleção com mais de 12 alças não mostra nenhuma.
+
 ## 2.43.0 — 2026-12-08
 
 > No app: `npm install @thibezer/ui-components-kit@2.43.0`.
