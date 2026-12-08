@@ -118,6 +118,8 @@ export interface JanelaCorrida {
 export interface PlanoArvore {
   estrutura: EstruturaArvore;
   janelas: Map<string, JanelaCorrida>;
+  /** Camadas expandidas cujos filhos ultrapassam a altura útil da árvore (cabeçalho fixo no topo). */
+  camadasFixas: ReadonlySet<string>;
   alturaLinha: number;
   /** Lista virtual ativa (árvore com altura): sem o limite de linhas do "Mostrar mais". */
   semLimite: boolean;
@@ -237,12 +239,13 @@ export function posicionarJanelas(
   estrutura: EstruturaArvore,
   viewport: ViewportVirtual | null,
   drawerCamadaId: string | null = null
-): { janelas: Map<string, JanelaCorrida>; alturaLinha: number } {
+): { janelas: Map<string, JanelaCorrida>; camadasFixas: Set<string>; alturaLinha: number } {
   const ativo = viewport !== null && Number.isFinite(viewport.altura) && viewport.altura > 0;
   const h = positivo(viewport?.alturaLinha, ALTURA_LINHA_PADRAO.normal);
   const alturaDrawer = positivo(viewport?.alturaDrawer, ALTURA_DRAWER_ESTIMADA);
   const alturaAviso = positivo(viewport?.alturaAviso, ALTURA_AVISO_TRUNCAMENTO);
   const janelas = new Map<string, JanelaCorrida>();
+  const camadasFixas = new Set<string>();
   const visitados = new Set<string>();
   let y = 0;
 
@@ -258,6 +261,7 @@ export function posicionarJanelas(
       if (drawerCamadaId === id) y += alturaDrawer;
     }
     const filhosNaTela = exibidoNaTela && cont.exibido;
+    const inicioFilhos = y;
     for (const filho of cont.filhos) {
       if (filho.tipo === 'camada') {
         visitar(filho.nodo, filhosNaTela);
@@ -276,12 +280,15 @@ export function posicionarJanelas(
     if (filhosNaTela) {
       if (cont.totalFeicoes > cont.feicoesExibidas) y += alturaAviso;
       if (cont.filhos.length === 0 && cont.totalFeicoes === 0) y += ALTURA_LINHA_VAZIA;
+      if (ativo && y - inicioFilhos > viewport!.altura) {
+        camadasFixas.add(id);
+      }
     }
     if (exibidoNaTela) y += BORDA_GRUPO;
   };
 
   for (const raiz of estrutura.raizes) visitar(raiz, true);
-  return { janelas, alturaLinha: h };
+  return { janelas, camadasFixas, alturaLinha: h };
 }
 
 /** A árvore tem altura (layout real): a lista é virtual e não precisa do limite de linhas por camada. */
@@ -297,8 +304,8 @@ export function planejarArvore(
   const semLimite = listaSemLimite(viewport);
   // Com a lista virtual só as linhas visíveis vão ao DOM: o "Mostrar mais" deixa de ser necessário
   const estrutura = estruturarArvore(semLimite ? { ...entrada, limite: () => Infinity } : entrada);
-  const { janelas, alturaLinha } = posicionarJanelas(estrutura, viewport, drawerCamadaId);
-  return { estrutura, janelas, alturaLinha, semLimite };
+  const { janelas, camadasFixas, alturaLinha } = posicionarJanelas(estrutura, viewport, drawerCamadaId);
+  return { estrutura, janelas, camadasFixas, alturaLinha, semLimite };
 }
 
 /** Alguma corrida do container é virtual (as linhas levam `aria-setsize`/`aria-posinset`). */

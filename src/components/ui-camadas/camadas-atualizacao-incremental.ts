@@ -43,6 +43,7 @@ import {
   mapearGrupos,
   reconciliarContainer,
   removerComEspaco,
+  sincronizarCamadasFixasDOM,
   type ContextoJanela,
   type LigarElementos
 } from './camadas-janela-dom';
@@ -371,6 +372,7 @@ export function tentarAtualizacaoIncremental(
   for (const id of comAncestrais(afetadas, host.camadas)) {
     if (!atualizarResumoCamada(ctx, id)) return false;
   }
+  sincronizarCamadasFixasDOM(grupos, plano.camadasFixas);
   host.planoVirtual = plano;
   if (mudanca.selecaoAfetada || host.selectedFeatureIds.size > 0) sincronizarRodapeDOM(host, shadow);
   return true;

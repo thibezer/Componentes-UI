@@ -239,6 +239,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     const isSettingsOpen = activeSettingsLayerId === layer.id;
     const isActiveLayer = camadaAtivaId === layer.id;
     const isSelectedLayer = selectedLayerIds?.has(layer.id) ?? false;
+    const isFixa = plano.camadasFixas.has(layer.id);
     const heranca = herdado.get(layer.id);
     const ocultaPorAncestral = heranca?.ocultaPorAncestral === true;
     const travadaPorAncestral = heranca?.travadaPorAncestral === true;
@@ -381,7 +382,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
       isActiveLayer ? 'active-drawing-layer' : ''
     } ${isSelectedLayer ? 'selected-row' : ''} ${depth > 0 ? 'is-sublayer' : ''} ${isGroup ? 'is-group-row' : ''} ${ocultaPorAncestral ? 'herdado-oculto' : ''} ${
       travadaPorAncestral ? 'herdado-travado' : ''
-    }" data-layer-row="${safeId}" data-layer-id="${safeId}" tabindex="-1" draggable="true" part="${
+    }${isFixa ? ' ui-layer-row-fixa' : ''}" data-layer-row="${safeId}" data-layer-id="${safeId}" tabindex="-1" draggable="true" part="${
       isActiveLayer
         ? isSelectedLayer
           ? 'camada camada-ativa camada-selecionada'

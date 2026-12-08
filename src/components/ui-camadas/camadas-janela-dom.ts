@@ -299,3 +299,28 @@ export function linhaPorChave(raiz: ParentNode, chave: string): HTMLElement | nu
   if (!atributo) return null;
   return buscarPorAtributo(raiz, atributo, chave.slice(2));
 }
+
+/** Compara dois conjuntos de ids de camada sem alocar memória. */
+export function conjuntosIguais(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const item of a) {
+    if (!b.has(item)) return false;
+  }
+  return true;
+}
+
+/** Atualiza a classe de cabeçalho fixo no topo nas linhas de camada presentes no DOM. */
+export function sincronizarCamadasFixasDOM(
+  grupos: ReadonlyMap<string, Element>,
+  camadasFixas: ReadonlySet<string>
+): void {
+  for (const [id, grupo] of grupos) {
+    const linha = filhoDireto(grupo, 'ui-layer-row');
+    if (!linha) continue;
+    const deveFixar = camadasFixas.has(id);
+    if (linha.classList.contains('ui-layer-row-fixa') !== deveFixar) {
+      linha.classList.toggle('ui-layer-row-fixa', deveFixar);
+    }
+  }
+}

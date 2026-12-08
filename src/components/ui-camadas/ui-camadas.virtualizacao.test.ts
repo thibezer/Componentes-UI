@@ -584,4 +584,99 @@ describe('camadas-virtual (funções puras)', () => {
     expect(posicaoDaFeicao(lista, 'd')).toBe(3);
     expect(posicaoDaFeicao(null as unknown as FeicaoItem[], 'a')).toBe(-1);
   });
+
+  describe('cabeçalho de camada fixo no topo (sticky)', () => {
+    const linhaCamada = (el: UICamadas, id: string) => buscarPorAtributo(sr(el), 'data-layer-row', id)!;
+
+    beforeEach(() => {
+      document.body.innerHTML = '';
+      localStorage.clear();
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.id === 'ui-layer-tree-mount' || this.classList.contains('ui-camadas-corpo') ? ALTURA_ARVORE : 0;
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('marca apenas camadas expandidas cujos objetos ultrapassam a altura útil do painel', () => {
+      // ALTURA_ARVORE = 500, H = 25 -> até 20 feições (500px) cabem; 21+ (525px) ultrapassam
+      const camadas = camadasN(3);
+      const feicoes = [
+        ...Array.from({ length: 10 }, (_, i) => feicao(`a${i}`, 'c0')), // 250px <= 500px
+        ...Array.from({ length: 21 }, (_, i) => feicao(`b${i}`, 'c1')), // 525px > 500px
+        ...Array.from({ length: 50 }, (_, i) => feicao(`c${i}`, 'c2'))  // será recolhida
+      ];
+      const el = criarPainel(camadas, feicoes);
+      linhaCamada(el, 'c2').querySelector<HTMLElement>('[data-layer-expand]')!.click();
+
+      expect(linhaCamada(el, 'c0').classList.contains('ui-layer-row-fixa')).toBe(false);
+      expect(linhaCamada(el, 'c1').classList.contains('ui-layer-row-fixa')).toBe(true);
+      expect(linhaCamada(el, 'c2').classList.contains('ui-layer-row-fixa')).toBe(false);
+
+      // Expandir c2 (50 feições = 1250px > 500px) ativa a classe fixa; recolher remove
+      linhaCamada(el, 'c2').querySelector<HTMLElement>('[data-layer-expand]')!.click();
+      expect(linhaCamada(el, 'c2').classList.contains('ui-layer-row-fixa')).toBe(true);
+      linhaCamada(el, 'c2').querySelector<HTMLElement>('[data-layer-expand]')!.click();
+      expect(linhaCamada(el, 'c2').classList.contains('ui-layer-row-fixa')).toBe(false);
+    });
+
+    it('atualização incremental adiciona e remove ui-layer-row-fixa ao cruzar a altura útil', () => {
+      const camadas = camadasN(1);
+      const iniciais = Array.from({ length: 18 }, (_, i) => feicao(`f${i}`, 'c0')); // 450px <= 500px
+      const el = criarPainel(camadas, iniciais);
+      expect(linhaCamada(el, 'c0').classList.contains('ui-layer-row-fixa')).toBe(false);
+
+      // Adiciona mais 5 feições (total 23 * 25 = 575px > 500px) em lote
+      el.emLote(() => {
+        for (let i = 18; i < 23; i++) el.adicionarFeicao(feicao(`f${i}`, 'c0'));
+      });
+      expect(linhaCamada(el, 'c0').classList.contains('ui-layer-row-fixa')).toBe(true);
+
+      // Remove 5 feições (volta para 18 * 25 = 450px <= 500px)
+      el.emLote(() => {
+        for (let i = 18; i < 23; i++) el.removerFeicao(`f${i}`);
+      });
+      expect(linhaCamada(el, 'c0').classList.contains('ui-layer-row-fixa')).toBe(false);
+    });
+
+    it('redimensionar a altura útil do painel atualiza as camadas fixas no próximo quadro', async () => {
+      let alturaAtual = 500;
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.id === 'ui-layer-tree-mount' || this.classList.contains('ui-camadas-corpo') ? alturaAtual : 0;
+      });
+
+      const el = criarPainel(camadasN(1), Array.from({ length: 12 }, (_, i) => feicao(`f${i}`, 'c0'))); // 300px
+      expect(linhaCamada(el, 'c0').classList.contains('ui-layer-row-fixa')).toBe(false);
+
+      // Painel encolhe para 200px: 300px > 200px -> passa a fixar no topo
+      alturaAtual = 200;
+      arvore(el).dispatchEvent(new Event('scroll'));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(linhaCamada(el, 'c0').classList.contains('ui-layer-row-fixa')).toBe(true);
+    });
+
+    it('subcamadas e grupo pai com objetos além da altura útil ficam ambos fixos; sem viewport fica vazio', () => {
+      const camadas: CamadaItem[] = [
+        { id: 'pai', name: 'Grupo Pai', isGroup: true },
+        { id: 'filha', name: 'Subcamada', parentId: 'pai' }
+      ];
+      const feicoes = Array.from({ length: 25 }, (_, i) => feicao(`f${i}`, 'filha'));
+      const porCamada = new Map<string, FeicaoItem[]>([['filha', feicoes]]);
+      const estrutura = estruturarArvore({
+        hierarquia: construirHierarquiaCamadas(camadas),
+        feicoesPorCamada: porCamada,
+        expandida: () => true,
+        limite: () => Infinity
+      });
+
+      expect(posicionarJanelas(estrutura, null).camadasFixas.size).toBe(0);
+      expect(posicionarJanelas(estrutura, { topo: 0, altura: 0, alturaLinha: 25 }).camadasFixas.size).toBe(0);
+
+      const com = posicionarJanelas(estrutura, { topo: 0, altura: 500, alturaLinha: 25 });
+      expect(com.camadasFixas.has('pai')).toBe(true);
+      expect(com.camadasFixas.has('filha')).toBe(true);
+    });
+  });
 });

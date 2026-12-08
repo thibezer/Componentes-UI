@@ -18,7 +18,12 @@ import {
   containersComJanelaAlterada,
   entradaPlanoSemBusca
 } from './camadas-atualizacao-incremental';
-import { mapearGrupos, type ContextoJanela } from './camadas-janela-dom';
+import {
+  conjuntosIguais,
+  mapearGrupos,
+  sincronizarCamadasFixasDOM,
+  type ContextoJanela
+} from './camadas-janela-dom';
 import { calcularEstadoHerdado, construirHierarquiaCamadas } from './camadas-hierarquia';
 import { listaSemLimite, planejarArvore, posicionarJanelas, type PlanoArvore, type ViewportVirtual } from './camadas-virtual';
 import { buscarPorAtributo } from './camadas-utils';
@@ -219,27 +224,38 @@ export function atualizarJanelaVirtual(
         host.activeSettingsLayerId
       );
     } else {
-      const { janelas, alturaLinha } = posicionarJanelas(anterior.estrutura, viewport, host.activeSettingsLayerId);
-      plano = { estrutura: anterior.estrutura, janelas, alturaLinha, semLimite: anterior.semLimite };
+      const { janelas, camadasFixas, alturaLinha } = posicionarJanelas(anterior.estrutura, viewport, host.activeSettingsLayerId);
+      plano = { estrutura: anterior.estrutura, janelas, camadasFixas, alturaLinha, semLimite: anterior.semLimite };
     }
     const ids = containersComJanelaAlterada(anterior, plano);
-    if (ids.length === 0) {
+    const fixasMudaram = !conjuntosIguais(anterior.camadasFixas, plano.camadasFixas);
+    if (ids.length === 0 && !fixasMudaram) {
       host.planoVirtual = plano;
       return { ok: true, focoPerdido: false };
     }
-    let herdado: ReturnType<typeof calcularEstadoHerdado> | null = null;
-    const ctx: ContextoJanela = {
-      shadow,
-      plano,
-      selecionadas: host.selectedFeatureIds,
-      editandoFeicaoId: host.editingFeatureId,
-      herdado: () => (herdado ??= calcularEstadoHerdado(host.camadas)),
-      idsRefazer: new Set<string>(),
-      ligar: ligadorDeLinhas(host, shadow, dragDrop)
-    };
-    if (!aplicarPlanoNosContainers(ctx, mapearGrupos(arvore), ids)) return falha;
+    const grupos = mapearGrupos(arvore);
+    let focoPerdido = false;
+    let tabulavelRemovida = false;
+    if (ids.length > 0) {
+      let herdado: ReturnType<typeof calcularEstadoHerdado> | null = null;
+      const ctx: ContextoJanela = {
+        shadow,
+        plano,
+        selecionadas: host.selectedFeatureIds,
+        editandoFeicaoId: host.editingFeatureId,
+        herdado: () => (herdado ??= calcularEstadoHerdado(host.camadas)),
+        idsRefazer: new Set<string>(),
+        ligar: ligadorDeLinhas(host, shadow, dragDrop)
+      };
+      if (!aplicarPlanoNosContainers(ctx, grupos, ids)) return falha;
+      focoPerdido = ctx.focoPerdido === true;
+      tabulavelRemovida = ctx.tabulavelRemovida === true;
+    }
+    if (fixasMudaram) {
+      sincronizarCamadasFixasDOM(grupos, plano.camadasFixas);
+    }
     host.planoVirtual = plano;
-    return { ok: true, focoPerdido: ctx.focoPerdido === true, tabulavelRemovida: ctx.tabulavelRemovida === true };
+    return { ok: true, focoPerdido, tabulavelRemovida };
   } catch (erro) {
     console.warn('[UI-Camadas] atualização da janela virtual falhou; redesenhando o painel.', erro);
     return falha;
