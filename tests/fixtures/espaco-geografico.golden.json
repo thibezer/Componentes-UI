@@ -6038,12 +6038,12 @@
   {
    "camadaId": "c",
    "coordenada": [
-    -23.501,
-    -46.599999999999994
+    -23.500902925928916,
+    -46.6
    ],
-   "distanciaPx": 1.0000000001222134,
-   "feicaoId": "q",
-   "tipo": "meio"
+   "distanciaPx": 8.707407108427901,
+   "feicaoId": "c",
+   "tipo": "quadrante"
   },
   {
    "camadaId": "c",

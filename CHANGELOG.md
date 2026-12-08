@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.42.0 — 2026-12-07
+
+> No app: `npm install @thibezer/ui-components-kit@2.42.0`.
+
+### Painel de Camadas (`<ui-camadas>`): seleção múltipla e novo drawer de propriedades
+
+- **Seleção múltipla de camadas:** suporte a `Ctrl+Click` e `Shift+Click` com emissão de `ui-camadas-selecionadas`, além de exclusão em lote pelo rodapé com confirmação em 2 passos.
+- **Drawer de Propriedades redesenhado:**
+  - Barra compacta de **Cor e Opacidade** com swatch de cor, trilha quadriculada e campo numérico digitável em porcentagem (`0–100%`).
+  - Seção **Traçado** com prévia SVG fiel (sólido, tracejado, pontilhado, traço-ponto), slider de espessura (`0.5–8px`), campo numérico digitável em `px` ao lado do slider e seletor de estilo via `ui-lista-flutuante`.
+  - Rodapé compacto com contagem de feições/subcamadas, botão `+ Subcamada` e botão `Excluir` com confirmação em 2 passos.
+  - Fechamento automático ao clicar em outro grupo e ajustes de alinhamento visual e tipográfico nos controles compactos.
+
+### Canvas CAD (`<ui-canvas-cad>`): novos modos de snap
+
+- **Snaps avançados:** suporte a snap de interseção, círculo, perpendicular e tangente com referência, ícone específico por tipo de snap e filtros individuais configuráveis.
+
 ## 2.41.0 — 2026-12-06
 
 > No app: `npm install @thibezer/ui-components-kit@2.41.0`.
