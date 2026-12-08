@@ -25,7 +25,7 @@
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   font-size: clamp(11px, 0.85rem, 13px);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--ui-altura-linha-compacta, 1.2);
   transition: background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
               color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
@@ -78,8 +78,7 @@
 ::slotted(p) {
   display: inline-flex;
   align-items: center;
-  line-height: 1;
-  transform: translateY(-0.5px);
+  line-height: var(--ui-altura-linha-compacta, 1.2);
 }
 
 ::slotted(div) {

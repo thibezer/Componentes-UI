@@ -47,8 +47,8 @@
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 6px);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
-  font-size: clamp(11px, 0.85rem, 13px);
-  line-height: 1;
+  font-size: var(--ui-lista-flutuante-font-size, clamp(11px, 0.85rem, 13px));
+  line-height: var(--ui-altura-linha-compacta, 1.2);
   cursor: pointer;
   box-sizing: border-box;
   touch-action: manipulation;
@@ -74,14 +74,16 @@
 }
 
 .ui-lista-flutuante__seta {
-  font-size: 10px;
-  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: transform 0.2s ease;
   color: var(--ui-cor-texto-secundario, #888899);
   flex-shrink: 0;
+}
+
+.ui-lista-flutuante__seta svg {
+  display: block;
   shape-rendering: geometricPrecision;
 }
 

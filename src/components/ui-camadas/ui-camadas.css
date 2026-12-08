@@ -918,6 +918,7 @@
 
 .ui-drawer-lista {
   --ui-campo-altura: 22px;
+  --ui-lista-flutuante-font-size: 10px;
   font-size: 10px;
 }
 

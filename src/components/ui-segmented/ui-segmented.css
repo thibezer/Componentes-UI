@@ -94,7 +94,7 @@
   font-weight: 500;
   cursor: pointer;
   border-radius: calc(var(--ui-raio-borda, 8px) - 2px);
-  line-height: 1;
+  line-height: var(--ui-altura-linha-compacta, 1.2);
   white-space: nowrap;
   transition: color 0.15s ease;
   box-sizing: border-box;
