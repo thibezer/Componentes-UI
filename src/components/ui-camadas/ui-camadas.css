@@ -861,6 +861,7 @@
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 14%, transparent);
   background-color: #202026;
+  background-clip: padding-box;
   background-image:
     linear-gradient(90deg, transparent 0%, var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A)) 100%),
     linear-gradient(45deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%),
@@ -868,6 +869,7 @@
     linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.14) 75%),
     linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.14) 75%);
   background-size: 100% 100%, 8px 8px, 8px 8px, 8px 8px, 8px 8px;
+  background-repeat: no-repeat, repeat, repeat, repeat, repeat;
   background-position: 0 0, 0 0, 0 4px, 4px -4px, -4px 0;
   display: flex;
   align-items: center;
