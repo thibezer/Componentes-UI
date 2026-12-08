@@ -975,20 +975,27 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
     });
   });
 
-  describe('Ajuste de Traçado Padrão da Camada', () => {
-    it('deve exibir e atualizar espessura e estilo do traço padrão emitindo ui-camada-tracado', () => {
+  describe('Ajuste de Traçado da Camada', () => {
+    it('deve exibir e atualizar espessura (slider e campo digitável) e estilo do traço emitindo ui-camada-tracado', () => {
       painel.definirCamadas([{ id: 'l1', name: 'Vias', color: '#FF7033', strokeWidth: 3, dashArray: '6, 6' }], []);
       const shadow = painel.shadowRoot!;
 
       // Abre o drawer de configurações
       (shadow.querySelector('[data-layer-settings="l1"]') as HTMLElement).click();
 
-      const badge = shadow.getElementById('badge-stroke-l1');
+      const badgeAntigo = shadow.getElementById('badge-stroke-l1');
+      const inputNumero = shadow.getElementById('input-stroke-l1') as HTMLInputElement;
       const previewLine = shadow.getElementById('preview-stroke-line-l1');
       const slider = shadow.querySelector('[data-layer-stroke-width="l1"]') as HTMLInputElement;
       const selectDash = shadow.querySelector('[data-layer-dash-select="l1"]') as HTMLSelectElement;
+      const strokeInputs = shadow.querySelector('.ui-drawer-stroke-inputs');
+      const drawerTexto = shadow.getElementById('settings-drawer-l1')?.textContent ?? '';
 
-      expect(badge?.textContent).toBe('3px');
+      expect(badgeAntigo).toBeNull();
+      expect(drawerTexto).toContain('Traçado');
+      expect(drawerTexto).not.toContain('Traçado Padrão');
+      expect(strokeInputs?.contains(inputNumero)).toBe(true);
+      expect(inputNumero.value).toBe('3');
       expect(slider.value).toBe('3');
       expect(selectDash.value).toBe('6, 6');
       expect(previewLine?.getAttribute('stroke-width')).toBe('3');
@@ -1000,21 +1007,40 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
 
       slider.value = '4.5';
       slider.dispatchEvent(new Event('input', { bubbles: true }));
-      expect(badge?.textContent).toBe('4.5px');
+      expect(inputNumero.value).toBe('4.5');
       expect(previewLine?.getAttribute('stroke-width')).toBe('4.5');
       expect(previewLine?.getAttribute('stroke-dasharray')).toBe('10, 7');
       expect(painel.camadas[0].strokeWidth).toBe(4.5);
 
+      // Digita novo valor no campo numérico ao lado do slider
+      inputNumero.value = '6';
+      inputNumero.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(slider.value).toBe('6');
+      expect(previewLine?.getAttribute('stroke-width')).toBe('6');
+      expect(painel.camadas[0].strokeWidth).toBe(6);
+
+      // Valor fora do limite deve fazer clamp ao confirmar
+      inputNumero.value = '15';
+      inputNumero.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(inputNumero.value).toBe('8');
+      expect(slider.value).toBe('8');
+      expect(painel.camadas[0].strokeWidth).toBe(8);
+
+      // Valor vazio/inválido no blur/change deve restaurar o valor atual
+      inputNumero.value = '';
+      inputNumero.dispatchEvent(new Event('blur', { bubbles: true }));
+      expect(inputNumero.value).toBe('8');
+
       selectDash.value = '2, 4';
       selectDash.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('0.01, 10');
+      expect(previewLine?.getAttribute('stroke-dasharray')).toBe('0.01, 18');
       expect(previewLine?.getAttribute('stroke-linecap')).toBe('round');
       expect(painel.camadas[0].dashArray).toBe('2, 4');
 
-      expect(spy).toHaveBeenCalledTimes(2);
-      expect(spy.mock.calls[1][0].detail).toEqual({
+      expect(spy).toHaveBeenCalledTimes(4);
+      expect(spy.mock.calls[3][0].detail).toEqual({
         camadaId: 'l1',
-        strokeWidth: 4.5,
+        strokeWidth: 8,
         dashArray: '2, 4'
       });
     });

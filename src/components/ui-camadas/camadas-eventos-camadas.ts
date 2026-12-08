@@ -298,12 +298,13 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
     });
   });
 
-  // Ajuste de traçado padrão no drawer da camada (espessura e estilo de linha)
+  // Ajuste de traçado no drawer da camada (espessura e estilo de linha)
   const atualizarTracadoNoDOM = (
     layerId: string,
     novoStrokeWidth?: number,
     novoDashArray?: string,
-    persistirAgora = false
+    persistirAgora = false,
+    preservarInputDigitacao = false
   ) => {
     const layer = host.camadas.find((l) => l.id === layerId);
     if (!layer) return;
@@ -319,8 +320,13 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       typeof layer.strokeWidth === 'number' && Number.isFinite(layer.strokeWidth) ? layer.strokeWidth : 2;
     const dashArrayAtual = typeof layer.dashArray === 'string' ? layer.dashArray : '';
 
-    const badge = shadow.getElementById(`badge-stroke-${layerId}`);
-    if (badge) badge.textContent = `${strokeWidthAtual}px`;
+    const slider = shadow.querySelector(`[data-layer-stroke-width="${layerId}"]`) as HTMLInputElement | null;
+    if (slider) slider.value = String(strokeWidthAtual);
+
+    if (!preservarInputDigitacao) {
+      const inputNumero = shadow.getElementById(`input-stroke-${layerId}`) as HTMLInputElement | null;
+      if (inputNumero) inputNumero.value = String(strokeWidthAtual);
+    }
 
     const previewLine = shadow.getElementById(`preview-stroke-line-${layerId}`);
     if (previewLine) {
@@ -355,6 +361,33 @@ export function conectarEventosCamadas(host: CamadasHostCompleto, shadow: Shadow
       if (!Number.isFinite(val)) return;
       atualizarTracadoNoDOM(layerId, val, undefined, true);
     });
+  });
+
+  shadow.querySelectorAll('[data-layer-stroke-width-input]').forEach((inputEl) => {
+    const input = inputEl as HTMLInputElement;
+    input.addEventListener('input', () => {
+      const layerId = input.getAttribute('data-layer-stroke-width-input');
+      if (!layerId) return;
+      const val = parseFloat(input.value.replace(',', '.'));
+      if (!Number.isFinite(val)) return;
+      atualizarTracadoNoDOM(layerId, val, undefined, false, true);
+    });
+    const confirmar = () => {
+      const layerId = input.getAttribute('data-layer-stroke-width-input');
+      if (!layerId) return;
+      const layer = host.camadas.find((l) => l.id === layerId);
+      if (!layer) return;
+      const val = parseFloat(input.value.replace(',', '.'));
+      if (Number.isFinite(val)) {
+        atualizarTracadoNoDOM(layerId, val, undefined, true, false);
+      } else {
+        const atual =
+          typeof layer.strokeWidth === 'number' && Number.isFinite(layer.strokeWidth) ? layer.strokeWidth : 2;
+        input.value = String(atual);
+      }
+    };
+    input.addEventListener('change', confirmar);
+    input.addEventListener('blur', confirmar);
   });
 
   shadow.querySelectorAll('[data-layer-dash-select]').forEach((sel) => {

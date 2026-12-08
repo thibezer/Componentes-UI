@@ -311,21 +311,24 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
             </div>
           </div>
 
-          <!-- Traçado Padrão da Camada -->
+          <!-- Traçado da Camada -->
           <div class="ui-drawer-row">
             <div class="ui-drawer-row-label">
-              <span>Traçado Padrão</span>
-              <span class="ui-drawer-badge" id="badge-stroke-${safeId}">${currentStrokeWidth}px</span>
+              <span>Traçado</span>
             </div>
             <div class="ui-drawer-stroke-controls">
-              <div class="ui-drawer-stroke-preview" title="Prévia do traçado padrão">
+              <div class="ui-drawer-stroke-preview" title="Prévia do traçado">
                 <svg viewBox="0 0 260 14" width="100%" height="14" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                   <line id="preview-stroke-line-${safeId}" x1="4" y1="7" x2="256" y2="7" stroke="${safeColor}" stroke-width="${currentStrokeWidth}" stroke-dasharray="${escapeHtml(previewTracado.dasharray)}" stroke-linecap="${previewTracado.linecap}" />
                 </svg>
               </div>
               <div class="ui-drawer-stroke-inputs">
-                <input type="range" aria-label="Espessura do traço padrão" min="0.5" max="8" step="0.5" value="${currentStrokeWidth}" data-layer-stroke-width="${safeId}" class="ui-drawer-slider ui-drawer-stroke-slider" />
-                <ui-lista-flutuante class="ui-drawer-lista ui-drawer-dash-select" data-layer-dash-select="${safeId}" value="${escapeHtml(currentDashArray)}" aria-label="Estilo do traço padrão">
+                <input type="range" aria-label="Espessura do traço" min="0.5" max="8" step="0.5" value="${currentStrokeWidth}" data-layer-stroke-width="${safeId}" class="ui-drawer-slider ui-drawer-stroke-slider" />
+                <label class="ui-drawer-stroke-width-wrap" title="Largura do traçado em pixels (0.5 a 8)">
+                  <input type="number" class="ui-drawer-stroke-number" id="input-stroke-${safeId}" data-layer-stroke-width-input="${safeId}" min="0.5" max="8" step="0.5" value="${currentStrokeWidth}" aria-label="Largura do traçado em pixels" />
+                  <span class="ui-drawer-stroke-unit" aria-hidden="true">px</span>
+                </label>
+                <ui-lista-flutuante class="ui-drawer-lista ui-drawer-dash-select" data-layer-dash-select="${safeId}" value="${escapeHtml(currentDashArray)}" aria-label="Estilo do traço">
                   <option value="">Sólido</option>
                   <option value="6, 6">Tracejado</option>
                   <option value="2, 4">Pontilhado</option>
