@@ -64,6 +64,8 @@ export const carregarModuloMapa = () => import('./mapa');
 export const carregarModuloCanvas = () => import('./canvas');
 /** Prancha de desenho em mm (sem Leaflet). */
 export const carregarModuloPrancha = () => import('./prancha');
+/** Editor visual de blocos paramétricos (sem Leaflet). */
+export const carregarModuloEditorBloco = () => import('./editor-bloco');
 
 // Tipos exportados para IntelliSense sem custo de runtime
 export type { UIMapa } from './components/ui-mapa';
@@ -72,6 +74,7 @@ export type { UIMapaLinha } from './components/ui-mapa/ui-mapa-linha';
 export type { UICanvasCAD } from './components/ui-canvas-cad';
 export type { UICanvasPrancha } from './components/ui-canvas-prancha';
 export type { UIEditorPrancha } from './components/ui-editor-prancha';
+export type { UIEditorBloco } from './components/ui-editor-bloco';
 
 // Auto-carregamento declarativo caso as tags existam no DOM (Ambiente CDN / HTML)
 if (typeof document !== 'undefined') {
@@ -81,6 +84,9 @@ if (typeof document !== 'undefined') {
     }
     if (document.querySelector('ui-canvas-cad') && !customElements.get('ui-canvas-cad')) {
       import('./canvas');
+    }
+    if (document.querySelector('ui-editor-bloco') && !customElements.get('ui-editor-bloco')) {
+      import('./editor-bloco');
     }
     if (document.querySelector('ui-canvas-prancha, ui-editor-prancha') && !(customElements.get('ui-canvas-prancha') && customElements.get('ui-editor-prancha'))) {
       import('./prancha');
@@ -129,6 +135,7 @@ import type { UISkeleton, UIEsqueleto } from './components/ui-skeleton';
 import type { UICanvasCAD } from './components/ui-canvas-cad';
 import type { UICanvasPrancha } from './components/ui-canvas-prancha';
 import type { UIEditorPrancha } from './components/ui-editor-prancha';
+import type { UIEditorBloco } from './components/ui-editor-bloco';
 import type { UITabelaPropriedades, UIPainelPropriedades, UIPropriedades } from './components/ui-tabela-propriedades';
 import type { UIRibbon, UIPaletaFerramentas } from './components/ui-barra-ferramentas';
 import type { UICamadas, UIPainelCamadas, UILayerPanel } from './components/ui-camadas';
@@ -182,6 +189,7 @@ declare global {
     'ui-canvas-cad': UICanvasCAD;
     'ui-canvas-prancha': UICanvasPrancha;
     'ui-editor-prancha': UIEditorPrancha;
+    'ui-editor-bloco': UIEditorBloco;
     'ui-tabela-propriedades': UITabelaPropriedades;
     'ui-painel-propriedades': UIPainelPropriedades;
     'ui-propriedades': UIPropriedades;

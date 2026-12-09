@@ -744,6 +744,18 @@ export class UICanvasCAD extends SafeHTMLElement {
   public obterBloco(grupoId: string) { return this.feicoes.obterBloco(grupoId); }
   /** Prévia dos membros para um mestre com a guia `mestre.geometria` (sem gravar). Devolve quantos membros foram previstos. */
   public previsualizarBloco(mestre: Parameters<GerenciadorFeicoes['previsualizarBloco']>[0]) { return this.feicoes.previsualizarBloco(mestre); }
+  /** Insere um bloco pelo mouse: clique no ponto de inserção (ou nos vértices da guia; duplo clique/Enter conclui). Esc cancela. */
+  public inserirBlocoPorMouse(nome: string, opcoes: Parameters<GerenciadorFeicoes['iniciarInserirBlocoPorMouse']>[1]) { return this.feicoes.iniciarInserirBlocoPorMouse(nome, opcoes); }
+  /** Move, gira ou escala a instância pelo mouse (sem `grupoId`, usa o bloco selecionado). Esc ou botão direito cancela. */
+  /** Pontos de controle (Point, Polar, XY) do bloco no mapa, para o app desenhar os grips. */
+  public controlesDoBloco(grupoId: string) { return this.feicoes.controlesDoBloco(grupoId); }
+  /** Arrasta um controle do bloco até a coordenada: grava os parâmetros dele numa transação (`cad-bloco-regerado`). */
+  public moverControleBloco(grupoId: string, controleId: string, coordenada: [number, number]) { return this.feicoes.moverControleBloco(grupoId, controleId, coordenada); }
+  public moverBlocoPorMouse(grupoId?: string) { return this.feicoes.iniciarGestoBloco('mover', grupoId); }
+  public girarBlocoPorMouse(grupoId?: string) { return this.feicoes.iniciarGestoBloco('girar', grupoId); }
+  public escalarBlocoPorMouse(grupoId?: string) { return this.feicoes.iniciarGestoBloco('escalar', grupoId); }
+  public cancelarGestoBloco() { this.feicoes.cancelarGestoBloco(); }
+  public get gestoBlocoAtivo(): boolean { return this.feicoes.gestoBlocoAtivo; }
   public blocoDaFeicao(camadaId: string, id: string) { return this.feicoes.blocoDaFeicao(camadaId, id); }
   /** Aplica um patch de bloco (o `inverso` devolvido pelas operações desfaz); devolve o patch oposto. */
   public desfazerBloco(patch: Parameters<GerenciadorFeicoes['desfazerBloco']>[0]) { return this.feicoes.desfazerBloco(patch); }

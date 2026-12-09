@@ -18,6 +18,8 @@ import { FerramentasDesenho } from './cad-feicoes-desenho';
 import type { ControleOffset } from '../../gerencigeo-canvas/feature_offset_controle';
 import { RepositorioFeicoes } from './cad-feicoes-dados';
 import { GerenciadorBlocos, type OpcoesInserirBloco, type OpcoesEditarBloco, type PatchBloco, type ResultadoOperacaoBloco, type BlocoDaTela } from './cad-blocos';
+import { GestoBloco, type OpcoesGestoInserir, type ResultadoGestoBloco } from './cad-bloco-gesto';
+import type { TipoGestoBloco } from '../../gerencigeo-canvas/blocos';
 import { EdicaoFeicoes } from './cad-feicoes-edicao';
 import { ConsultaEspacialFeicoes } from './cad-feicoes-consulta';
 import { PonteiroFeicoes } from './cad-feicoes-ponteiro';
@@ -99,6 +101,7 @@ export class GerenciadorFeicoes {
   private camera: CameraFeicoes;
   private repositorio: RepositorioFeicoes;
   private blocos: GerenciadorBlocos;
+  private gesto: GestoBloco;
   private cursores: CursoresRemotos;
   private alcaEscala: AlcaEscala;
   private margensHud: Partial<MargensHud> = {};
@@ -125,7 +128,7 @@ export class GerenciadorFeicoes {
     this.ponteiro = new PonteiroFeicoes({
       emitir: (evento, detalhe, cancelavel) => this.contexto.emitir(evento, detalhe, cancelavel),
       feicaoSob: (x, y) => this.consulta.feicaoSob(x, y),
-      interacaoAtiva: () => this.ferramentas.ativo || this.edicao.editando,
+      interacaoAtiva: () => this.ferramentas.ativo || this.edicao.editando || this.gesto.ativo,
       popupNoDuploClique: () => this.modoPopups() !== 'desligado',
       botaoDireitoDaFerramenta: () => {
         if (!this.ferramentas.ativo) return false;
@@ -139,7 +142,7 @@ export class GerenciadorFeicoes {
       obterLayerManager: () => this.contexto.obterLayerManager(),
       lista: (c) => this.lista(c),
       desenhada: (f) => this.desenhada(f),
-      desativarFerramenta: () => this.ferramentas.desativarFerramenta(),
+      desativarFerramenta: () => { this.gesto.cancelar(); this.ferramentas.desativarFerramenta(); },
       selecionar: (refs) => this.selecao.selecionar(refs),
       adicionar: (refs) => this.selecao.adicionar(refs),
       subtrair: (refs) => this.selecao.subtrair(refs),
@@ -192,7 +195,7 @@ export class GerenciadorFeicoes {
       adicionarFeicao: (c, b) => this.adicionarFeicao(c, b),
       buscarSnapEm: (coord, referencia) => this.buscarSnapEm(coord, undefined, referencia),
       snapAtivo: () => this.snap.ativo,
-      prepararDesenho: () => { this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
+      prepararDesenho: () => { this.gesto.cancelar(); this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
       hudsDesenho: () => this.huds,
       rotuloOffset: () => this.visuais.rotuloOffset,
       normalizarCoordenada: (b) => normalizarCoordenada(b, this.opcoesNormalizacao()),
@@ -236,6 +239,15 @@ export class GerenciadorFeicoes {
     this.cursores = new CursoresRemotos(() => this.contexto.obterMapa(), {
       visual: () => this.visuais.cursoresRemotos,
       aoMudar: (usuario, coord) => this.contexto.emitir('cad-cursor-remoto', { usuario, coord })
+    });
+    this.gesto = new GestoBloco({
+      obterMapa: () => this.contexto.obterMapa(),
+      emitir: (evento, detalhe, cancelavel) => this.contexto.emitir(evento, detalhe, cancelavel),
+      blocos: this.blocos,
+      previsualizarMestre: (mestre) => this.previsualizarMestre(mestre),
+      restaurarBloco: (grupoId) => this.restaurarBloco(grupoId),
+      ocupado: () => this.edicao.editando || this.ferramentas.ativo,
+      grupoSelecionado: () => this.grupoSelecionado()
     });
     this.snap = new ControleSnap({
       aplica: () => this.atalhosValem(),
@@ -350,7 +362,7 @@ export class GerenciadorFeicoes {
       return 'cad-feicao-atualizada';
     }
     if (acao === 'feicao-clique') {
-      if (this.ferramentas.ativo) return null; // com uma ferramenta ativa, o clique é do desenho
+      if (this.ferramentas.ativo || this.gesto.ativo) return null; // com uma ferramenta (ou gesto de bloco) ativa, o clique é dela
       const ref = { camadaId: detalhe.camadaId, id: detalhe.feicao.id };
       if (detalhe.subtrativo) this.selecao.subtrair([ref]);
       else if (detalhe.aditivo) this.selecao.adicionar([ref]);
@@ -376,7 +388,7 @@ export class GerenciadorFeicoes {
 
   /** Esc ou clique no vazio: durante a edição só encerra a edição; fora dela, limpa a seleção. */
   public aoPedirLimpeza(): void {
-    if (this.ferramentas.ativo) return; // Esc é tratado pela própria ferramenta
+    if (this.ferramentas.ativo || this.gesto.ativo) return; // Esc é tratado pela própria ferramenta
     if (this.edicao.editando) this.edicao.cancelar();
     else this.selecao.limpar();
   }
@@ -592,6 +604,7 @@ export class GerenciadorFeicoes {
   }
 
   public destruir(): void {
+    this.gesto.destruir();
     this.alcaEscala.destruir();
     // o controle guarda o mapa; depois de reconectar o componente o mapa é outro
     this.ferramentas.destruir();
@@ -829,6 +842,45 @@ export class GerenciadorFeicoes {
     return total;
   }
 
+  /** Mestre e membros com a geometria provisória (gesto de mouse sobre o bloco); nada é gravado. */
+  private previsualizarMestre(mestre: Feicao): void {
+    const instancia = this.contexto.obterLayerManager().getLayerInstance(mestre.camadaId);
+    const renderer = LayerRendererFactory.get(TIPO_CAMADA_FEICOES) as IRenderizadorFeicoes | undefined;
+    if (instancia && renderer) renderer.previsualizar(instancia as L.LayerGroup, mestre);
+    this.previsualizarBloco(mestre);
+  }
+
+  /** Devolve a tela ao que está gravado: mestre e membros voltam à geometria do repositório. */
+  private restaurarBloco(grupoId: string): void {
+    const b = this.blocos.obter(grupoId);
+    const renderer = LayerRendererFactory.get(TIPO_CAMADA_FEICOES) as IRenderizadorFeicoes | undefined;
+    if (!b || !renderer) return;
+    for (const f of [...(b.mestre ? [b.mestre] : []), ...b.membros]) {
+      const instancia = this.contexto.obterLayerManager().getLayerInstance(f.camadaId);
+      if (instancia) renderer.previsualizar(instancia as L.LayerGroup, f);
+    }
+  }
+
+  /** Bloco da seleção: todas as feições selecionadas de bloco pertencem ao mesmo grupo. */
+  private grupoSelecionado(): string | null {
+    const ids = new Set<string>();
+    for (const f of this.selecao.obter()) {
+      const b = this.blocos.blocoDaFeicao(f.camadaId, f.id);
+      if (b) ids.add(b.grupoId);
+    }
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+
+  /** Insere um bloco pelo mouse (clique no ponto de inserção, ou nos vértices da guia). Esc ou botão direito cancela. */
+  public iniciarInserirBlocoPorMouse(nome: string, opcoes: OpcoesGestoInserir): ResultadoGestoBloco { return this.gesto.iniciarInserir(nome, opcoes); }
+  /** Move, gira ou escala a instância pelo mouse (clique de referência, depois de confirmação; Shift trava o giro em 15°). */
+  public iniciarGestoBloco(tipo: TipoGestoBloco, grupoId?: string): ResultadoGestoBloco { return this.gesto.iniciarGesto(tipo, grupoId); }
+  public cancelarGestoBloco(): void { this.gesto.cancelar(); }
+  public get gestoBlocoAtivo(): boolean { return this.gesto.ativo; }
+  public get modoGestoBloco() { return this.gesto.modo; }
+
+  public controlesDoBloco(grupoId: string) { return this.blocos.controles(grupoId); }
+  public moverControleBloco(grupoId: string, controleId: string, coordenada: LatLonPar): ResultadoOperacaoBloco { return this.blocos.moverControle(grupoId, controleId, coordenada); }
   public registrarBloco(definicao: unknown) { return this.blocos.registrar(definicao); }
   public listarBlocos() { return this.blocos.registro.listar(); }
   public obterDefinicaoBloco(nome: string) { return this.blocos.registro.obter(nome); }

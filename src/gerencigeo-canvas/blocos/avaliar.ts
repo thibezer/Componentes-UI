@@ -7,12 +7,13 @@
 import type { GeometriaFeicao, Par } from '../feature_types';
 import { ESPACO_GEOGRAFICO } from '../espaco/espaco_geografico';
 import type { Espaco } from '../espaco/espaco_tipos';
-import { aplicar, aplicarVetor, compor, emTornoDe, escala, espelhamento, rotacao, translacao, type Matriz2D } from '../espaco/espaco_matriz';
+import { aplicar, aplicarVetor, compor, emTornoDe, escala, espelhamento, inverter, rotacao, translacao, type Matriz2D } from '../espaco/espaco_matriz';
 import { dividirPoligonoComLinha, offsetParalelo } from '../feature_algoritmos';
 import { faixaDeLinha } from './corredor';
 import { sanearParametros } from './esquema';
 import { avaliarExpr, interpolarTexto } from './formula';
 import { variaveisDaGuia } from './medidas';
+import { metrosPorUnidade } from './unidade';
 import { fatorDaMatriz, localParaMapa, mapaParaLocal, mapearGeometria, matrizDaInstancia, rotacaoDaInstancia } from './transformacao';
 import type {
   AcaoBloco, DefinicaoBloco, ElementoBloco, EntradaAvaliacao, Expr, MembroGerado, MotivoErroBloco, OpcoesAvaliacao, ResultadoAvaliacao,
@@ -84,6 +85,7 @@ class Execucao {
   readonly plano: ReturnType<Espaco['planoLocal']>;
   readonly M: Matriz2D;
   readonly rot: number;
+  readonly fixos: ReadonlySet<string>;
 
   constructor(
     readonly def: DefinicaoBloco,
@@ -91,15 +93,23 @@ class Execucao {
     readonly origem: Par,
     readonly numeros: Record<string, number>,
     readonly guiaXY: GeometriaFeicao,
+    /** Metros por unidade da definição: a avaliação toda acontece na unidade do bloco. */
+    readonly fm: number,
     xf: EntradaAvaliacao['xf'],
     readonly maxMembros: number,
     private readonly prazoMs: number,
     private readonly agora: () => number
   ) {
     this.inicio = agora();
-    this.plano = espaco.planoLocal(origem);
+    const base = espaco.planoLocal(origem);
+    this.plano = fm === 1 ? base : {
+      ...base,
+      deXY: (p: Par): Par => base.deXY([p[0] * fm, p[1] * fm]),
+      paraXY: (p: Par): Par => { const q = base.paraXY(p); return [q[0] / fm, q[1] / fm]; }
+    };
     this.M = matrizDaInstancia(def, xf);
     this.rot = rotacaoDaInstancia(def.guia, xf);
+    this.fixos = new Set(def.elementos.filter((e) => e.fixo).map((e) => e.id));
   }
 
   /** Confere o prazo (de tempos em tempos, para não pagar o relógio a cada item). */
@@ -135,6 +145,7 @@ class Execucao {
   transformar(ids: readonly string[], m: Matriz2D): void {
     const fr = fatorDaMatriz(m);
     for (const id of ids) {
+      if (this.fixos.has(id)) continue; // Fix: o elemento travado ignora as ações
       for (const it of this.itens.get(id) ?? []) {
         this.checar();
         it.geo = mapearGeometria(it.geo, (p) => aplicar(m, p), fr);
@@ -249,7 +260,7 @@ function acaoDeslocar(x: Execucao, a: Extract<AcaoBloco, { tipo: 'deslocar-paral
   for (const lado of a.lados) {
     for (const f of fontes) {
       x.checar();
-      const r = offsetParalelo(x.paraMapa(f.geo), d, lado, x.espaco);
+      const r = offsetParalelo(x.paraMapa(f.geo), d * x.fm, lado, x.espaco);
       if (!r) {
         x.avisos.push(`deslocar-paralelo: não foi possível o lado "${lado}" (distância grande demais ou geometria sem paralela)`);
         continue;
@@ -382,6 +393,49 @@ function acaoDividir(x: Execucao, a: Extract<AcaoBloco, { tipo: 'dividir' }>): v
   x.itens.set(a.gera, novos);
 }
 
+/** Move só os vértices que caem na janela (no referencial da definição); `mover` recebe o ponto da definição e devolve o novo. */
+function esticarJanela(x: Execucao, ids: readonly string[], janela: readonly number[], mover: (q: Par) => Par): void {
+  const inv = inverter(x.M);
+  if (!inv) {
+    x.avisos.push('esticar: transformação da instância sem inversa, ignorei a ação');
+    return;
+  }
+  const [x0, y0, x1, y1] = janela;
+  const eps = 1e-9;
+  for (const id of ids) {
+    if (x.fixos.has(id)) continue;
+    for (const it of x.itens.get(id) ?? []) {
+      x.checar();
+      it.geo = mapearGeometria(it.geo, (p) => {
+        const q = aplicar(inv, p);
+        if (q[0] < x0 - eps || q[0] > x1 + eps || q[1] < y0 - eps || q[1] > y1 + eps) return p;
+        const n = mover(q);
+        return fin(n[0]) && fin(n[1]) ? aplicar(x.M, n) : p;
+      });
+    }
+  }
+}
+
+function acaoEsticar(x: Execucao, a: Extract<AcaoBloco, { tipo: 'esticar' }>): void {
+  const dx = x.expr(a.dx, 0, 'esticar.dx') ?? 0;
+  const dy = x.expr(a.dy, 0, 'esticar.dy') ?? 0;
+  esticarJanela(x, a.elementos, a.janela, (q) => [q[0] + dx, q[1] + dy]);
+}
+
+function acaoEsticarPolar(x: Execucao, a: Extract<AcaoBloco, { tipo: 'esticar-polar' }>): void {
+  const dist = x.expr(a.distancia, 0, 'esticar-polar.distancia') ?? 0;
+  const ang = (x.expr(a.angulo, 0, 'esticar-polar.angulo') ?? 0) * GRAU;
+  const b = a.base ?? x.def.pontoBase;
+  esticarJanela(x, a.elementos, a.janela, (q) => {
+    const rx = q[0] - b[0];
+    const ry = q[1] - b[1];
+    const r = Math.hypot(rx, ry);
+    const theta = r > 1e-9 ? Math.atan2(ry, rx) : 0;
+    const novoR = Math.max(0, r + dist);
+    return [b[0] + novoR * Math.cos(theta + ang), b[1] + novoR * Math.sin(theta + ang)];
+  });
+}
+
 function acaoCorredor(x: Execucao, a: Extract<AcaoBloco, { tipo: 'corredor' }>): void {
   const largura = x.expr(a.largura, null, 'corredor.largura');
   if (largura === null || !(largura > 0)) {
@@ -409,6 +463,8 @@ function acaoCorredor(x: Execucao, a: Extract<AcaoBloco, { tipo: 'corredor' }>):
 }
 
 const EXECUTORES: { [K in AcaoBloco['tipo']]: (x: Execucao, a: Extract<AcaoBloco, { tipo: K }>) => void } = {
+  esticar: acaoEsticar,
+  'esticar-polar': acaoEsticarPolar,
   mover: acaoMover,
   escalar: acaoEscalar,
   girar: acaoGirar,
@@ -458,12 +514,14 @@ function avaliar(def: DefinicaoBloco, entrada: EntradaAvaliacao, opcoes: OpcoesA
   const maxMembros = fin(opcoes.maxMembros) && opcoes.maxMembros >= 1 ? Math.min(100000, Math.floor(opcoes.maxMembros)) : MAX_MEMBROS_PADRAO;
   const prazoMs = fin(opcoes.prazoMs) && opcoes.prazoMs > 0 ? opcoes.prazoMs : PRAZO_MS_PADRAO;
   const origem = vertices(guia)[0];
-  const guiaLocal = mapaParaLocal(guia, origem, espaco);
+  const fm = metrosPorUnidade(def.unidade);
+  // a avaliação inteira roda na unidade do bloco: a guia sai do referencial em metros para a unidade da definição
+  const guiaLocal = fm === 1 ? mapaParaLocal(guia, origem, espaco) : mapearGeometria(mapaParaLocal(guia, origem, espaco), (p) => [p[0] / fm, p[1] / fm], 1 / fm);
   const medidas = variaveisDaGuia(def.guia, guiaLocal);
   const { valores, numeros: numerosParametros, avisos: avisosParametros } = sanearParametros(def, entrada.parametros, medidas);
   // as variáveis da guia levam `@` no nome: não colidem com o id de nenhum parâmetro
   const numeros = { ...numerosParametros, ...medidas };
-  const x = new Execucao(def, espaco, origem, numeros, guiaLocal, entrada.xf, maxMembros, prazoMs, opcoes.agora ?? Date.now);
+  const x = new Execucao(def, espaco, origem, numeros, guiaLocal, fm, entrada.xf, maxMembros, prazoMs, opcoes.agora ?? Date.now);
   x.avisos.push(...avisosParametros);
 
   for (const el of def.elementos) {
@@ -500,7 +558,8 @@ function avaliar(def: DefinicaoBloco, entrada: EntradaAvaliacao, opcoes: OpcoesA
       if (vistas.has(it.chave)) throw new FalhaBloco('chave-duplicada', `elemento "${el.id}": chave "${it.chave}" repetida`);
       vistas.add(it.chave);
       const valorDe = textoDe(it);
-      let geometria = localParaMapa(it.geo, origem, espaco);
+      const emMetros = fm === 1 ? it.geo : mapearGeometria(it.geo, (p) => [p[0] * fm, p[1] * fm], fm);
+      let geometria = localParaMapa(emMetros, origem, espaco);
       if (geometria.tipo === 'Text') geometria = { ...geometria, texto: interpolarTexto(geometria.texto, valorDe) };
       if (!saidaValida(geometria)) throw new FalhaBloco('saida-invalida', `elemento "${el.id}", chave "${it.chave}": geometria inválida`);
       const m: MembroGerado = { elemento: el.id, chave: it.chave, geometria };

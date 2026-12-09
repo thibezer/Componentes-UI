@@ -11,8 +11,8 @@ import type { RefFeicao } from '../../gerencigeo-canvas/feature_selecao';
 import { deslocarGeometria } from '../../gerencigeo-canvas/feature_algoritmos';
 import {
   RegistroBlocos, indexarGrupos, expandirSelecao, expandirExclusao, bloqueioDoGrupo, explodirGrupo, inserirBloco,
-  avaliarBloco, reconciliar, regerarBloco, precisaRegerar, mestreComParametros, mestreComTransformacao, lerMarcasDeBloco, ehMestre, semMarcasDeBloco,
-  type DefinicaoBloco, type GrupoBloco, type MotivoErroBloco, type ResultadoRegistro, type TransformacaoInstancia
+  avaliarBloco, controlesDoBloco, valoresDoControle, reconciliar, regerarBloco, precisaRegerar, mestreComParametros, mestreComTransformacao, lerMarcasDeBloco, ehMestre, semMarcasDeBloco,
+  type ControleNoMapa, type DefinicaoBloco, type GrupoBloco, type MotivoErroBloco, type ResultadoRegistro, type TransformacaoInstancia
 } from '../../gerencigeo-canvas/blocos';
 import type { FiltroRemocao, RepositorioFeicoes } from './cad-feicoes-dados';
 
@@ -270,6 +270,24 @@ export class GerenciadorBlocos {
     return Number.isFinite(fator) && fator > 0
       ? this.editar(grupoId, { xf: { escalaX: fator, escalaY: fator } })
       : this.falhar('escalar', grupoId, erro('definicao-invalida', 'fator inválido'));
+  }
+
+  /** Pontos de controle (Point, Polar, XY) da instância no mapa, para desenhar os grips. `[]` se o bloco não tem. */
+  public controles(grupoId: string): ControleNoMapa[] {
+    const ctx = this.contexto(grupoId);
+    if ('ok' in ctx) return [];
+    const m = lerMarcasDeBloco(ctx.grupo.mestre);
+    return controlesDoBloco(ctx.def, (ctx.grupo.mestre as Feicao).geometria, { parametros: m?.params, xf: m?.xf });
+  }
+
+  /** Arrasta o controle `controleId` até `coordenada` (mapa): grava os parâmetros que ele representa, numa transação. */
+  public moverControle(grupoId: string, controleId: string, coordenada: LatLonPar): ResultadoOperacaoBloco {
+    const ctx = this.contexto(grupoId);
+    if ('ok' in ctx) return this.falhar('moverControle', grupoId, ctx);
+    const m = lerMarcasDeBloco(ctx.grupo.mestre);
+    const v = valoresDoControle(ctx.def, controleId, (ctx.grupo.mestre as Feicao).geometria, coordenada, { parametros: m?.params, xf: m?.xf });
+    if (!v) return this.falhar('moverControle', grupoId, erro('definicao-invalida', `controle "${String(controleId)}" inexistente ou ponto sem direção`));
+    return this.editar(grupoId, { parametros: v });
   }
 
   /** Cópia do bloco: regenera num novo grupo, deslocado. Edições feitas à mão nos membros não vão para a cópia. */

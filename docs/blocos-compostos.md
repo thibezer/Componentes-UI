@@ -120,6 +120,56 @@ painel.tiposBloco = ['arvore', 'faixa'];   // os mesmos `nome` das definições 
 - **Só vale como bloco o que tem definição registrada e mestre.** Tipo não registrado, grupo sem mestre e mestre repetido continuam linhas normais. Sem `tiposBloco` o painel não muda.
 - O mapeamento é L2 e puro: `agruparPorBlocos(feicoes, leitor, tipoRegistrado)` devolve `{ porCamada, blocos, grupoDe, resumoPorCamada, totalBlocos }` (camada → itens `feicao` ou `bloco`). O `<ui-camadas>` só o consome (não importa o canvas). Detalhes e eventos: [README do ui-camadas](../src/components/ui-camadas/README.md).
 
+## Criar, redefinir e atalhos (núcleo puro)
+
+```ts
+import { definirBlocoDeSelecao, redefinirBloco, aplicarConjuntos } from '@thibezer/ui-components-kit/blocos';
+
+// BLOCK: seleção + ponto base -> definição. originais: 'manter' | 'converter' | 'apagar'
+const r = definirBlocoDeSelecao(feicoesSelecionadas, { nome: 'Poste', pontoBase: [lat, lon], originais: 'converter' });
+if (r.ok) { registro.registrar(r.definicao); /* aplicar r.remover e r.inserir no repositório */ }
+
+// Redefinir: mesma `nome`, `versao` maior (ou omitida); regera as instâncias informadas
+const out = redefinirBloco(registro, novaDefinicao, { instancias: [{ mestre, membros }], migrar: (v) => ({ ...v, altura: v.alt }) });
+
+// Parameter Sets: parâmetro + ação prontos
+const v = aplicarConjuntos(definicaoBruta, [{ tipo: 'linear-mover', id: 'dx', elementos: ['a'], direcao: [1, 0], padrao: 3 }]);
+```
+
+`fixo: true` no elemento (Fix) o protege de `mover`, `escalar`, `girar` e `inverter`.
+
+## Gestos de mouse no `<ui-canvas-cad>`
+
+```ts
+canvas.inserirBlocoPorMouse('poste', { camadaId: 'postes' });   // clique = ponto de inserção (linha/polígono: um clique por vértice, duplo clique ou Enter conclui)
+canvas.moverBlocoPorMouse();   // sem argumento: o bloco selecionado
+canvas.girarBlocoPorMouse('g1'); // só guia de ponto; Shift trava em 15°
+canvas.escalarBlocoPorMouse('g1');
+canvas.cancelarGestoBloco();   // ou Esc / botão direito
+```
+
+Mover, girar e escalar: 1º clique = referência, o cursor mostra a prévia (mestre e membros, nada é gravado), 2º clique confirma (uma transação, `cad-bloco-regerado`, patch inverso). Eventos `cad-bloco-gesto-iniciado` e `cad-bloco-gesto-encerrado` (`motivo`). Pelo `ui-bus`: `cad:comando` com `inserirBlocoPorMouse`, `moverBlocoPorMouse`, `girarBlocoPorMouse`, `escalarBlocoPorMouse`, `cancelarGestoBloco`.
+
+## Unidade, controles e Stretch
+
+- **`unidade`** (`m`, `cm`, `mm`, `km`, `ft`, `in`): tudo o que a definição diz (coordenadas, distâncias, fórmulas, variáveis da guia) está nessa unidade; os membros saem em metros.
+- **Point / XY / Polar:** `{ "id": "tam", "tipo": "xy", "padrao": [4, 3], "min": 1 }` vira `tam_x` e `tam_y`; `{ "id": "braco", "tipo": "polar", "padrao": { "distancia": 5, "angulo": 90 } }` vira `braco_dist` e `braco_ang`. Use os escalares em ações e fórmulas. `canvas.controlesDoBloco(grupoId)` devolve onde desenhar cada grip e `canvas.moverControleBloco(grupoId, 'tam', coordenada)` grava o arraste.
+- **Stretch:** `{ "tipo": "esticar", "elementos": ["caixa"], "janela": [9, -1, 11, 5], "dx": "tam_x - 4" }` move só os vértices dentro da janela. `esticar-polar` gira os da janela `angulo` graus em torno de `base` e os afasta `distancia`.
+
+## Editor visual: `<ui-editor-bloco>`
+
+```html
+<ui-editor-bloco id="ed"></ui-editor-bloco>
+<script type="module">
+  import '@thibezer/ui-components-kit/editor-bloco';
+  ed.definicao = minhaDefinicao;                       // objeto (ou atributo `definicao` em JSON)
+  ed.addEventListener('ui-bloco-alterado', (e) => console.log(e.detail.valida, e.detail.erros));
+  ed.addEventListener('ui-bloco-salvar', (e) => salvar(e.detail.definicao)); // já saneada pelo motor
+</script>
+```
+
+Estrutura à esquerda, formulário do item no meio, prévia SVG e valores de teste à direita; aba **JSON** para colar/ler a definição. Atalhos: Ctrl+Z / Ctrl+Y (fora de campo de texto), setas e Delete na estrutura. `somente-leitura` trava tudo. Quem persiste e regera as instâncias é o app (`redefinirBloco`).
+
 ## Como o kit preserva edições do usuário
 
 - Cada membro tem uma **chave estável** (`papel` + `chave`, ex.: `borda/esquerda`, `parte/03`), então mudar a quantidade de partes não embaralha atributos.

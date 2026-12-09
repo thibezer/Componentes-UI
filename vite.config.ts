@@ -71,6 +71,7 @@ export default defineConfig({
         'prancha': './src/prancha.ts',
         'prancha-nucleo': './src/prancha-nucleo.ts',
         'blocos': './src/blocos.ts',
+        'editor-bloco': './src/editor-bloco.ts',
         'tabela': './src/tabela.ts',
         'botao': './src/botao.ts',
         'campo-texto': './src/campo-texto.ts',

@@ -20,18 +20,18 @@ const ATOMICOS_L3 = [
 ];
 const WORKSTATION_L4 = [
     'ui-canvas-cad', 'ui-camadas', 'ui-tabela-propriedades', 'ui-tabela', 'ui-barra-ferramentas',
-    'ui-mapa', 'ui-seletor-mapa-base', 'ui-canvas-prancha', 'ui-editor-prancha'
+    'ui-mapa', 'ui-seletor-mapa-base', 'ui-canvas-prancha', 'ui-editor-prancha', 'ui-editor-bloco'
 ];
 const ENTRYPOINTS_L5 = [
     'index', 'register', 'botao', 'camadas', 'canvas', 'tabela', 'forms', 'tools',
-    'campo-texto', 'card', 'cores', 'data', 'feedback', 'mapa', 'modal', 'seletor-mapa-base', 'motor', 'prancha', 'prancha-nucleo', 'blocos'
+    'campo-texto', 'card', 'cores', 'data', 'feedback', 'mapa', 'modal', 'seletor-mapa-base', 'motor', 'prancha', 'prancha-nucleo', 'blocos', 'editor-bloco'
 ];
 
 /**
  * Componentes L4 que não podem importar `leaflet` nem outros componentes L4 (a composição com `ui-camadas`,
  * `ui-tabela-propriedades` e `ui-barra-ferramentas` é por eventos e `ui-bus`, ver docs/canvas-prancha.md).
  */
-const L4_SEM_LEAFLET_ISOLADOS = ['ui-canvas-prancha'];
+const L4_SEM_LEAFLET_ISOLADOS = ['ui-canvas-prancha', 'ui-editor-bloco'];
 
 /** Utilitários puros declarados como L2 que ainda moram em diretórios de componentes (ver AGENTS.md §1). */
 const UTILITARIOS_L2 = [
@@ -178,7 +178,7 @@ export function verificar(arquivos, ler = (f) => fs.readFileSync(f, 'utf-8')) {
 }
 
 /** Entrypoints que precisam rodar em Node/SSR e em Worker: nada que eles alcançam pode importar `leaflet`. */
-const ENTRADAS_SEM_LEAFLET = ['motor.ts', 'prancha.ts', 'prancha-nucleo.ts', 'blocos.ts'];
+const ENTRADAS_SEM_LEAFLET = ['motor.ts', 'prancha.ts', 'prancha-nucleo.ts', 'blocos.ts', 'editor-bloco.ts'];
 
 /**
  * Percorre os imports relativos (em runtime) a partir de uma entrada e acusa quem importa `leaflet`. `ler` devolve o

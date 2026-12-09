@@ -129,17 +129,17 @@ Legenda: **AGORA** = esta entrega · **PRÓXIMA** = logo depois · **FUTURO** = 
 | Base point: pick point / X, Y | AGORA | `pontoBase`; "Pick point" = clique no mapa (API recebe a coordenada) |
 | Base point: Z | NÃO | kit é 2D |
 | Objects: Select objects | AGORA | usa a seleção atual do canvas |
-| Objects: Retain / Convert to block / Delete | AGORA | manter as feições, trocar por instância, ou apagar |
+| Objects: Retain / Convert to block / Delete | FEITO | manter as feições, trocar por instância, ou apagar |
 | Objects: Specify on-screen | FUTURO | seleção guiada por clique |
 | Quick select (botão ao lado) | FUTURO | filtro por propriedade |
 | Behavior: Scale uniformly | AGORA | `escalaUniforme` |
 | Behavior: Allow exploding | AGORA | `permitirExplodir`; explodir recusa quando falso |
 | Behavior: Annotative / Match orientation to layout | FUTURO | ligado à prancha (escala de plotagem) |
-| Settings: Block unit | PRÓXIMA | v1 só metros |
+| Settings: Block unit | FEITO | v1 só metros |
 | Settings: Hyperlink | FUTURO | metadado simples |
 | Description | AGORA | `descricao` |
 | Preview (miniatura) | FUTURO | gerar SVG da definição |
-| Open in block editor | PRÓXIMA | editor visual (UI) sobre o mesmo JSON |
+| Open in block editor | FEITO | `<ui-editor-bloco>` (UI) sobre o mesmo JSON |
 
 ### 3.2 Inserir, editar e desfazer
 
@@ -155,9 +155,9 @@ Legenda: **AGORA** = esta entrega · **PRÓXIMA** = logo depois · **FUTURO** = 
 | Editar a definição (`atualizarDefinicao`) e regerar todas as instâncias | AGORA | equivale a "salvar no Block Editor"; por API |
 | Prévia no arraste (sem gravar) | AGORA | `previsualizarLote` |
 | Preservar ajustes do usuário (nome, cor, camada, propriedades) | AGORA | merge de 3 vias por campo |
-| Gesto de mouse para mover/girar a instância | PRÓXIMA | o canvas ainda não tem gesto de mover |
+| Gesto de mouse para mover/girar/escalar a instância e inserir pelo mouse | FEITO | o canvas ainda não tem gesto de mover |
 | Undo/redo de documento no canvas | FUTURO | D1; por ora patch inverso |
-| Redefinir bloco (substituir definição mantendo instâncias) | PRÓXIMA | migração por `versao` + `migrar` |
+| Redefinir bloco (substituir definição mantendo instâncias) | FEITO | migração por `versao` + `migrar` |
 
 ### 3.3 Parameters
 
@@ -169,9 +169,9 @@ Legenda: **AGORA** = esta entrega · **PRÓXIMA** = logo depois · **FUTURO** = 
 | **Visibility** | AGORA | `visibilidade`: estados; cada elemento diz em quais estados aparece |
 | **Lookup** | AGORA | `consulta`: valor vem de uma coluna da tabela de variantes |
 | **Basepoint** | AGORA | é o `pontoBase` da definição |
-| **Point** | PRÓXIMA | ponto de controle arrastável (grip) |
-| **Polar** | PRÓXIMA | distância + ângulo juntos |
-| **XY** | PRÓXIMA | largura e altura juntas |
+| **Point** | FEITO (controle; o desenho do grip é do app) | ponto de controle arrastável (grip) |
+| **Polar** | FEITO | distância + ângulo juntos |
+| **XY** | FEITO | largura e altura juntas |
 | **Alignment** | FUTURO | alinhar ao objeto vizinho (depende de snap de bloco) |
 
 ### 3.4 Actions
@@ -187,18 +187,18 @@ Legenda: **AGORA** = esta entrega · **PRÓXIMA** = logo depois · **FUTURO** = 
 | **Block Properties Table** | AGORA | `tabela` (variantes), junto com Lookup |
 | *(extra do kit)* **Deslocar paralelo** | AGORA | usa `offsetParalelo` (rua, calçada) |
 | *(extra do kit)* **Dividir em partes** | AGORA | usa `dividirPoligonoComLinha` (lotes); por quantidade ou por comprimento + vão |
-| **Stretch** | PRÓXIMA | precisa de janela de vértices; é o que faz o Linear "esticar" geometria rígida |
-| **Polar Stretch** | PRÓXIMA | idem, com ângulo |
+| **Stretch** | FEITO (`esticar`) | precisa de janela de vértices; é o que faz o Linear "esticar" geometria rígida |
+| **Polar Stretch** | FEITO (`esticar-polar`) | idem, com ângulo |
 | *(extra futuro)* Buffer / Juntar / Aparar como ações | FUTURO | algoritmos já existem no kit |
 
 ### 3.5 Parameter Sets e Constraints
 
 | Função | Status | Nota |
 |---|---|---|
-| **Parameter Sets** (parâmetro + ação já prontos) | PRÓXIMA | atalhos sobre o que já existe, sem motor novo |
+| **Parameter Sets** (parâmetro + ação já prontos) | FEITO | atalhos sobre o que já existe, sem motor novo |
 | **Constraints geométricas**: Coincident, Perpendicular, Parallel, Tangent, Horizontal, Vertical, Collinear, Concentric, Smooth, Symmetric, Equal, Fix | FUTURO | exigem **solver** (sistema de equações geométricas); é o maior item. Hoje `formula` entre parâmetros cobre "igual a" e "proporcional a" |
 | **Constraints dimensionais** (Dimensional) | FUTURO | mesma razão; `formula` cobre o caso comum |
-| Fix (travar) | PRÓXIMA | caso simples: elemento ignora ações |
+| Fix (travar) | FEITO | caso simples: elemento ignora ações |
 
 ---
 
@@ -250,7 +250,7 @@ Comandos em `cad:comando` com lista branca. Docs: `docs/blocos-compostos.md` (gu
 | **F2** ✅ | `definirBlocoDeSelecao` (Retain/Convert/Delete + ponto base) e integração no canvas: registro, `inserirBloco`, interceptor, transação multi-camada, eventos, seleção por grupo, cascata, bloqueio, recusa de vértice, explodir, mover/girar/escalar por API, duplicar bloco | B/C: ciclo de vida e `ListenerBag` (reconexão idempotente), ordem dos eventos, patch inverso restaura, clique/caixa/laço/API, cascata com bloqueado, `*.regressao.test.ts` |
 | **F3** ✅ | `previsualizarLote` nos dois renderers; prévia no arraste (1 por quadro) | Paridade Leaflet × canvas; nenhum evento por quadro; Camada E |
 | **F4** ✅ | `cad:comando`, mapper do inspetor, alça de escala ligada a parâmetro linear, docs/README/CHANGELOG | Comandos desconhecidos recusados; mapper ida e volta; `tests/tipos/react.tsx` e `vue.ts` |
-| **PRÓXIMAS** | Stretch/Polar Stretch, Point/Polar/XY, Parameter Sets, Fix, editor visual do bloco, gesto de mover/girar, redefinir bloco | — |
+| **PRÓXIMAS** | — (todas as pendências do prompt foram entregues) | — |
 | **FUTURO** | Constraints (solver), Alignment, Annotative, undo global, `dependeDe` entre blocos ("Detectar Quadras" exige função de planarização que o kit não tem), Worker | — |
 
 **Estado:** F0 a F4 prontas no worktree (núcleo puro, integração no canvas, prévia, `cad:comando`, mapeador do inspetor, docs). Falta só lançar (release 2.45.0 pela `main`). D3 (dados legados): dono corrige os poucos legados depois. Diferenças: a alça de escala não ganhou campo na definição (o app liga `cad-feicao-escalada` a `editarBloco`); `definirBlocoDeSelecao` (Retain/Convert/Delete) e a ferramenta de inserir pelo mouse ficaram no backlog.

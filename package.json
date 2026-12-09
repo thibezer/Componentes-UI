@@ -71,6 +71,8 @@
     "./dist/camadas.cjs",
     "./dist/seletor-mapa-base.js",
     "./dist/seletor-mapa-base.cjs",
+    "./dist/editor-bloco.js",
+    "./dist/editor-bloco.cjs",
     "./dist/cores.js",
     "./dist/cores.cjs"
   ],
@@ -176,6 +178,11 @@
       "types": "./dist/seletor-mapa-base.d.ts",
       "import": "./dist/seletor-mapa-base.js",
       "require": "./dist/seletor-mapa-base.cjs"
+    },
+    "./editor-bloco": {
+      "types": "./dist/editor-bloco.d.ts",
+      "import": "./dist/editor-bloco.js",
+      "require": "./dist/editor-bloco.cjs"
     },
     "./cores": {
       "types": "./dist/cores.d.ts",

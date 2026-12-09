@@ -83,6 +83,38 @@ export interface ParametroTexto extends ParametroBase {
   maxCaracteres?: number;
 }
 
+/** Unidade em que a definição é escrita (coordenadas, distâncias, fórmulas, variáveis da guia). Os membros saem em metros. */
+export type UnidadeBloco = 'm' | 'cm' | 'mm' | 'km' | 'ft' | 'in';
+
+/** Parâmetro composto Point / XY: dois escalares `<id>_x` e `<id>_y` (lineares) com um ponto de controle. É açúcar da definição. */
+export interface ParametroPonto extends ParametroBase {
+  tipo: 'ponto' | 'xy';
+  padrao: Par | { x: number; y: number };
+  min?: number;
+  max?: number;
+  passo?: number;
+}
+
+/** Parâmetro composto Polar: `<id>_dist` (linear) e `<id>_ang` (rotação, graus) com um ponto de controle. É açúcar da definição. */
+export interface ParametroPolar extends ParametroBase {
+  tipo: 'polar';
+  padrao: { distancia: number; angulo: number } | Par;
+  min?: number;
+  max?: number;
+  passo?: number;
+  anguloMin?: number;
+  anguloMax?: number;
+}
+
+/** Ponto de controle (grip) ligado a dois parâmetros escalares. `ponto`/`xy`: posição (x, y); `polar`: distância e ângulo da base. */
+export interface ControleBloco {
+  id: string;
+  tipo: 'ponto' | 'xy' | 'polar';
+  /** `[x, y]` ou `[distância, ângulo]`: ids de parâmetros escalares existentes. */
+  ids: [string, string];
+  rotulo?: string;
+}
+
 export type ParametroBloco = ParametroLinear | ParametroRotacao | ParametroInverter | ParametroVisibilidade | ParametroConsulta | ParametroTexto;
 export type TipoParametro = ParametroBloco['tipo'];
 
@@ -121,6 +153,11 @@ export interface ElementoBloco {
    * Não gera membro, não ocupa camada e não aparece no mapa.
    */
   auxiliar?: boolean;
+  /**
+   * Fix (travado): as ações `mover`, `escalar`, `girar` e `inverter` ignoram o elemento. Ele continua sendo posicionado pela
+   * instância (ponto de inserção, rotação e escala do bloco) e ainda pode ser fonte de `matriz`, `dividir` etc.
+   */
+  fixo?: boolean;
 }
 
 // ---------- ações (as "paletas" Actions do CAD) ----------
@@ -212,7 +249,32 @@ export interface AcaoCorredor {
   gera: string;
 }
 
-export type AcaoBloco = AcaoMover | AcaoEscalar | AcaoGirar | AcaoInverter | AcaoMatriz | AcaoDeslocarParalelo | AcaoDividir | AcaoCorredor;
+/**
+ * Stretch: move `dx`/`dy` (no referencial do bloco, na unidade da definição) só os vértices que caem dentro da `janela`
+ * `[x0, y0, x1, y1]` (também no referencial do bloco). Alças de curva são testadas uma a uma. Círculos: só o centro.
+ */
+export interface AcaoEsticar {
+  tipo: 'esticar';
+  elementos: string[];
+  janela: [number, number, number, number];
+  dx?: Expr;
+  dy?: Expr;
+}
+
+/**
+ * Polar Stretch: os vértices dentro da `janela` giram `angulo` graus em torno de `base` (padrão o ponto base) e se afastam
+ * `distancia` da base (um vértice sobre a base só gira).
+ */
+export interface AcaoEsticarPolar {
+  tipo: 'esticar-polar';
+  elementos: string[];
+  janela: [number, number, number, number];
+  base?: Par;
+  distancia?: Expr;
+  angulo?: Expr;
+}
+
+export type AcaoBloco = AcaoEsticar | AcaoEsticarPolar | AcaoMover | AcaoEscalar | AcaoGirar | AcaoInverter | AcaoMatriz | AcaoDeslocarParalelo | AcaoDividir | AcaoCorredor;
 
 // ---------- definição ----------
 
@@ -222,7 +284,7 @@ export interface DefinicaoBloco {
   /** Sobe a cada mudança da definição; instâncias antigas são regeradas. */
   versao: number;
   descricao?: string;
-  unidade: 'm';
+  unidade: UnidadeBloco;
   /** Ponto da definição (em coordenadas locais) que coincide com o ponto de inserção. */
   pontoBase: Par;
   guia: TipoGuia;
@@ -231,6 +293,8 @@ export interface DefinicaoBloco {
   elementos: ElementoBloco[];
   acoes: AcaoBloco[];
   tabela?: LinhaTabela[];
+  /** Pontos de controle (Point, Polar, XY) ligados a parâmetros escalares. */
+  controles?: ControleBloco[];
   politicas: {
     /** Clicar num membro seleciona o bloco todo ou só o membro. */
     selecao: 'grupo' | 'membro';

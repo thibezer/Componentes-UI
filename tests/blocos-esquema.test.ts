@@ -101,7 +101,7 @@ describe('validarDefinicao', () => {
     expect(validarDefinicao(def({ nome: 'x'.repeat(121) })).ok).toBe(false);
     expect(validarDefinicao(def({ versao: 0 })).ok).toBe(false);
     expect(validarDefinicao(def({ versao: 1.5 })).ok).toBe(false);
-    expect(validarDefinicao(def({ unidade: 'mm' })).ok).toBe(false);
+    expect(validarDefinicao(def({ unidade: 'jardas' })).ok).toBe(false);
     expect(validarDefinicao(def({ guia: 'circulo' })).ok).toBe(false);
   });
 

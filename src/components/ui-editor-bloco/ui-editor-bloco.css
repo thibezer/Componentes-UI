@@ -1,0 +1,71 @@
+/* ====================================================
+   <ui-editor-bloco>: editor visual de blocos paramétricos (mesmo JSON do motor)
+   Só tokens de src/tokens; estados expostos por ::part().
+   ==================================================== */
+:host {
+  display: block;
+  font-family: var(--ui-fonte-base);
+  color: var(--ui-cor-texto);
+  background: var(--ui-cor-fundo);
+  box-sizing: border-box;
+  min-height: 420px;
+}
+:host *, :host *::before, :host *::after { box-sizing: border-box; }
+:host([hidden]) { display: none; }
+
+.editor { display: flex; flex-direction: column; height: 100%; min-height: inherit; border: 1px solid var(--ui-cor-borda); border-radius: 8px; overflow: hidden; }
+
+.barra { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--ui-cor-fundo-elevado); border-bottom: 1px solid var(--ui-cor-borda); }
+.estado { flex: 1; font-size: 0.8125rem; color: var(--ui-cor-texto-secundario); }
+.estado[data-valida="sim"] { color: var(--ui-cor-texto-sucesso); }
+.estado[data-valida="nao"] { color: var(--ui-cor-texto-erro); }
+
+button, select, input, textarea { font: inherit; color: inherit; }
+button { padding: 6px 12px; min-height: 32px; border: 1px solid var(--ui-cor-borda); border-radius: 6px; background: var(--ui-cor-botao-secundario-fundo); cursor: pointer; }
+button:hover:not(:disabled) { background: var(--ui-cor-botao-secundario-hover); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--ui-cor-primaria); outline-offset: 1px; }
+button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0.5; cursor: not-allowed; }
+button.primario { background: var(--ui-cor-primaria); color: var(--ui-cor-texto-sobre-primaria); border-color: transparent; }
+button.perigo { color: var(--ui-cor-texto-erro); }
+button[aria-pressed="true"] { background: var(--ui-cor-primaria); color: var(--ui-cor-texto-sobre-primaria); }
+
+.corpo { display: grid; grid-template-columns: minmax(180px, 220px) minmax(240px, 1fr) minmax(260px, 1.2fr); flex: 1; min-height: 0; }
+@media (max-width: 800px) { .corpo { grid-template-columns: 1fr; } }
+
+.lateral, .formulario, .direita { padding: 12px; overflow: auto; min-height: 0; }
+.lateral { border-right: 1px solid var(--ui-cor-borda); background: var(--ui-cor-fundo-recuado); display: flex; flex-direction: column; gap: 8px; }
+.formulario { border-right: 1px solid var(--ui-cor-borda); }
+h3, h4 { margin: 0 0 6px; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ui-cor-texto-secundario); }
+
+.itens { display: flex; flex-direction: column; gap: 2px; }
+.item { text-align: left; width: 100%; background: transparent; border-color: transparent; font-size: 0.875rem; }
+.item[aria-selected="true"] { background: var(--ui-cor-primaria); color: var(--ui-cor-texto-sobre-primaria); }
+.adicionar, .ferramentas, .json-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.adicionar select { flex: 1; min-width: 0; }
+.vazio { margin: 0; font-size: 0.8125rem; color: var(--ui-cor-texto-secundario); }
+
+.campo { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.campo.booleano { flex-direction: row; align-items: center; gap: 8px; }
+.rotulo { font-size: 0.8125rem; color: var(--ui-cor-texto-secundario); }
+.campo input[type="text"], .campo input[type="number"], .campo select, .campo textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--ui-cor-borda); border-radius: 6px; background: var(--ui-cor-fundo-card); }
+.campo textarea { font-family: var(--ui-fonte-codigo); font-size: 0.8125rem; resize: vertical; }
+[aria-invalid="true"] { border-color: var(--ui-cor-texto-erro) !important; }
+.dica { color: var(--ui-cor-texto-secundario); }
+.erro-campo { color: var(--ui-cor-texto-erro); min-height: 0; }
+
+.previa { border: 1px solid var(--ui-cor-borda); border-radius: 8px; background: var(--ui-cor-papel, var(--ui-cor-fundo-card)); aspect-ratio: 4 / 3; max-height: 320px; }
+.previa svg { width: 100%; height: 100%; display: block; }
+.forma { stroke: var(--cor-forma, var(--cor-padrao, currentColor)); stroke-width: var(--ui-bloco-traco, 0.1); fill: none; vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+polygon.forma, circle.forma, text.forma { fill: color-mix(in srgb, var(--cor-forma, var(--cor-padrao, currentColor)) 18%, transparent); }
+text.forma { fill: var(--cor-forma, var(--cor-padrao, currentColor)); stroke: none; }
+.forma.e0 { --cor-padrao: #2563eb; } .forma.e1 { --cor-padrao: #dc2626; } .forma.e2 { --cor-padrao: #16a34a; } .forma.e3 { --cor-padrao: #d97706; }
+.forma.e4 { --cor-padrao: #7c3aed; } .forma.e5 { --cor-padrao: #0891b2; } .forma.e6 { --cor-padrao: #db2777; } .forma.e7 { --cor-padrao: #65a30d; }
+.forma.destaque { stroke-width: 3.5; }
+
+.teste { margin-top: 12px; }
+.erros { margin: 12px 0 0; padding: 0 0 0 18px; font-size: 0.8125rem; color: var(--ui-cor-texto-erro); }
+.erros:empty { display: none; }
+
+.json { padding: 12px; border-top: 1px solid var(--ui-cor-borda); background: var(--ui-cor-fundo-recuado); }
+.json textarea { width: 100%; min-height: 200px; padding: 8px; border: 1px solid var(--ui-cor-borda); border-radius: 6px; background: var(--ui-cor-fundo-card); font-family: var(--ui-fonte-codigo); font-size: 0.8125rem; }
+.json-erro { color: var(--ui-cor-texto-erro); font-size: 0.8125rem; align-self: center; }

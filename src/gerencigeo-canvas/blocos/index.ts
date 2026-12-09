@@ -25,3 +25,19 @@ export {
   agruparPorBlocos,
   type LeitorFeicao, type BlocoAgrupado, type ItemCamada, type ResumoCamadaBlocos, type ArvoreBlocos
 } from './arvore';
+export {
+  definirBlocoDeSelecao,
+  type DestinoOriginais, type OpcoesDefinirDeSelecao, type ResultadoDefinirDeSelecao
+} from './definir-de-selecao';
+export {
+  redefinirBloco,
+  type ContextoMigracao, type InstanciaParaRedefinir, type OpcoesRedefinir, type ResultadoInstanciaRedefinida, type ResultadoRedefinir
+} from './redefinir';
+export { conjuntoDeParametros, aplicarConjuntos, type ConjuntoParametros, type ResultadoConjunto } from './conjuntos';
+export {
+  origemDaGuia, deslocamentoDoGesto, anguloDoGesto, fatorDoGesto, efeitoDoGesto,
+  type TipoGestoBloco, type OpcoesGesto, type EfeitoGesto
+} from './gesto';
+export { FATOR_UNIDADE, UNIDADES_BLOCO, ehUnidadeBloco, metrosPorUnidade } from './unidade';
+export { expandirParametrosCompostos } from './compostos';
+export { controlesDoBloco, valoresDoControle, type ControleNoMapa, type ContextoControles } from './controles';

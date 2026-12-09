@@ -154,6 +154,13 @@ describe('SSR Safety (Node.js runtime sem DOM)', () => {
     expect(m.caixaDoQuadro(100, 100, { esquerda: 10, direita: 10, superior: 10, inferior: 10 })).toEqual({ x: 10, y: 10, largura: 80, altura: 80 });
   }, 20000);
 
+  it('entrypoint ./editor-bloco importa em Node sem DOM e sem registrar nada', async () => {
+    const m = await import('../src/editor-bloco');
+    expect(m.UIEditorBloco).toBeDefined();
+    expect(m.gerarPrevia({ nome: 'x', elementos: [{ id: 'a', geometria: { tipo: 'Point', coordenada: [0, 0] } }] }).ok).toBe(true);
+    expect(new m.ModeloEditorBloco().validar().ok).toBe(true);
+  }, 20000);
+
   it('entrypoint ./blocos importa em Node e avalia um bloco sem DOM', async () => {
     const m = await import('../src/blocos');
     const r = m.validarDefinicao({

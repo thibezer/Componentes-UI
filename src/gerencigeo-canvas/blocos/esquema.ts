@@ -8,8 +8,10 @@ import type { GeometriaFeicao, Par } from '../feature_types';
 import { avaliarExpr, marcadoresDoTexto, NOMES_RESERVADOS } from './formula';
 import { VARIAVEIS_DA_GUIA } from './medidas';
 import { sanearValores } from './marcas';
+import { expandirParametrosCompostos } from './compostos';
+import { ehUnidadeBloco, UNIDADES_BLOCO } from './unidade';
 import type {
-  AcaoBloco, DefinicaoBloco, ElementoBloco, Expr, LinhaTabela, ParametroBloco, ResultadoValidacao, TipoGuia, ValoresParametros
+  AcaoBloco, ControleBloco, DefinicaoBloco, ElementoBloco, Expr, LinhaTabela, ParametroBloco, ResultadoValidacao, TipoGuia, ValoresParametros
 } from './tipos';
 
 export const LIMITES_DEFINICAO = Object.freeze({
@@ -117,7 +119,7 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
   if (!nome || nome.length > 120) erros.push('nome: obrigatório, até 120 caracteres');
   const versao = r.versao === undefined ? 1 : r.versao;
   if (typeof versao !== 'number' || !Number.isInteger(versao) || versao < 1) erros.push('versao: inteiro maior ou igual a 1');
-  if (r.unidade !== undefined && r.unidade !== 'm') erros.push('unidade: só "m" (metros) é suportada');
+  if (r.unidade !== undefined && !ehUnidadeBloco(r.unidade)) erros.push(`unidade: ${UNIDADES_BLOCO.join(', ')}`);
   const pontoBase = r.pontoBase === undefined ? ([0, 0] as Par) : par(r.pontoBase);
   if (!pontoBase) erros.push('pontoBase: par [x, y] finito');
   const guia = (r.guia === undefined ? 'ponto' : r.guia) as TipoGuia;
@@ -150,10 +152,15 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
   // ---- parâmetros ----
   const parametros: ParametroBloco[] = [];
   const porId = new Map<string, ParametroBloco>();
+  let controles: ControleBloco[] = [];
   if (!Array.isArray(r.parametros ?? [])) erros.push('parametros: lista');
   else if ((r.parametros as unknown[] | undefined ?? []).length > LIMITES_DEFINICAO.parametros) erros.push(`parametros: no máximo ${LIMITES_DEFINICAO.parametros}`);
   else {
-    ((r.parametros as unknown[] | undefined) ?? []).forEach((bp, i) => {
+    // Point, XY e Polar viram dois escalares + um controle; o resto segue igual
+    const exp = expandirParametrosCompostos((r.parametros as unknown[] | undefined) ?? [], erros);
+    controles = exp.controles;
+    if (exp.lista.length > LIMITES_DEFINICAO.parametros) erros.push(`parametros: no máximo ${LIMITES_DEFINICAO.parametros} (contando os escalares dos compostos)`);
+    exp.lista.forEach((bp, i) => {
       const onde = `parametros[${i}]`;
       if (!simples(bp)) return void erros.push(`${onde}: objeto`);
       const id = typeof bp.id === 'string' ? bp.id : '';
@@ -219,6 +226,30 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
     });
   }
 
+  // controles já expandidos (definição que passou por aqui antes): precisam citar escalares existentes
+  if (r.controles !== undefined) {
+    if (!Array.isArray(r.controles) || r.controles.length > LIMITES_DEFINICAO.parametros) erros.push('controles: lista');
+    else {
+      const vistos = new Set(controles.map((c) => c.id));
+      r.controles.forEach((bc: unknown, i: number) => {
+        const onde = `controles[${i}]`;
+        if (!simples(bc)) return void erros.push(`${onde}: objeto`);
+        const cid = typeof bc.id === 'string' ? bc.id : '';
+        const ids = Array.isArray(bc.ids) && bc.ids.length === 2 && bc.ids.every((x) => typeof x === 'string') ? (bc.ids as [string, string]) : null;
+        const tipoOk = bc.tipo === 'ponto' || bc.tipo === 'xy' || bc.tipo === 'polar';
+        if (!ID.test(cid) || !ids || !tipoOk || !ids.every((x) => porId.get(x)?.tipo === 'linear' || porId.get(x)?.tipo === 'rotacao')) {
+          return void erros.push(`${onde}: controle precisa de id, tipo ponto/xy/polar e ids de dois parâmetros numéricos existentes`);
+        }
+        if (vistos.has(cid)) return void erros.push(`${onde}: id repetido "${cid}"`);
+        vistos.add(cid);
+        const c: ControleBloco = { id: cid, tipo: bc.tipo as ControleBloco['tipo'], ids };
+        const rot = textoCurto(bc.rotulo);
+        if (rot) c.rotulo = rot;
+        controles.push(c);
+      });
+    }
+  }
+
   // as linhas da tabela só podem citar parâmetros existentes, com valor do tipo certo
   for (const linha of tabela) {
     for (const [k, v] of Object.entries(linha.valores)) {
@@ -275,6 +306,8 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
       if (estado) el.estado = estado;
       if (be.auxiliar !== undefined && typeof be.auxiliar !== 'boolean') return void erros.push(`${onde}: auxiliar precisa ser booleano`);
       if (be.auxiliar === true) el.auxiliar = true;
+      if (be.fixo !== undefined && typeof be.fixo !== 'boolean') return void erros.push(`${onde}: fixo precisa ser booleano`);
+      if (be.fixo === true) el.fixo = true;
       elementos.push(el);
       elPorId.set(id, el);
     });
@@ -375,6 +408,24 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
           acoes.push(a);
           break;
         }
+        case 'esticar':
+        case 'esticar-polar': {
+          const polar = ba.tipo === 'esticar-polar';
+          const els = lista(ba.elementos);
+          const jn = Array.isArray(ba.janela) && ba.janela.length === 4 && ba.janela.every(fin) ? (ba.janela as number[]) : null;
+          const campos: Array<'dx' | 'dy' | 'distancia' | 'angulo'> = polar ? ['distancia', 'angulo'] : ['dx', 'dy'];
+          const exprOk = campos.every((k) => ba[k] === undefined || exprValida(ba[k]));
+          const algum = campos.some((k) => ba[k] !== undefined);
+          if (!els || !jn || !exprOk || !algum) {
+            return void erros.push(`${onde} (${ba.tipo}): elementos existentes, janela [x0, y0, x1, y1] finita e ${polar ? 'distancia ou angulo' : 'dx ou dy'} (expressões válidas)`);
+          }
+          const janela: [number, number, number, number] = [Math.min(jn[0], jn[2]), Math.min(jn[1], jn[3]), Math.max(jn[0], jn[2]), Math.max(jn[1], jn[3])];
+          const a: AcaoBloco = polar ? { tipo: 'esticar-polar', elementos: els, janela } : { tipo: 'esticar', elementos: els, janela };
+          for (const k of campos) if (ba[k] !== undefined) (a as unknown as Record<string, unknown>)[k] = ba[k];
+          if (polar && base) (a as { base?: Par }).base = base;
+          acoes.push(a);
+          break;
+        }
         case 'corredor': {
           const de = ba.de === '@guia' ? (guia === 'linha' ? '@guia' : null) : (typeof ba.de === 'string' && elPorId.has(ba.de) ? ba.de : null);
           const g = gera(ba.gera);
@@ -412,7 +463,7 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
     if (p.tipo === 'linear') confereVariaveis(`parametros[${i}].formula`, p.formula);
   });
   acoes.forEach((a, i) => {
-    const campos: string[] = ['passo', 'contagem', 'linhas', 'passoLinha', 'inicio', 'distancia', 'partes', 'comprimento', 'angulo', 'largura', 'deslocamento', 'limiteMitra'];
+    const campos: string[] = ['passo', 'contagem', 'linhas', 'passoLinha', 'inicio', 'distancia', 'partes', 'comprimento', 'angulo', 'largura', 'dx', 'dy', 'deslocamento', 'limiteMitra'];
     for (const k of campos) confereVariaveis(`acoes[${i}].${k}`, (a as unknown as Record<string, unknown>)[k]);
   });
   const marcadoresPermitidos = new Set<string>(['chave', ...porId.keys(), ...doTipoDaGuia]);
@@ -435,7 +486,7 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
 
   if (erros.length > 0 || !pontoBase) return { ok: false, erros };
   const definicao: DefinicaoBloco = {
-    nome, versao: versao as number, unidade: 'm', pontoBase, guia,
+    nome, versao: versao as number, unidade: ehUnidadeBloco(r.unidade) ? r.unidade : 'm', pontoBase, guia,
     comportamento: { escalaUniforme: comp.escalaUniforme === true, permitirExplodir: comp.permitirExplodir !== false },
     parametros, elementos, acoes,
     politicas: { selecao: politicas.selecao === 'membro' ? 'membro' : 'grupo', exclusaoMembro: politicas.exclusaoMembro === 'permitir' ? 'permitir' : 'recusar' }
@@ -443,6 +494,7 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
   const descricao = textoCurto(r.descricao, 2000);
   if (descricao) definicao.descricao = descricao;
   if (tabela.length > 0) definicao.tabela = tabela;
+  if (controles.length > 0) definicao.controles = controles;
   return { ok: true, definicao, erros };
 }
 

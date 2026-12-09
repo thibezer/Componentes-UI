@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.49.0 — 2026-12-09
+
+> No app: `npm install @thibezer/ui-components-kit@2.49.0` (ou `npm run update:kit`).
+
+### Blocos: lote D (editor visual `<ui-editor-bloco>`)
+
+- **`<ui-editor-bloco>`** (`@thibezer/ui-components-kit/editor-bloco`, sem Leaflet): edita o MESMO JSON de definição do motor. Estrutura (Geral, Parâmetros, Elementos, Ações), formulário por tipo, prévia ao vivo em SVG com valores de teste dos parâmetros, painel de erros da validação, desfazer/refazer (digitar no mesmo campo vira um passo) e aba JSON.
+- API: propriedade/atributo `definicao`, `somente-leitura`, `validar()`, `definicaoValida`, `adicionar`, `remover`, `mover`, `duplicar`, `renomear` (corrige as referências nas ações), `definirCampo`, `desfazer`, `refazer`, `salvar`, `aplicarJson`. Eventos: `ui-bloco-alterado`, `ui-bloco-salvar` (só com definição válida), `ui-bloco-json-invalido`. Partes: `editor`, `barra`, `lista`, `formulario`, `previa`, `teste`, `erros`, `json`.
+- Módulos puros exportados: `ModeloEditorBloco`, `gerarPrevia`, `camposDe`/`converterCampo`. Tudo entra por `textContent`/`createElementNS` (nada da definição vira marcação).
+- Testes: `ui-editor-bloco.test.ts`, `ui-editor-bloco.regressao.test.ts`, `editor-bloco-modelo.test.ts` e SSR. No app: `npm run update:kit` depois da publicação.
+
+### Blocos: lote A (definir da seleção, redefinir, Parameter Sets, Fix)
+
+- **`definirBlocoDeSelecao(feicoes, { nome, pontoBase, originais })`:** o BLOCK do CAD. Gera a definição JSON (um elemento por feição, em metros relativos ao ponto base) e, conforme `originais`, mantém (`manter`), troca por uma instância (`converter`) ou apaga (`apagar`) as feições originais, devolvendo o patch (`remover`, `inserir`). Feições que já são de bloco são ignoradas.
+- **`redefinirBloco(registro, definicao, { instancias, migrar })`:** substitui a definição registrada (`versao` maior; sem `versao`, a anterior + 1) e regera as instâncias, migrando os valores gravados (parâmetro removido some, novo ganha o padrão, `migrar` renomeia/converte). Definição inválida não altera o registro; instância que falha é reportada e fica como estava.
+- **Parameter Sets:** `conjuntoDeParametros` e `aplicarConjuntos` criam parâmetro + ação de uma vez (`linear-mover`, `linear-escalar`, `rotacao`, `inverter`, `matriz-retangular`), sem motor novo; o resultado passa por `validarDefinicao`.
+- **Fix:** `fixo: true` no elemento faz `mover`, `escalar`, `girar` e `inverter` o ignorarem (a instância ainda o posiciona).
+- Testes: `tests/blocos-lote-a.test.ts`. No app: `npm run update:kit` depois da publicação.
+
+### Blocos: lote B (gesto de mouse)
+
+- **Inserir pelo mouse:** `inserirBlocoPorMouse(nome, { camadaId, repetir? })`. Guia de ponto: um clique; linha e polígono: um clique por vértice, duplo clique ou Enter conclui, botão direito desfaz o último vértice. Esc ou botão direito (sem vértices) cancela.
+- **Mover, girar e escalar a instância:** `moverBlocoPorMouse`, `girarBlocoPorMouse`, `escalarBlocoPorMouse` (sem `grupoId`, usam o bloco selecionado). Clique de referência, prévia ao vivo (mestre e membros) e clique de confirmação; Shift trava o giro em 15°. Girar e escalar só valem para guia de ponto (`sem-transformacao`). A gravação é uma transação (`cad-bloco-regerado`, com patch inverso).
+- **Eventos:** `cad-bloco-gesto-iniciado` e `cad-bloco-gesto-encerrado` (`motivo`: `concluido`, `cancelado`, `substituido`, `desconectado`, `erro`). Com o gesto ativo, o clique em feição não seleciona; ferramenta de desenho ou edição de vértices em andamento recusam (`ocupado`) e ativar uma ferramenta cancela o gesto.
+- **Comandos (`cad:comando`):** `inserirBlocoPorMouse`, `moverBlocoPorMouse`, `girarBlocoPorMouse`, `escalarBlocoPorMouse`, `cancelarGestoBloco`. API: `cancelarGestoBloco()`, `gestoBlocoAtivo`.
+- **L2:** `efeitoDoGesto`, `deslocamentoDoGesto`, `anguloDoGesto`, `fatorDoGesto`, `origemDaGuia` (`./blocos`), a conta pura do gesto. Testes: `tests/blocos-gesto.test.ts`, `tests/blocos-gesto-canvas.test.ts`.
+
+### Blocos: lote C (unidade, Point/Polar/XY, Stretch)
+
+- **Unidade do bloco:** `unidade: 'm' | 'cm' | 'mm' | 'km' | 'ft' | 'in'`. A definição inteira (coordenadas, distâncias, fórmulas, `@comprimento`/`@area`) fica na unidade escolhida; só os membros gerados saem em metros. `definirBlocoDeSelecao` aceita `unidade` e converte.
+- **Parâmetros Point, XY e Polar:** `{ tipo: 'xy' | 'ponto', padrao: [x, y] }` vira `<id>_x` e `<id>_y`; `{ tipo: 'polar', padrao: { distancia, angulo } }` vira `<id>_dist` e `<id>_ang`. São escalares comuns (tabela, fórmulas, inspetor e assinatura funcionam sem mudança) mais um **ponto de controle** em `definicao.controles`. `controlesDoBloco` dá a posição do grip no mapa (acompanha rotação, escala e unidade) e `valoresDoControle` traduz o arraste em valores. No canvas: `controlesDoBloco(grupoId)` e `moverControleBloco(grupoId, controleId, coordenada)` (uma transação, `cad-bloco-regerado`, também por `cad:comando`). O desenho visual do grip fica com o app.
+- **Stretch e Polar Stretch:** ações `esticar` (`janela`, `dx`, `dy`) e `esticar-polar` (`janela`, `base`, `distancia`, `angulo`) movem só os vértices dentro da janela, no referencial do bloco (valem com a instância girada/escalada). Elemento `fixo` é ignorado.
+- Testes: `tests/blocos-lote-c.test.ts` e o bloco "controles" de `tests/blocos-gesto-canvas.test.ts`.
+
 ## 2.48.0 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.48.0` (ou `npm run update:kit`). Nada muda para quem não passar `hud`/`definirHuds`/`definirVisuais`.
