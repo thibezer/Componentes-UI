@@ -10,6 +10,7 @@ export * from './ssr-safe';
 export * from './form-validacao';
 export * from './acessibilidade';
 export * from './altura-controle';
+export * from './tema-medidas';
 export * from './svg-seguro';
 export * from './degrade';
 export * from './form-campos';

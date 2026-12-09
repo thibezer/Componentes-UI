@@ -115,8 +115,8 @@
    ========================================== */
 .ui-texto-editavel--sm .ui-texto-editavel__botao,
 .ui-texto-editavel--sm .ui-texto-editavel__input {
-  height: var(--ui-campo-altura-sm, 28px);
-  min-height: var(--ui-campo-altura-sm, 28px);
+  height: var(--ui-campo-altura-sm, var(--ui-altura-sm, 28px));
+  min-height: var(--ui-campo-altura-sm, var(--ui-altura-sm, 28px));
   font-size: 11px;
   padding-left: 8px;
   padding-right: 8px;
@@ -124,8 +124,8 @@
 
 .ui-texto-editavel--lg .ui-texto-editavel__botao,
 .ui-texto-editavel--lg .ui-texto-editavel__input {
-  height: var(--ui-campo-altura-lg, 42px);
-  min-height: var(--ui-campo-altura-lg, 42px);
+  height: var(--ui-campo-altura-lg, var(--ui-altura-lg, 42px));
+  min-height: var(--ui-campo-altura-lg, var(--ui-altura-lg, 42px));
   font-size: 15px;
   padding-left: 14px;
   padding-right: 14px;

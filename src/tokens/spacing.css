@@ -29,6 +29,42 @@
   --ui-campo-altura: var(--ui-altura-minima);
 }
 
+/* Presets de densidade: um atributo em <html> (ou em qualquer contêiner) ajusta a régua de todos os controles
+   e a escala de espaço. Também aplicável por JS: definirTemaMedidas({ densidade: 'compacta' }).
+   --ui-campo-altura é redeclarada aqui porque var() no :root resolveria só uma vez, no próprio :root. */
+[data-densidade="compacta"] {
+  --ui-altura-sm: 22px;
+  --ui-altura-md: 28px;
+  --ui-altura-lg: 34px;
+  --ui-campo-altura: var(--ui-altura-md);
+  --ui-espaco-xs: 3px;
+  --ui-espaco-sm: 6px;
+  --ui-espaco-md: 12px;
+  --ui-espaco-lg: 18px;
+}
+
+[data-densidade="padrao"] {
+  --ui-altura-sm: 26px;
+  --ui-altura-md: 34px;
+  --ui-altura-lg: 42px;
+  --ui-campo-altura: var(--ui-altura-md);
+  --ui-espaco-xs: 4px;
+  --ui-espaco-sm: 8px;
+  --ui-espaco-md: 16px;
+  --ui-espaco-lg: 24px;
+}
+
+[data-densidade="confortavel"] {
+  --ui-altura-sm: 32px;
+  --ui-altura-md: 40px;
+  --ui-altura-lg: 48px;
+  --ui-campo-altura: var(--ui-altura-md);
+  --ui-espaco-xs: 6px;
+  --ui-espaco-sm: 10px;
+  --ui-espaco-md: 20px;
+  --ui-espaco-lg: 30px;
+}
+
 /* Customização de Formato: Squarecircles / Squircle (Cantos Suaves / Superelipse)
    Aplicável no :root, no body ou em contêineres ancestrais para modular a curvatura de toda a interface. */
 :root.squarecircles,
