@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.48.0 — 2026-12-09
+
+> No app: `npm install @thibezer/ui-components-kit@2.48.0` (ou `npm run update:kit`). Nada muda para quem não passar `hud`/`definirHuds`/`definirVisuais`.
+
+### HUDs opcionais e substituíveis (edição de vértices, desenho e offset)
+
+- **`hud: 'padrao' | 'nenhum' | (controle) => HTMLElement`** em `DependenciasEditor`, `DependenciasDesenho` e `DependenciasOffset`; no `<ui-canvas-cad>`: `definirHuds({ edicao, desenho, offset })` e `obterHuds()`. Omitido = a barra de sempre (nada muda para quem não passa nada). Função que lança cai na barra padrão; elemento próprio é acoplado ao mapa e removido ao encerrar.
+- **Estado para UI externa:** `aoEstado` / getter `estado` (`EstadoEditorVertices`: nós, medida, área, extensão, raio, snap, nó selecionado, `detalheNo`, `podeDesfazer`/`podeRefazer`; `EstadoDesenho`; `EstadoOffset`) e `aoAviso`; o canvas os emite como `cad-edicao-estado`, `cad-desenho-estado`, `cad-offset-estado` e `cad-*-aviso`. `avisar` virou público; novo `editor.detalheDoNoSelecionado`.
+- **Visuais do canvas opcionais (`definirVisuais`):** alças da edição de vértices (`alcasEdicao`), rótulo do offset (`rotuloOffset`), alça de escala (`alcaEscala`), cursores remotos (`cursoresRemotos`) e caixa de seleção (`caixaSelecao`), cada um `'padrao' | 'nenhum' | (info) => HTMLElement` (`null`/erro = padrão do item). Com `'nenhum'` o app lê o estado: `estado.vertices`/`alcasBezier` (edição), `estado.rotulo` (offset), `escalaveis` + `escalarPara()` (escala), `cad-cursor-remoto` + `listarCursoresRemotos()`, `cad-caixa-selecao`. L2: `feature_visuais.ts` (`OpcaoVisual`, `resolverVisual`).
+- **L2:** `OpcaoHud`, `acoplarHud`, `chamarSeguro` em `feature_hud.ts`. Testes: `tests/feicoes-hud-opcional.test.ts`. Guia: `docs/guia-migracao-mapengine.md` (Barra própria).
+
 ## 2.47.0 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.47.0` (ou `npm run update:kit`) e passar `painel.tiposBloco = [...nomes das definições registradas]`. Inclui tudo o que estava anotado como 2.46.0 abaixo (essa versão não chegou a ser publicada).
