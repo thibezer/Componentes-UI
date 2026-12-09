@@ -1176,6 +1176,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'grupo-infra', name: 'Infraestrutura & Meio Ambiente', isGroup: true, visible: true, locked: false },
     { id: 'camada-eixos', name: 'Eixos Viários & Rodovias', color: '#f59e0b', visible: true, locked: false, parentId: 'grupo-infra' },
     { id: 'camada-hidro', name: 'Hidrografia & APPs', color: '#06b6d4', visible: true, locked: false, parentId: 'grupo-infra' },
+    { id: 'camada-levantamento', name: 'Levantamento Topográfico', color: '#f59e0b', visible: true, locked: false },
     { id: 'camada-marcos', name: 'Marcos Geodésicos / Vértices', color: '#ec4899', visible: true, locked: false }
   ];
 
@@ -1290,7 +1291,23 @@ document.addEventListener('DOMContentLoaded', () => {
       status: 'oficial',
       color: '#ec4899',
       coordinates: [-23.55152, -46.635308]
-    }
+    },
+    ...Array.from({ length: 45 }, (_, i): FeicaoItem => ({
+      id: `feat-lev-${i + 1}`,
+      name: `Polígono ${1001 + i}`,
+      layerId: 'camada-levantamento',
+      type: 'Polygon',
+      category: 'Levantamento',
+      status: 'oficial',
+      color: '#f59e0b',
+      coordinates: [
+        [-23.552 - i * 0.0002, -46.632],
+        [-23.5525 - i * 0.0002, -46.632],
+        [-23.5525 - i * 0.0002, -46.6328],
+        [-23.552 - i * 0.0002, -46.6328],
+        [-23.552 - i * 0.0002, -46.632]
+      ]
+    }))
   ];
 
   const painelDocked = document.getElementById('demo-camadas-docked') as UICamadas | null;
