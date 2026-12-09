@@ -5,6 +5,7 @@
    ==================================================== */
 
 import { UICamadasHost } from './camadas-drag-drop';
+import type { ProjecaoBlocos } from './camadas-blocos';
 
 export interface CamadasHostCompleto extends UICamadasHost {
   expandedLayers: Set<string>;
@@ -51,6 +52,16 @@ export interface CamadasHostCompleto extends UICamadasHost {
   colapsarTodas(): void;
   removerCamada(camadaId: string): void;
   sincronizarSelecaoDOM(): void;
+  /** Tipos de bloco paramétrico registrados no app (só eles viram "linha de bloco"); vazio = sem agrupamento. */
+  tiposBloco?: ReadonlySet<string>;
+  /** `grupoId` dos blocos expandidos (mostram os membros sob a linha do bloco). */
+  blocosExpandidos?: Set<string>;
+  /** Projeção dos blocos usada no último render (o que está no DOM); `null` sem blocos. */
+  projecaoBlocos?: ProjecaoBlocos | null;
+  /** Calcula a projeção dos blocos com o estado atual (`null` quando não há o que agrupar). */
+  projetarBlocosAgora?(): ProjecaoBlocos | null;
+  /** Expande/recolhe a linha de um bloco. */
+  alternarBloco?(grupoId: string, emitirEvento?: boolean): void;
   /** Último plano da árvore (lista virtual): sem limite de linhas por camada quando `semLimite`. */
   planoVirtual?: { readonly semLimite: boolean } | null;
   /** Linha que recebeu o foco por último (`L:<camada>` / `F:<feição>`), mesmo fora da janela virtual. */

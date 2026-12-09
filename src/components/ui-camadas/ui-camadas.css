@@ -1797,3 +1797,51 @@
     transition: none !important;
   }
 }
+
+/* ====================================================
+   Blocos paramétricos: uma linha por bloco (a do mestre); membros derivados, somente leitura
+   ==================================================== */
+.ui-bloco-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 2px;
+  flex-shrink: 0;
+  cursor: pointer;
+  color: var(--ui-cor-texto-secundario, #888899);
+  transition: transform var(--camada-transicao);
+}
+.ui-bloco-chevron.open {
+  transform: rotate(90deg);
+}
+.ui-bloco-chip {
+  margin-left: 6px;
+  padding: 0 5px;
+  flex-shrink: 0;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  border-radius: var(--ui-raio-sm, 4px);
+  color: var(--ui-cor-texto-secundario, #888899);
+  background: color-mix(in srgb, var(--ui-cor-texto-secundario, #888899) 16%, transparent);
+}
+.ui-bloco-derivado {
+  margin-left: 6px;
+  flex-shrink: 0;
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  font-style: italic;
+  color: var(--ui-cor-texto-secundario, #888899);
+}
+.ui-feat-row.ui-bloco-membro {
+  cursor: default;
+}
+.ui-feat-row.ui-bloco-membro .ui-name-text {
+  font-style: italic;
+  opacity: 0.85;
+}
+.ui-feat-row .ui-col-inerte {
+  pointer-events: none;
+}

@@ -10,6 +10,12 @@ import { debounce, definirRotuloControle } from './camadas-utils';
 import { conectarEventosCamadas } from './camadas-eventos-camadas';
 import { conectarEventosRodape } from './camadas-eventos-rodape';
 import { conectarArrasteControles } from './camadas-arraste-controles';
+import {
+  alternarBloqueioDoBloco,
+  alternarVisibilidadeDoBloco,
+  conectarEventosBlocos,
+  idsParaEnquadrar
+} from './camadas-eventos-blocos';
 
 function conectarToolbarEBusca(host: CamadasHostCompleto, shadow: ShadowRoot): void {
   // 1. Visibilidade de todas as camadas
@@ -93,7 +99,7 @@ export function conectarEventosFeicoes(host: CamadasHostCompleto, raiz: ParentNo
       const target = me.target as HTMLElement;
       if (
         target.closest(
-          '[data-feat-eye], [data-feat-lock], [data-feat-fit], [data-feat-target], input, button'
+          '[data-feat-eye], [data-feat-lock], [data-feat-fit], [data-feat-target], [data-bloco-toggle], input, button'
         )
       ) {
         return;
@@ -122,6 +128,7 @@ export function conectarEventosFeicoes(host: CamadasHostCompleto, raiz: ParentNo
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const featId = btn.getAttribute('data-feat-eye');
+      if (featId && alternarVisibilidadeDoBloco(host, btn, featId)) return;
       const feat = host.feicoes.find((f) => f.id === featId);
       if (feat) {
         feat.visible = feat.visible === false;
@@ -146,6 +153,7 @@ export function conectarEventosFeicoes(host: CamadasHostCompleto, raiz: ParentNo
       // Enquanto a camada estiver travada, o bloqueio da feição não pode ser alterado individualmente
       if (btn.hasAttribute('data-locked-by-layer')) return;
       const featId = btn.getAttribute('data-feat-lock');
+      if (featId && alternarBloqueioDoBloco(host, btn, featId)) return;
       const feat = host.feicoes.find((f) => f.id === featId);
       if (feat) {
         feat.locked = !feat.locked;
@@ -160,13 +168,17 @@ export function conectarEventosFeicoes(host: CamadasHostCompleto, raiz: ParentNo
     });
   });
 
+  // Chevron da linha de bloco (expandir/recolher os membros)
+  conectarEventosBlocos(host, raiz);
+
   // Enquadrar feição
   raiz.querySelectorAll('[data-feat-fit]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const featId = btn.getAttribute('data-feat-fit');
       if (featId) {
-        host.dispararEvento('ui-feicao-enquadrar', { feicaoId: featId });
+        const feicoesIds = idsParaEnquadrar(host, featId);
+        host.dispararEvento('ui-feicao-enquadrar', feicoesIds.length > 1 ? { feicaoId: featId, feicoesIds } : { feicaoId: featId });
       }
     });
   });

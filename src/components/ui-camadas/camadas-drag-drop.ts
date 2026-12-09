@@ -6,6 +6,7 @@
    ==================================================== */
 
 import { CamadaItem, FeicaoItem } from './tipos';
+import { expandirIdsDeBlocos, type InfoLinhaBloco } from './camadas-blocos';
 import { vincularRenomearInline } from './camadas-renomear';
 import { idsCamadasTravadas } from './camadas-hierarquia';
 import {
@@ -35,6 +36,8 @@ export interface UICamadasHost {
   expandedLayers?: Set<string>;
   /** Ordem mista (subcamadas + feições) por camada pai (`L:<id>` / `F:<id>`). */
   ordemFilhosPorPai?: Map<string, string[]>;
+  /** Blocos paramétricos na tela: um bloco arrastado leva o mestre e todos os membros. */
+  projecaoBlocos?: { readonly info: ReadonlyMap<string, InfoLinhaBloco> } | null;
   solicitarRenderizacao(): void;
   dispararEvento(nome: string, detalhe: unknown): void;
   salvarLembrancaEstado?(): void;
@@ -151,12 +154,21 @@ export class CamadasDragDropManager {
 
   /** Se a feição arrastada faz parte de uma seleção múltipla, move todas as selecionadas juntas na ordem da lista. */
   private resolverFeicoesArrastadas(feicaoId: string): string[] {
+    const info = this.host.projecaoBlocos?.info;
     const sel = this.host.selectedFeatureIds;
     if (sel && sel.size > 1 && sel.has(feicaoId)) {
       const ids = this.host.feicoes.filter((f) => sel.has(f.id)).map((f) => f.id);
-      if (ids.length > 0) return ids;
+      if (ids.length > 0) return this.naOrdemDaLista(expandirIdsDeBlocos(ids, info));
     }
-    return [feicaoId];
+    // O bloco se move como uma unidade: a linha do mestre arrasta o grupo todo (membros não arrastam sozinhos)
+    const grupo = expandirIdsDeBlocos([feicaoId], info);
+    return grupo.length <= 1 ? grupo : this.naOrdemDaLista(grupo);
+  }
+
+  /** `ids` na ordem em que as feições estão na lista (o arraste preserva a ordem relativa). */
+  private naOrdemDaLista(ids: readonly string[]): string[] {
+    const conjunto = new Set(ids);
+    return this.host.feicoes.filter((f) => conjunto.has(f.id)).map((f) => f.id);
   }
 
   private limparEstadoArraste(): void {

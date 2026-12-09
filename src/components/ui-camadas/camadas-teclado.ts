@@ -202,6 +202,18 @@ function aoPressionarTeclaNoCorpo(
       if (nav) focarLinha(corpo, nav.linhaEm(nav.total - 1));
       break;
     case 'ArrowRight': {
+      // Linha de bloco: ArrowRight expande; já expandida, vai ao primeiro membro
+      const blocoId = linhaAtual.getAttribute('data-bloco-row');
+      if (blocoId && nav) {
+        if (linhaAtual.getAttribute('aria-expanded') !== 'true') {
+          e.preventDefault();
+          host.alternarBloco?.(blocoId, true);
+        } else if (idx + 1 < nav.total) {
+          e.preventDefault();
+          focarLinha(corpo, nav.linhaEm(idx + 1));
+        }
+        return;
+      }
       const layerId = linhaAtual.getAttribute('data-layer-row');
       if (!layerId || !nav) return;
       const grupo = linhaAtual.closest('.ui-layer-group');
@@ -220,6 +232,20 @@ function aoPressionarTeclaNoCorpo(
       break;
     }
     case 'ArrowLeft': {
+      // Bloco expandido: ArrowLeft recolhe; membro: volta à linha do bloco (o mestre)
+      const blocoAberto = alvo.getAttribute('data-bloco-row');
+      if (blocoAberto && alvo.getAttribute('aria-expanded') === 'true') {
+        e.preventDefault();
+        host.alternarBloco?.(blocoAberto, true);
+        return;
+      }
+      const membroDe = alvo.getAttribute('data-bloco-membro');
+      const linhaMestre = membroDe ? buscarPorAtributo(corpo, 'data-bloco-row', membroDe) : null;
+      if (linhaMestre) {
+        e.preventDefault();
+        focarLinha(corpo, linhaMestre);
+        return;
+      }
       const layerId = alvo.getAttribute('data-layer-row');
       if (layerId) {
         const grupo = alvo.closest('.ui-layer-group');

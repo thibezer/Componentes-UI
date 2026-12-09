@@ -7,6 +7,7 @@
 import type { MapaBaseItem, MudancaFeicoes } from './tipos';
 import { renderizarArvoreComPlano } from './camadas-arvore-renderer';
 import { renderizarRodapeAcoes } from './camadas-rodape';
+import { contarItensSelecionados } from './camadas-blocos';
 import { renderizarGridMapasBase } from './camadas-mapas-base';
 import { conectarEventosArvore, conectarEventosFeicoes } from './camadas-eventos-arvore';
 import { conectarMostrarMais } from './camadas-eventos-camadas';
@@ -71,10 +72,15 @@ export function renderizarPainel(
   dragDrop: CamadasDragDropManager,
   viewport: ViewportVirtual | null = null
 ): void {
+    // Blocos paramétricos: cada bloco vira uma linha (a do mestre); sem bloco, `feicoes` segue como sempre foi
+    const projecao = host.projetarBlocosAgora?.() ?? null;
+    host.projecaoBlocos = projecao;
+
     // Renderiza a árvore de camadas e feições (corridas longas só na fatia visível)
     const { html: arvoreHtml, plano } = renderizarArvoreComPlano({
       camadas: host.camadas,
-      feicoes: host.feicoes,
+      feicoes: projecao?.feicoes ?? host.feicoes,
+      blocos: projecao,
       camadaAtivaId: host.camadaAtivaId,
       expandedLayers: host.expandedLayers,
       selectedFeatureIds: host.selectedFeatureIds,
@@ -102,7 +108,8 @@ export function renderizarPainel(
           host.feicoes,
           host.selectedFeatureIds,
           host.camadaAtivaId,
-          host.selectedLayerIds
+          host.selectedLayerIds,
+          projecao ? contarItensSelecionados(host.selectedFeatureIds, host.feicoes, projecao.info) : undefined
         )
       : '';
 
@@ -218,14 +225,18 @@ export function atualizarJanelaVirtual(
       // Lista plana e busca ativa têm estrutura própria: o render completo cuida delas
       if (host.camadas.length === 0 || (host.searchQuery || '').trim() !== '') return falha;
       const hierarquia = construirHierarquiaCamadas(host.camadas);
+      const projecao = host.projetarBlocosAgora?.() ?? null;
+      // Blocos apareceram ou sumiram desde o último render: o DOM precisa ser refeito por inteiro
+      if ((projecao?.totalBlocos ?? 0) !== (host.projecaoBlocos?.totalBlocos ?? 0)) return falha;
+      host.projecaoBlocos = projecao;
       plano = planejarArvore(
-        entradaPlanoSemBusca(host, hierarquia, agruparPorCamada(host.feicoes)),
+        entradaPlanoSemBusca(host, hierarquia, agruparPorCamada(projecao?.feicoes ?? host.feicoes), projecao?.info ?? null),
         viewport,
         host.activeSettingsLayerId
       );
     } else {
       const { janelas, camadasFixas, alturaLinha } = posicionarJanelas(anterior.estrutura, viewport, host.activeSettingsLayerId);
-      plano = { estrutura: anterior.estrutura, janelas, camadasFixas, alturaLinha, semLimite: anterior.semLimite };
+      plano = { estrutura: anterior.estrutura, janelas, camadasFixas, alturaLinha, semLimite: anterior.semLimite, blocos: anterior.blocos };
     }
     const ids = containersComJanelaAlterada(anterior, plano);
     const fixasMudaram = !conjuntosIguais(anterior.camadasFixas, plano.camadasFixas);

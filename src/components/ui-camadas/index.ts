@@ -12,6 +12,7 @@ export * from './camadas-drag-drop';
 export * from './camadas-persistencia';
 export * from './camadas-host';
 export * from './camadas-selecao';
+export * from './camadas-blocos';
 export * from './ui-camadas';
 
 export * from './camadas-adapters';

@@ -174,7 +174,7 @@ export function reconciliarContainer(ctx: ContextoJanela, container: Element, co
   );
   const novas = new Map<string, Element>();
   if (faltantes.length > 0) {
-    const ctxLinha = criarContextoLinhaFeicao(cont.camada, cont.profundidade, ctx.herdado().get(cont.camada.id));
+    const ctxLinha = criarContextoLinhaFeicao(cont.camada, cont.profundidade, ctx.herdado().get(cont.camada.id), ctx.plano.blocos);
     const html = faltantes
       .map((d) =>
         renderizarLinhaFeicao(

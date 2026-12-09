@@ -21,3 +21,7 @@ export {
 } from './grupo';
 export { RegistroBlocos, type ResultadoRegistro } from './registro';
 export { itensDoInspetor, parametrosDoInspetor, PREFIXO_PARAMETRO_BLOCO, type ItemInspetorBloco } from './inspetor';
+export {
+  agruparPorBlocos,
+  type LeitorFeicao, type BlocoAgrupado, type ItemCamada, type ResumoCamadaBlocos, type ArvoreBlocos
+} from './arvore';

@@ -7,6 +7,7 @@
 
 import type { CamadaItem, FeicaoItem } from './tipos';
 import type { EstadoHerdadoCamada } from './camadas-hierarquia';
+import type { InfoLinhaBloco } from './camadas-blocos';
 import { ICONES } from './camadas-icones';
 import { escapeHtml, sanitizarCorCss } from './camadas-utils';
 import { renderizarThumbGeometria } from './camadas-thumb';
@@ -23,34 +24,54 @@ export interface ContextoLinhaFeicao {
   esmaecida: boolean;
   /** Camada travada ou sob grupo travado: o cadeado da feição não pode ser alterado. */
   travadaPelaCamada: boolean;
+  /** Papéis de bloco das feições (mestre = linha do bloco, membro = derivado); `null` sem blocos. */
+  blocos: ReadonlyMap<string, InfoLinhaBloco> | null;
 }
 
 export function criarContextoLinhaFeicao(
   camada: CamadaItem,
   profundidade: number,
-  heranca: EstadoHerdadoCamada | undefined
+  heranca: EstadoHerdadoCamada | undefined,
+  blocos: ReadonlyMap<string, InfoLinhaBloco> | null = null
 ): ContextoLinhaFeicao {
   return {
     camadaIdSeguro: escapeHtml(camada.id),
     corCamada: sanitizarCorCss(camada.color, '#00E08A'),
     profundidade,
     esmaecida: camada.visible === false || heranca?.ocultaPorAncestral === true,
-    travadaPelaCamada: camada.locked === true || heranca?.travadaPorAncestral === true
+    travadaPelaCamada: camada.locked === true || heranca?.travadaPorAncestral === true,
+    blocos
   };
 }
 
 const plural = (n: number, um: string, varios: string): string => `${n} ${n === 1 ? um : varios}`;
 
 /** Título do chip de contagem: total do ramo e, num grupo, quanto é da própria camada. */
-export function tituloContagem(totalRamo: number, proprias: number, subcamadas: number): string {
+export function tituloContagem(totalRamo: number, proprias: number, subcamadas: number, blocos?: ContagemBlocosRamo): string {
+  if (blocos && blocos.blocos > 0) {
+    const detalhe = `${plural(blocos.blocos, 'bloco', 'blocos')} · ${plural(blocos.feicoes, 'feição', 'feições')}`;
+    return subcamadas === 0 ? detalhe : `${detalhe} no grupo · ${plural(subcamadas, 'subcamada', 'subcamadas')}`;
+  }
   if (subcamadas === 0) return plural(totalRamo, 'feição', 'feições');
   return `${plural(totalRamo, 'feição', 'feições')} no grupo (${proprias} nesta camada) · ${plural(subcamadas, 'subcamada', 'subcamadas')}`;
 }
 
+/** Blocos e feições reais de um ramo: o chip conta itens (bloco = 1) e o título mostra os dois. */
+export interface ContagemBlocosRamo {
+  blocos: number;
+  feicoes: number;
+}
+
 /** Chip com o total de feições do ramo; vazio num grupo sem feições. */
-export function renderizarChipContagem(totalRamo: number, proprias: number, subcamadas: number, ehGrupo: boolean): string {
+export function renderizarChipContagem(
+  totalRamo: number,
+  proprias: number,
+  subcamadas: number,
+  ehGrupo: boolean,
+  blocos?: ContagemBlocosRamo
+): string {
   if (totalRamo === 0 && ehGrupo) return '';
-  return `<span class="ui-count-chip" title="${tituloContagem(totalRamo, proprias, subcamadas)}">${totalRamo}</span>`;
+  return `<span class="ui-count-chip" title="${tituloContagem(totalRamo, proprias, subcamadas, blocos)}">${totalRamo}</span>`;
 }
 
 /** Textos do aviso "Exibindo X de Y", compartilhados pelo HTML e pela atualização no lugar. */
@@ -128,13 +149,48 @@ export function renderizarLinhaFeicao(
       ? `<span class="ui-previa-dot" title="Geometria prévia" aria-label="Geometria prévia"></span>`
       : '';
 
+  // Bloco paramétrico: o mestre é a linha do bloco; membros são derivados (somente leitura)
+  const bi = ctx.blocos?.get(feat.id) ?? null;
+  const ehBloco = bi !== null && bi.papel === 'bloco';
+  const ehMembro = bi !== null && bi.papel === 'membro';
+  const nivelLinha = depth + 1 + (ehMembro && bi.agrupado ? 1 : 0);
+  const grupoSeguro = bi ? escapeHtml(bi.grupoId) : '';
+  const classesBloco = ehBloco ? ' ui-bloco-row' : ehMembro ? ' ui-bloco-membro' : '';
+  const atributosBloco = ehBloco
+    ? ` data-bloco-row="${grupoSeguro}" aria-expanded="${bi.expandido}"`
+    : ehMembro
+      ? ` data-bloco-membro="${grupoSeguro}"`
+      : '';
+  const tituloLinha = ehMembro
+    ? `Derivado do bloco «${escapeHtml(bi.mestreNome || bi.tipo)}»: clique para selecionar o bloco`
+    : ehBloco
+      ? 'Bloco: clique para selecionar o bloco inteiro | Arraste para mover o bloco'
+      : 'Clique para selecionar | Arraste para reordenar';
+  const tituloMembros = ehBloco
+    ? `${plural(bi.membros, 'membro', 'membros')}${bi.foraDaCamada > 0 ? ` (${bi.foraDaCamada} em outras camadas)` : ''}`
+    : '';
+  const marcaBloco = ehBloco
+    ? `<span class="ui-bloco-chip" title="${tituloMembros}">${bi.membros}</span>`
+    : ehMembro
+      ? `<span class="ui-bloco-derivado" title="Geometria derivada do mestre do bloco">derivado</span>`
+      : '';
+  const chevronBloco = ehBloco
+    ? `<span class="ui-bloco-chevron ${bi.expandido ? 'open' : ''}" data-bloco-toggle="${grupoSeguro}" role="button" tabindex="0" aria-label="${
+        bi.expandido ? 'Recolher bloco' : 'Expandir bloco'
+      }" title="${bi.expandido ? 'Recolher membros' : 'Mostrar membros'}">${ICONES.chevronDir}</span>`
+    : '';
+
   return `
           <div class="ui-feat-row ${selecionada ? 'selected-row' : ''} ${
           !isFeatVisible ? 'hidden-row' : ''
-        } ${ctx.esmaecida ? 'herdado-oculto' : ''}" data-feat-row="${featId}" data-feat-select="${featId}" data-feat-layer="${safeId}" role="treeitem" aria-level="${depth + 2}" aria-selected="${selecionada}" tabindex="-1" draggable="true" part="${
-          selecionada ? 'feicao feicao-selecionada' : 'feicao'
-        }" style="--layer-depth: ${depth + 1};" title="Clique para selecionar | Arraste para reordenar"${atributosPosicaoAria(aria)}>
-            <div class="ui-col ui-col-eye" data-feat-eye="${featId}" role="button" tabindex="0" aria-label="${
+        } ${ctx.esmaecida ? 'herdado-oculto' : ''}${classesBloco}" data-feat-row="${featId}" data-feat-select="${featId}" data-feat-layer="${safeId}" role="treeitem" aria-level="${nivelLinha + 1}" aria-selected="${selecionada}" tabindex="-1" draggable="${ehMembro ? 'false' : 'true'}" part="${
+          (ehBloco ? 'bloco ' : ehMembro ? 'bloco-membro ' : '') + (selecionada ? 'feicao feicao-selecionada' : 'feicao')
+        }" style="--layer-depth: ${nivelLinha};" title="${tituloLinha}"${atributosBloco}${atributosPosicaoAria(aria)}>
+            ${
+              ehMembro
+                ? `<div class="ui-col ui-col-eye ui-col-inerte" aria-hidden="true"></div>
+            <div class="ui-col ui-col-lock ui-col-inerte" aria-hidden="true"></div>`
+                : `<div class="ui-col ui-col-eye" data-feat-eye="${featId}" role="button" tabindex="0" aria-label="${
           isFeatVisible ? 'Ocultar Feição' : 'Exibir Feição'
         }" title="${
           isFeatVisible ? 'Ocultar Feição' : 'Exibir Feição'
@@ -146,26 +202,27 @@ export function renderizarLinhaFeicao(
           featTravadaPelaCamada ? 'data-locked-by-layer="true"' : ''
         } role="button" tabindex="0" aria-label="${tituloLockFeicao}" title="${tituloLockFeicao}">
               ${isFeatLocked ? ICONES.cadeadoTrancado : ICONES.cadeadoAberto}
-            </div>
+            </div>`
+            }
 
             <div class="ui-col ui-col-colorbar" style="background: ${corCamada};"></div>
             <div class="ui-col ui-col-thumb">
               <div class="ui-thumb-box">${renderizarThumbGeometria(feat.type || feat.geometryType, featColor, feat.coordinates)}</div>
             </div>
 
-            <div class="ui-col ui-col-name" data-feat-name-trigger="${featId}" title="Duplo clique para renomear">
-              ${
-                editando
+            <div class="ui-col ui-col-name"${ehMembro ? '' : ` data-feat-name-trigger="${featId}" title="Duplo clique para renomear"`}>
+              ${chevronBloco}${
+                editando && !ehMembro
                   ? `<input type="text" class="ui-inline-rename-input" data-inline-feat-input="${featId}" value="${featName}" />`
-                  : `<span class="ui-name-text">${featName}</span>${statusTag}`
+                  : `<span class="ui-name-text">${featName}</span>${statusTag}${marcaBloco}`
               }
             </div>
 
             <div class="ui-col ui-col-actions">
-              <button type="button" class="ui-micro-btn" data-feat-fit="${featId}" title="Enquadrar no mapa" aria-label="Enquadrar feição no mapa">${ICONES.alvoEnquadrar}</button>
+              <button type="button" class="ui-micro-btn" data-feat-fit="${featId}" title="${ehBloco ? 'Enquadrar bloco no mapa' : 'Enquadrar no mapa'}" aria-label="${ehBloco ? 'Enquadrar bloco no mapa' : 'Enquadrar feição no mapa'}">${ICONES.alvoEnquadrar}</button>
             </div>
 
-            <div class="ui-col ui-col-target" data-feat-target="${featId}" role="button" tabindex="0" aria-label="Selecionar feição" title="Selecionar feição">
+            <div class="ui-col ui-col-target" data-feat-target="${featId}" role="button" tabindex="0" aria-label="${ehBloco ? 'Selecionar bloco' : 'Selecionar feição'}" title="${ehBloco ? 'Selecionar bloco' : 'Selecionar feição'}">
               <div class="ui-target-circle ${selecionada ? 'selected' : ''}"></div>
             </div>
           </div>

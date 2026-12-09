@@ -9,6 +9,7 @@
 import type { CamadaItem, FeicaoItem } from './tipos';
 import type { CamadaNodoHierarquico } from './camadas-hierarquia';
 import { mesclarFilhosOrdenados } from './camadas-drop-ops';
+import type { InfoLinhaBloco } from './camadas-blocos';
 
 /** Corridas com mais linhas que isto viram janela virtual; as menores entram inteiras (o DOM fica como sempre foi). */
 export const LIMIAR_VIRTUALIZACAO = 30;
@@ -123,6 +124,8 @@ export interface PlanoArvore {
   alturaLinha: number;
   /** Lista virtual ativa (árvore com altura): sem o limite de linhas do "Mostrar mais". */
   semLimite: boolean;
+  /** Papel de cada feição de bloco desenhada (mestre = linha do bloco, membro = derivado); `null` sem blocos. */
+  blocos: ReadonlyMap<string, InfoLinhaBloco> | null;
 }
 
 export interface EntradaEstrutura {
@@ -135,6 +138,8 @@ export interface EntradaEstrutura {
   expandida: (camadaId: string) => boolean;
   limite: (camadaId: string) => number;
   ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>;
+  /** Papéis de bloco das feições (ver `projetarBlocos`); só é repassado ao plano. */
+  blocos?: ReadonlyMap<string, InfoLinhaBloco> | null;
 }
 
 /** Monta os filhos de cada container na ordem da tela. O(camadas + feições exibidas). */
@@ -305,7 +310,7 @@ export function planejarArvore(
   // Com a lista virtual só as linhas visíveis vão ao DOM: o "Mostrar mais" deixa de ser necessário
   const estrutura = estruturarArvore(semLimite ? { ...entrada, limite: () => Infinity } : entrada);
   const { janelas, camadasFixas, alturaLinha } = posicionarJanelas(estrutura, viewport, drawerCamadaId);
-  return { estrutura, janelas, camadasFixas, alturaLinha, semLimite };
+  return { estrutura, janelas, camadasFixas, alturaLinha, semLimite, blocos: entrada.blocos ?? null };
 }
 
 /** Alguma corrida do container é virtual (as linhas levam `aria-setsize`/`aria-posinset`). */

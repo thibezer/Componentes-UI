@@ -11,6 +11,7 @@ import {
   calcularSelecaoFeicao,
   calcularSelecaoCamada
 } from './camadas-selecao';
+import { propagarSelecaoDeBlocos, type ProjecaoBlocos } from './camadas-blocos';
 
 /** Estado e ações do painel que a seleção usa. */
 export interface HostSelecao {
@@ -21,6 +22,8 @@ export interface HostSelecao {
   ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>;
   /** Último plano da árvore: com a lista virtual ativa não há limite de linhas por camada. */
   planoVirtual?: { readonly semLimite: boolean } | null;
+  /** Projeção dos blocos do último render: a lista de linhas visíveis e o papel de cada feição de bloco. */
+  projecaoBlocos?: ProjecaoBlocos | null;
   selectedFeatureIds: Set<string>;
   lastClickedFeatureId: string | null;
   selectedLayerIds?: Set<string>;
@@ -41,7 +44,7 @@ export function idsVisiveisNoHost(host: Omit<HostSelecao, 'sincronizarSelecaoDOM
   const semLimite = host.camadas.length > 0 && host.planoVirtual?.semLimite === true;
   return obterIdsVisiveisFeicoes(
     host.camadas,
-    host.feicoes,
+    host.projecaoBlocos?.feicoes ?? host.feicoes,
     host.expandedLayers,
     host.searchQuery,
     semLimite ? Infinity : undefined,
@@ -58,6 +61,10 @@ export function selecionarFeicaoNoHost(
   emitirEvento: boolean
 ): void {
   const idsVisiveis = idsVisiveisNoHost(host);
+  // Bloco: clicar no mestre ou num membro vale pelo bloco inteiro (o canvas também seleciona o grupo todo)
+  const info = host.projecaoBlocos?.info ?? null;
+  const deBloco = info?.get(feicaoId);
+  if (deBloco && deBloco.mestreId !== feicaoId && idsVisiveis.includes(deBloco.mestreId)) feicaoId = deBloco.mestreId;
   // Feição existente mas fora da tela (camada recolhida, além do limite de linhas): a seleção
   // programática vale mesmo assim; o clique em intervalo continua ignorando o que ninguém vê
   const escondida = !intervalo && !idsVisiveis.includes(feicaoId) && host.feicoes.some((f) => f.id === feicaoId);
@@ -71,7 +78,7 @@ export function selecionarFeicaoNoHost(
   );
   if (!resultado) return;
 
-  host.selectedFeatureIds = resultado.selecionados;
+  host.selectedFeatureIds = info ? propagarSelecaoDeBlocos(host.selectedFeatureIds, resultado.selecionados, info) : resultado.selecionados;
   host.lastClickedFeatureId = resultado.ultimoClicadoId;
 
   host.sincronizarSelecaoDOM();

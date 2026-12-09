@@ -20,6 +20,7 @@ import {
   calcularEstadoHerdado,
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
+import type { InfoLinhaBloco, ProjecaoBlocos } from './camadas-blocos';
 import { LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
 import { idsSabidamenteUnicos } from './camadas-colecao';
 import {
@@ -64,6 +65,9 @@ export interface HostIncremental {
   ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>;
   /** Plano da lista virtual em uso no DOM (atualizado aqui quando a atualização dá certo). */
   planoVirtual?: PlanoArvore | null;
+  /** Projeção dos blocos do último render (`null` sem blocos): com blocos na tela o render completo é sempre usado. */
+  projecaoBlocos?: ProjecaoBlocos | null;
+  projetarBlocosAgora?(): ProjecaoBlocos | null;
 }
 
 /**
@@ -111,7 +115,8 @@ export function agruparPorCamada(feicoes: FeicaoItem[]): Map<string, FeicaoItem[
 export function entradaPlanoSemBusca(
   host: HostIncremental,
   hierarquia: CamadaNodoHierarquico[],
-  porCamada: ReadonlyMap<string, FeicaoItem[]>
+  porCamada: ReadonlyMap<string, FeicaoItem[]>,
+  blocos: ReadonlyMap<string, InfoLinhaBloco> | null = null
 ): EntradaEstrutura {
   return {
     hierarquia,
@@ -119,7 +124,8 @@ export function entradaPlanoSemBusca(
     camadasVisiveis: null,
     expandida: (id) => host.expandedLayers.has(id),
     limite: (id) => host.expandedFeatureLimits.get(id) ?? LIMITE_FEICOES_POR_CAMADA,
-    ordemFilhosPorPai: host.ordemFilhosPorPai
+    ordemFilhosPorPai: host.ordemFilhosPorPai,
+    blocos
   };
 }
 
@@ -316,6 +322,8 @@ export function tentarAtualizacaoIncremental(
 ): boolean {
   // Lista plana (sem camadas): feições ficam na raiz da árvore; cai no render completo
   if (host.camadas.length === 0) return false;
+  // Blocos mudam a estrutura da camada inteira (membros somem, contam como 1): só o render completo é garantido
+  if (host.projecaoBlocos || host.projetarBlocosAgora?.()) return false;
 
   const arvore = shadow.getElementById('ui-layer-tree-mount');
   const hierarquia = construirHierarquiaCamadas(host.camadas);

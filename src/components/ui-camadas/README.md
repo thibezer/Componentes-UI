@@ -267,6 +267,35 @@ Quando a árvore tem altura (layout real) e uma camada tem mais de 30 feições 
 
 ---
 
+## 🧩 Blocos paramétricos (uma linha por bloco)
+
+Um bloco paramétrico (veja [docs/blocos-compostos.md](../../../docs/blocos-compostos.md)) é um **mestre** mais **membros** ligados por `properties.grupo_id`. Com `tiposBloco`, o painel mostra cada bloco como **uma linha só**, como o bloco do CAD.
+
+```typescript
+painel.tiposBloco = ['arvore', 'faixa']; // os `nome` das definições que o app passou a registrarBloco() no canvas
+```
+
+- **Só vale como bloco o que tem definição registrada e um mestre.** `grupo_*` de tipo não registrado, grupo sem mestre ou mestre repetido continuam sendo linhas normais. Sem `tiposBloco` (padrão), o painel é idêntico ao de sempre.
+- **A linha:** nome do mestre, ícone do tipo de geometria do mestre e o número de membros. Vem **recolhida**; `▸`, clique no chevron ou `→` expandem (`←` recolhe; num membro, `←` volta ao bloco). A linha leva `aria-expanded`. Os membros aparecem sob o bloco, em itálico, com o selo "derivado", **somente leitura** (sem olho, cadeado nem renomear) e sem arraste.
+- **Ações valem para o grupo todo:** o olho e o cadeado mudam o mestre e todos os membros no modelo e disparam **um** evento (`ui-bloco-visibilidade`, `ui-bloco-bloqueio`, com `feicoesIds`); bloquear o mestre bloqueia os membros, como o kit já faz no canvas (o app repassa ao canvas pelo `mestreId`). Enquadrar traz `feicoesIds` no `ui-feicao-enquadrar`.
+- **Seleção sincronizada:** clicar no bloco (ou num membro, ou o `Ctrl`/`Shift`) seleciona e desmarca o grupo inteiro; `ui-feicoes-selecionadas` traz todos os ids. No sentido contrário, `painel.selecionarFeicoes(ids)` com os ids de `cad-selecao` marca a linha do bloco.
+- **Contagem:** o chip da camada e o contador do rodapé contam **blocos** (um bloco inteiro selecionado conta 1). O título do chip mostra os dois: "1 bloco · 8 feições". O drawer da camada mostra as feições reais.
+- **Membro em outra camada:** continua aparecendo **na camada dele**, como linha própria com o selo "derivado" (clicar nele seleciona o bloco). O mestre decide onde o bloco aparece; o chip de membros do bloco diz "(k em outras camadas)".
+- **Arraste:** o bloco se move como uma unidade (a linha do mestre leva mestre e membros, inclusive os de outras camadas; `ui-feicao-movida` sai por feição). Membros têm `draggable="false"`. Bloco bloqueado não troca de camada.
+- **Busca:** com busca ativa nada fica escondido: os membros que casam viram linhas próprias, marcadas como derivadas.
+- **Lista virtual:** o bloco recolhido vale 1 linha; expandido vale 1 + membros, e as duas formas continuam virtuais. Mutações de feição com blocos na tela redesenham a árvore (não usam a atualização incremental). A expansão dos blocos não é persistida.
+- **Partes (`::part()`):** `bloco` e `bloco-membro` (somadas a `feicao`). Classes de tema: `--camada-*` e os tokens de sempre.
+
+```typescript
+painel.alternarBloco('g1', true);            // expande/recolhe por grupoId (true = emitir ui-bloco-expandido)
+painel.addEventListener('ui-bloco-visibilidade', (e) => { /* { grupoId, mestreId, feicoesIds, visivel } */ });
+painel.addEventListener('ui-bloco-bloqueio', (e) => { /* { grupoId, mestreId, feicoesIds, bloqueado }: o app bloqueia o mestre no canvas e o kit leva os membros */ });
+```
+
+O agrupamento é o mapeador puro `agruparPorBlocos` (`@thibezer/ui-components-kit/blocos`, L2): dado as feições e os tipos registrados, devolve "camada → itens (feição ou bloco com membros)". O painel só o consome.
+
+---
+
 ## 📡 Eventos Customizados Disparados
 
 Todos os eventos disparam com `{ bubbles: true, composed: true }`.
@@ -298,6 +327,9 @@ Todos os eventos disparam com `{ bubbles: true, composed: true }`.
 | `ui-feicao-selecionada` | `{ feicaoId, feicao }` | Feição individual selecionada |
 | `ui-feicoes-selecionadas`| `{ feicoesIds, feicoes }`| Conjunto de feições selecionadas |
 | `ui-feicao-movida` | `{ feicaoId, camadaOrigemId, camadaDestinoId }` | Feição transferida de camada via DnD |
+| `ui-bloco-expandido` | `{ grupoId, mestreId, expandido }` | Linha de bloco paramétrico expandida/recolhida (ver `tiposBloco`) |
+| `ui-bloco-visibilidade` | `{ grupoId, mestreId, feicoesIds, visivel }` | Olho do bloco: vale para o mestre e todos os membros (um evento só) |
+| `ui-bloco-bloqueio` | `{ grupoId, mestreId, feicoesIds, bloqueado }` | Cadeado do bloco: bloquear o mestre bloqueia os membros |
 | `ui-acao-massa` | `{ acao, feicoesIds, feicoes }` | Ação coletiva disparada no rodapé (mover, cor, excluir) |
 | `ui-mapa-base-alterado` | `{ mapaBaseId }` | Mapa base alterado no seletor |
 | `ui-colapso-alterado` | `{ colapsado: boolean }` | Painel colapsado ou expandido |

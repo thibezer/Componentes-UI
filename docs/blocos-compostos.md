@@ -105,6 +105,21 @@ cad.desfazerBloco(r.inverso);                                     // patch inver
 - **Inspetor:** `itensDoInspetor(def, valores)` gera os itens (prefixo `bloco.param.`) para o `<ui-tabela-propriedades>` e `parametrosDoInspetor(def, alterados)` devolve o que o usuário mudou, pronto para `editarBloco`. O kit não liga os dois componentes: o app faz a cola pelos eventos `cad-selecao` e `ui-aplicar`.
 - **Alça de escala ligada a um parâmetro:** ouça `cad-feicao-escalada` e chame `editarBloco(grupoId, { parametros: { raio: raioM } })`.
 
+## No `<ui-camadas>`: um bloco = uma linha
+
+```ts
+const painel = document.querySelector('ui-camadas')!;
+painel.tiposBloco = ['arvore', 'faixa'];   // os mesmos `nome` das definições passadas a cad.registrarBloco()
+```
+
+- Dentro de cada camada, o mestre e os membros **da mesma camada** viram uma linha do bloco (nome do mestre, ícone da geometria do mestre, nº de membros), **recolhida**; `▸` expande e mostra os membros, somente leitura e marcados como derivados.
+- **Valem para o grupo todo:** olho (`ui-bloco-visibilidade`), cadeado (`ui-bloco-bloqueio`, o mestre bloqueado bloqueia os membros), clique/Ctrl/Shift (seleciona e desmarca o grupo), enquadrar e arraste (o bloco se move como unidade; membro não se arrasta sozinho).
+- **Seleção sincronizada com o canvas:** `cad-selecao` → `painel.selecionarFeicoes(ids)` marca a linha do bloco; clique no painel → `ui-feicoes-selecionadas` com todos os ids → `cad.selecionarFeicoes(ids)`.
+- **Contagem:** chip da camada e rodapé contam blocos (título: "1 bloco · 8 feições").
+- **Membro em outra camada que a do mestre:** o bloco aparece na camada do **mestre**; o membro continua na camada dele como linha própria, marcada como derivada (clicar nele seleciona o bloco), e o chip do bloco diz "(k em outras camadas)".
+- **Só vale como bloco o que tem definição registrada e mestre.** Tipo não registrado, grupo sem mestre e mestre repetido continuam linhas normais. Sem `tiposBloco` o painel não muda.
+- O mapeamento é L2 e puro: `agruparPorBlocos(feicoes, leitor, tipoRegistrado)` devolve `{ porCamada, blocos, grupoDe, resumoPorCamada, totalBlocos }` (camada → itens `feicao` ou `bloco`). O `<ui-camadas>` só o consome (não importa o canvas). Detalhes e eventos: [README do ui-camadas](../src/components/ui-camadas/README.md).
+
 ## Como o kit preserva edições do usuário
 
 - Cada membro tem uma **chave estável** (`papel` + `chave`, ex.: `borda/esquerda`, `parte/03`), então mudar a quantidade de partes não embaralha atributos.
@@ -122,4 +137,4 @@ Até 5000 membros por bloco (configurável, `maxMembros`) e prazo cooperativo de
 
 ## Testes
 
-`tests/blocos-esquema.test.ts` (validação, fórmulas, hash, marcas, registro), `tests/blocos-motor.test.ts` (avaliação das ações, inserir/regerar, reconciliação, grupos) e `tests/blocos-canvas.test.ts` (integração no canvas: transação, seleção, cascata, regeração, explodir, patch inverso, prévia, dados legados, `cad:comando`, inspetor). O entrypoint também é coberto por `tests/ssr-safety.test.ts`.
+`tests/blocos-esquema.test.ts` (validação, fórmulas, hash, marcas, registro), `tests/blocos-motor.test.ts` (avaliação das ações, inserir/regerar, reconciliação, grupos) e `tests/blocos-arvore.test.ts` (mapeador camada → itens), `src/components/ui-camadas/ui-camadas.blocos.test.ts` e `camadas-blocos.test.ts` (painel) e `tests/blocos-canvas.test.ts` (integração no canvas: transação, seleção, cascata, regeração, explodir, patch inverso, prévia, dados legados, `cad:comando`, inspetor). O entrypoint também é coberto por `tests/ssr-safety.test.ts`.

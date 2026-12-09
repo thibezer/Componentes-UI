@@ -53,6 +53,7 @@ import {
   emitirEventosSelecaoCamadas
 } from './camadas-selecao-api';
 import { ICONES } from './camadas-icones';
+import { projetarBlocos, type ProjecaoBlocos } from './camadas-blocos';
 import { carregarEstadoPersistido } from './camadas-persistencia';
 import { LembrancaCamadas } from './camadas-lembranca';
 import {
@@ -118,6 +119,12 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   public planoVirtual: PlanoArvore | null = null;
   /** @internal Linha que recebeu o foco por último (`L:<camada>` / `F:<feição>`), mesmo fora da janela virtual. */
   public chaveLinhaFocada: string | null = null;
+  /** @internal Tipos de bloco paramétrico registrados no app (ver `tiposBloco`). */
+  private tiposBlocoRegistrados: ReadonlySet<string> = new Set();
+  /** `grupoId` dos blocos expandidos (a expansão dos blocos não é persistida). */
+  public blocosExpandidos = new Set<string>();
+  /** @internal Projeção dos blocos usada no último render (o que está no DOM); `null` sem blocos. */
+  public projecaoBlocos: ProjecaoBlocos | null = null;
   /** Painéis conectados sem `id` nem `storage-key`: dividem a mesma chave de persistência. */
   private static instanciasChavePadrao = new Set<UICamadas>();
   /** @internal */
@@ -884,6 +891,50 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     }
     this.salvarLembrancaEstado();
     this.solicitarRenderizacao();
+  }
+
+  /**
+   * Tipos de bloco paramétrico registrados no app (os `nome` das definições passadas a `registrarBloco` do canvas).
+   * Só feições cujo `properties.grupo_tipo` está aqui, com mestre (`grupo_papel: 'mestre'`), viram uma linha de bloco;
+   * o resto continua sendo feição comum. Vazio (padrão) = sem agrupamento.
+   */
+  public get tiposBloco(): ReadonlySet<string> {
+    return this.tiposBlocoRegistrados;
+  }
+  public set tiposBloco(valor: Iterable<string> | null | undefined) {
+    const novo = new Set<string>();
+    if (valor && typeof (valor as Iterable<string>)[Symbol.iterator] === 'function' && typeof valor !== 'string') {
+      for (const t of valor) if (typeof t === 'string' && t.trim() !== '') novo.add(t);
+    }
+    const igual = novo.size === this.tiposBlocoRegistrados.size && [...novo].every((t) => this.tiposBlocoRegistrados.has(t));
+    if (igual) return;
+    this.tiposBlocoRegistrados = novo;
+    this.solicitarRenderizacao();
+  }
+
+  /** @internal Projeção dos blocos com o estado atual; `null` quando não há o que agrupar. */
+  public projetarBlocosAgora(): ProjecaoBlocos | null {
+    return projetarBlocos(this.feicoes, {
+      tipos: this.tiposBlocoRegistrados,
+      expandidos: this.blocosExpandidos,
+      buscaAtiva: (this.searchQuery || '').trim() !== ''
+    });
+  }
+
+  /** Expande ou recolhe a linha de um bloco (`forcar` fixa o estado). Com `emitirEvento`, dispara `ui-bloco-expandido`. */
+  public alternarBloco(grupoId: string, emitirEvento = false, forcar?: boolean): void {
+    if (!grupoId) return;
+    const expandir = forcar ?? !this.blocosExpandidos.has(grupoId);
+    if (expandir === this.blocosExpandidos.has(grupoId)) return;
+    if (expandir) this.blocosExpandidos.add(grupoId);
+    else this.blocosExpandidos.delete(grupoId);
+    this.solicitarRenderizacao();
+    if (emitirEvento) {
+      const mestreId = this.projecaoBlocos
+        ? [...this.projecaoBlocos.info.values()].find((i) => i.papel === 'bloco' && i.grupoId === grupoId)?.mestreId
+        : undefined;
+      this.dispararEvento('ui-bloco-expandido', { grupoId, mestreId: mestreId ?? null, expandido: expandir });
+    }
   }
 
   public incrementarLimiteFeicoes(camadaId: string): void {

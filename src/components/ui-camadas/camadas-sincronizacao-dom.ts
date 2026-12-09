@@ -4,6 +4,7 @@
    in-place, sem redesenhar a árvore inteira
    ==================================================== */
 
+import { contarItensSelecionados } from './camadas-blocos';
 import { alternarPart } from '../../core/parts';
 import { CamadasHostCompleto } from './camadas-host';
 import type { FeicaoItem } from './tipos';
@@ -130,19 +131,21 @@ export function aplicarEstadoTarget(
 /** Contador, rótulo e modo (resumo × ações em massa) do rodapé, conforme a seleção atual. */
 export function sincronizarRodapeDOM(
   host: Pick<CamadasHostCompleto, 'camadas' | 'feicoes' | 'selectedFeatureIds'> &
-    Partial<Pick<CamadasHostCompleto, 'camadaAtivaId' | 'selectedLayerIds'>>,
+    Partial<Pick<CamadasHostCompleto, 'camadaAtivaId' | 'selectedLayerIds' | 'projecaoBlocos'>>,
   shadow: ShadowRoot
 ): void {
   const feicoesSel = host.feicoes.filter((f) => host.selectedFeatureIds.has(f.id));
   const temSel = feicoesSel.length > 0;
+  // Com blocos, um bloco inteiro selecionado conta 1 (não 1 + membros)
+  const nSel = host.projecaoBlocos ? contarItensSelecionados(host.selectedFeatureIds, host.feicoes, host.projecaoBlocos.info) : feicoesSel.length;
   const countEl = shadow.getElementById('footer-count');
   const labelEl = shadow.getElementById('footer-label');
 
   if (countEl) {
-    countEl.textContent = String(temSel ? feicoesSel.length : host.camadas.length);
+    countEl.textContent = String(temSel ? nSel : host.camadas.length);
   }
   if (labelEl) {
-    const rotulo = rotuloRodape(host.camadas.length, feicoesSel.length);
+    const rotulo = rotuloRodape(host.camadas.length, nSel);
     labelEl.innerHTML = rotulo.icone;
     labelEl.title = rotulo.texto;
     labelEl.setAttribute('aria-label', rotulo.texto);

@@ -217,3 +217,27 @@ export interface DetalheEventoAcaoMassa {
   acao: 'visibilidade' | 'bloqueio' | 'cor' | 'mover' | 'excluir' | 'limpar';
   valor?: unknown;
 }
+
+/** `ui-bloco-expandido`: a linha de um bloco paramétrico foi expandida ou recolhida. */
+export interface DetalheEventoBlocoExpandido {
+  grupoId: string;
+  mestreId: string | null;
+  expandido: boolean;
+}
+
+/** `ui-bloco-visibilidade`: o olho da linha do bloco vale para o grupo todo (mestre + membros, de qualquer camada). */
+export interface DetalheEventoVisibilidadeBloco {
+  grupoId: string;
+  mestreId: string;
+  /** Mestre primeiro. */
+  feicoesIds: string[];
+  visivel: boolean;
+}
+
+/** `ui-bloco-bloqueio`: bloquear o mestre bloqueia os membros (o app repassa ao canvas pelo mestre). */
+export interface DetalheEventoBloqueioBloco {
+  grupoId: string;
+  mestreId: string;
+  feicoesIds: string[];
+  bloqueado: boolean;
+}

@@ -167,6 +167,19 @@ describe('SSR Safety (Node.js runtime sem DOM)', () => {
     expect(new m.RegistroBlocos().registrar(r.definicao).ok).toBe(true);
   });
 
+  it('./blocos: agruparPorBlocos (camada → itens, bloco = 1 linha) roda em Node sem DOM', async () => {
+    const m = await import('../src/blocos');
+    const marca = (papel: string) => ({ grupo_id: 'g', grupo_tipo: 'arvore', grupo_papel: papel, grupo_versao: 1 });
+    const fs = [
+      { id: 'm', camadaId: 'veg', propriedades: marca('mestre') },
+      { id: 'c', camadaId: 'veg', propriedades: marca('copa') },
+      { id: 'x', camadaId: 'veg' }
+    ];
+    const r = m.agruparPorBlocos(fs, { id: (f) => f.id, camada: (f) => f.camadaId, propriedades: (f) => (f as { propriedades?: Record<string, unknown> }).propriedades }, (t) => t === 'arvore');
+    expect(r.totalBlocos).toBe(1);
+    expect(r.resumoPorCamada.get('veg')).toEqual({ itens: 2, blocos: 1, feicoes: 3 });
+  });
+
   it('entrypoint ./prancha (componente + núcleo) importa no servidor sem ReferenceError', async () => {
     const m = await import('../src/prancha');
     expect(m.UICanvasPrancha).toBeDefined();

@@ -60,7 +60,9 @@ export function renderizarRodapeAcoes(
   feicoes: FeicaoItem[],
   selecionadasIds: Set<string>,
   camadaAtivaId: string | null = null,
-  selectedLayerIds?: ReadonlySet<string>
+  selectedLayerIds?: ReadonlySet<string>,
+  /** Itens selecionados quando há blocos (um bloco inteiro conta 1); sem isto vale o número de feições. */
+  itensSelecionados?: number
 ): string {
   const feicoesSelecionadas = feicoes.filter((f) => selecionadasIds.has(f.id));
   const temSelecao = feicoesSelecionadas.length > 0;
@@ -69,8 +71,9 @@ export function renderizarRodapeAcoes(
       (camadaAtivaId && camadas.some((c) => c.id === camadaAtivaId))
   );
 
-  const totalCount = temSelecao ? feicoesSelecionadas.length : camadas.length;
-  const rotulo = rotuloRodape(camadas.length, feicoesSelecionadas.length);
+  const nSelecionados = itensSelecionados ?? feicoesSelecionadas.length;
+  const totalCount = temSelecao ? nSelecionados : camadas.length;
+  const rotulo = rotuloRodape(camadas.length, nSelecionados);
 
   const opcoesCamadas = formatarOpcoesCamadasHierarquicas(camadas);
 

@@ -23,6 +23,7 @@ import {
   type CamadaNodoHierarquico
 } from './camadas-hierarquia';
 import { filtrarCamadasPorBusca, indexarMetricasEscopo, LIMITE_FEICOES_POR_CAMADA } from './camadas-selecao';
+import { semMembrosAgrupados, type ProjecaoBlocos } from './camadas-blocos';
 import {
   planejarArvore,
   containerVirtual,
@@ -51,6 +52,11 @@ export interface ParametrosRenderArvore {
   ordemFilhosPorPai?: ReadonlyMap<string, readonly string[]>;
   /** Área visível da árvore: com altura, corridas longas de feições viram janela virtual. */
   viewport?: ViewportVirtual | null;
+  /**
+   * Blocos paramétricos: `feicoes` já é a lista projetada (bloco = linha do mestre, membros recolhidos fora, ver
+   * `projetarBlocos`) e `blocos` traz o papel de cada feição de bloco e as contagens. `null`/ausente = sem blocos.
+   */
+  blocos?: ProjecaoBlocos | null;
 }
 
 export { escapeHtml, renderizarThumbGeometria, construirHierarquiaCamadas };
@@ -130,8 +136,10 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     limiteFeicoesPorCamada = LIMITE_FEICOES_POR_CAMADA,
     mostrarBotaoColapsar = false,
     ordemFilhosPorPai,
-    viewport = null
+    viewport = null,
+    blocos = null
   } = params;
+  const infoBlocos = blocos?.info ?? null;
 
   const q = (searchQuery || '').trim().toLowerCase();
   // Com busca, só entram na árvore as camadas que casam (ou levam a um resultado)
@@ -150,9 +158,11 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
   // Grupo oculto ou travado: descendentes ficam esmaecidos/travados sem mudar o próprio estado
   const herdado = calcularEstadoHerdado(camadas);
   const hierarquia = construirHierarquiaCamadas(camadas);
+  // O chip e o círculo de seleção contam itens: um bloco vale 1, as linhas de membro sob ele não contam
+  const listasDoEscopo = busca ? busca.feicoesPorCamada : featsByLayer;
   const metricasEscopo = indexarMetricasEscopo(
     hierarquia,
-    busca ? busca.feicoesPorCamada : featsByLayer,
+    infoBlocos ? semMembrosAgrupados(listasDoEscopo, infoBlocos) : listasDoEscopo,
     selectedFeatureIds,
     busca?.camadasVisiveis
   );
@@ -164,7 +174,8 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
       camadasVisiveis: busca?.camadasVisiveis ?? null,
       expandida: (id) => (q ? true : expandedLayers.has(id)),
       limite: (id) => limitesPorCamada?.get(id) ?? limiteFeicoesPorCamada,
-      ordemFilhosPorPai
+      ordemFilhosPorPai,
+      blocos: infoBlocos
     },
     viewport,
     activeSettingsLayerId
@@ -218,6 +229,26 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     ${buscaHtml}
   `;
 
+  /** Blocos e feições reais do ramo (camada + subcamadas): só existe quando há bloco, para o título do chip. */
+  const detalheBlocosDoRamo = (nodo: CamadaNodoHierarquico): { blocos: number; feicoes: number } | undefined => {
+    if (!blocos || busca) return undefined;
+    let nBlocos = 0;
+    let nFeicoes = 0;
+    const visitados = new Set<string>();
+    const somar = (n: CamadaNodoHierarquico): void => {
+      if (visitados.has(n.camada.id)) return;
+      visitados.add(n.camada.id);
+      const c = blocos.porCamada.get(n.camada.id);
+      if (c) {
+        nBlocos += c.blocos;
+        nFeicoes += c.feicoes;
+      }
+      for (const sub of n.subcamadas) somar(sub);
+    };
+    somar(nodo);
+    return nBlocos > 0 ? { blocos: nBlocos, feicoes: nFeicoes } : undefined;
+  };
+
   // Função recursiva para renderizar um nó e todas as suas subcamadas
   const renderizarNodo = (nodo: CamadaNodoHierarquico, ariaGrupo: PosicaoAria | null = null): string => {
     const layer = nodo.camada;
@@ -250,10 +281,12 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     const allFeatsSelected = metrica.total > 0 && metrica.selecionadas === metrica.total;
     const someFeatsSelected = metrica.selecionadas > 0 && metrica.selecionadas < metrica.total;
 
+    // Feições reais da camada (membros de bloco contam), para o drawer; `layerFeats` são as linhas
+    const totalFeicoesReais = blocos && !busca ? blocos.porCamada.get(layer.id)?.feicoes ?? layerFeats.length : layerFeats.length;
     const maxFeats = container?.limite ?? limitesPorCamada?.get(layer.id) ?? limiteFeicoesPorCamada;
     const hasTruncated = layerFeats.length > maxFeats;
 
-    const ctxLinha = criarContextoLinhaFeicao(layer, depth, heranca);
+    const ctxLinha = criarContextoLinhaFeicao(layer, depth, heranca, infoBlocos);
     const renderizarLinhaDaFeicao = (feat: FeicaoItem, aria: PosicaoAria | null): string =>
       renderizarLinhaFeicao(feat, ctxLinha, selectedFeatureIds.has(feat.id), editingFeatureId === feat.id, aria);
 
@@ -339,7 +372,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
 
         <div class="ui-drawer-footer">
           <div class="ui-drawer-meta-info">
-            <span>${subcamadas.length > 0 ? `${subcamadas.length} subcamadas · ` : ''}${layerFeats.length} ${layerFeats.length === 1 ? 'feição' : 'feições'}</span>
+            <span>${subcamadas.length > 0 ? `${subcamadas.length} subcamadas · ` : ''}${totalFeicoesReais} ${totalFeicoesReais === 1 ? 'feição' : 'feições'}</span>
           </div>
           <div class="ui-drawer-actions">
             <button type="button" class="ui-drawer-btn-sublayer" data-add-sublayer="${safeId}" title="Adicionar nova camada dentro desta">
@@ -420,7 +453,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
               editingLayerId === layer.id
                 ? `<input type="text" class="ui-inline-rename-input" data-inline-layer-input="${safeId}" value="${safeName}" />`
                 : `<span class="ui-name-text">${safeName}</span>
-                   ${renderizarChipContagem(metrica.total, layerFeats.length, subcamadas.length, isGroup)}`
+                   ${renderizarChipContagem(metrica.total, layerFeats.length, subcamadas.length, isGroup, detalheBlocosDoRamo(nodo))}`
             }
           </div>
 
@@ -453,7 +486,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
 
   // Lista plana: sem camadas, as feições da raiz (`layerId` vazio) aparecem direto, sem cabeçalho de camada
   const raizPlana = camadas.length === 0 ? (featsByLayer.get('') ?? []).filter((f) => !q || String(f.name ?? '').toLowerCase().includes(q)) : [];
-  const ctxRaiz = criarContextoLinhaFeicao({ id: '', name: '' } as CamadaItem, 0, undefined);
+  const ctxRaiz = criarContextoLinhaFeicao({ id: '', name: '' } as CamadaItem, 0, undefined, infoBlocos);
   const raizHtml = raizPlana
     .slice(0, limiteFeicoesPorCamada)
     .map((f) => renderizarLinhaFeicao(f, ctxRaiz, selectedFeatureIds.has(f.id), editingFeatureId === f.id))
