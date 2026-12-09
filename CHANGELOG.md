@@ -1,8 +1,18 @@
 # Changelog
 
-## 2.46.0 — 2026-12-09
+## 2.47.0 — 2026-12-09
 
-> No app: `npm install @thibezer/ui-components-kit@2.46.0` (ou `npm run update:kit`).
+> No app: `npm install @thibezer/ui-components-kit@2.47.0` (ou `npm run update:kit`) e passar `painel.tiposBloco = [...nomes das definições registradas]`. Inclui tudo o que estava anotado como 2.46.0 abaixo (essa versão não chegou a ser publicada).
+
+### `<ui-camadas>`: cada bloco paramétrico é UMA linha
+
+- **`tiposBloco`:** com os tipos de bloco registrados, o mestre e os membros da mesma camada viram uma linha de bloco (nome do mestre, ícone da geometria, nº de membros), recolhida; chevron, `→`/`←` e `aria-expanded` expandem os membros (somente leitura, selo "derivado"). Sem `tiposBloco` o painel não muda; tipo não registrado, grupo sem mestre e legado continuam linhas normais.
+- **Ações valem para o grupo:** olho (`ui-bloco-visibilidade`) e cadeado (`ui-bloco-bloqueio`) com um evento e `feicoesIds`; seleção por clique/Ctrl/Shift seleciona e desmarca o bloco todo (e `selecionarFeicoes(ids)` do canvas marca a linha); enquadrar leva `feicoesIds`; arrastar o mestre move o bloco inteiro, membros não arrastam sozinhos. Novo `ui-bloco-expandido` e `alternarBloco(grupoId)`.
+- **Contagem:** chip da camada e rodapé contam blocos (título "1 bloco · 8 feições"). Membro em outra camada continua na camada dele, marcado como derivado.
+- **Lista virtual:** bloco recolhido = 1 linha; expandido = 1 + membros, ambos virtuais. Com blocos na tela as mutações de feição redesenham a árvore.
+- **L2:** `agruparPorBlocos` (`./blocos`), mapeador puro camada → itens (feição ou bloco com membros). Testes: `tests/blocos-arvore.test.ts`, `ui-camadas.blocos.test.ts`, `camadas-blocos.test.ts`, SSR.
+
+## 2.46.0 — 2026-12-09 (não publicada; saiu junto com a 2.47.0)
 
 ### Blocos: o que faltava para o app montar blocos de domínio (nada de domínio no kit)
 
