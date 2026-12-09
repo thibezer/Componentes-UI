@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.45.0 — 2026-12-08
+## 2.45.0 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.45.0` (ou `npm run update:kit`).
 
