@@ -76,6 +76,10 @@ export class DespachanteFeicoes implements IRenderizadorFeicoes {
     this.de(grupo).previsualizar(grupo, f);
   }
 
+  public previsualizarLote(grupo: L.LayerGroup, feicoes: readonly Feicao[]): void {
+    this.de(grupo).previsualizarLote(grupo, feicoes);
+  }
+
   public estatisticas(grupo: L.LayerGroup): EstatisticasFeicoes | null {
     const e = this.de(grupo).estatisticas(grupo);
     return e ? { renderizador: this.modoDe(grupo), ...e } : null;

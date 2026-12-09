@@ -20,6 +20,10 @@ export interface PortasEdicao {
   emitir: (evento: string, detalhe: unknown) => unknown;
   buscar: (camadaId: string, id: string) => Feicao | undefined;
   substituir: (camadaId: string, feicao: Feicao) => void;
+  /** Membro de bloco: a geometria é derivada do mestre e não se edita à mão. */
+  ehMembroDeBloco?: (feicao: Feicao) => boolean;
+  /** O mestre de um bloco está sendo arrastado: os membros acompanham na prévia (sem gravar nada). */
+  previsualizarBloco?: (mestre: Feicao) => void;
   desativarFerramenta: () => void;
   aplicarMargensHud: () => void;
   selecionarUma: (ref: RefFeicao) => void;
@@ -67,7 +71,7 @@ export class EdicaoFeicoes {
     const f = this.p.buscar(camadaId, id);
     if (!f || f.excluida) return { ok: false, motivo: 'inexistente' };
     const camada = this.p.obterLayerManager().getLayerDef(camadaId);
-    const motivo = verificarEditavel(f, !!camada?.bloqueada);
+    const motivo = verificarEditavel(f, !!camada?.bloqueada, !!this.p.ehMembroDeBloco?.(f));
     if (motivo) {
       this.p.emitir('cad-edicao-recusada', { motivo, feicao: f });
       return { ok: false, motivo };
@@ -91,6 +95,7 @@ export class EdicaoFeicoes {
       previsualizar: (nova) => {
         const instancia = lm.getLayerInstance(nova.camadaId);
         if (instancia && renderer) renderer.previsualizar(instancia as L.LayerGroup, nova);
+        this.p.previsualizarBloco?.(nova);
       },
       aoGesto: (nova) => {
         this.p.substituir(nova.camadaId, nova);
@@ -132,7 +137,7 @@ export class EdicaoFeicoes {
     const sel = this.p.selecionadas();
     if (sel.length !== 1) return null;
     const camada = this.p.obterLayerManager().getLayerDef(sel[0].camadaId);
-    return verificarEditavel(sel[0], !!camada?.bloqueada) === null ? sel[0] : null;
+    return verificarEditavel(sel[0], !!camada?.bloqueada, !!this.p.ehMembroDeBloco?.(sel[0])) === null ? sel[0] : null;
   }
 
   /** Enter: edita a única feição selecionada, se ela for editável. Devolve se a edição começou. */

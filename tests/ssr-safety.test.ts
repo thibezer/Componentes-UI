@@ -154,6 +154,19 @@ describe('SSR Safety (Node.js runtime sem DOM)', () => {
     expect(m.caixaDoQuadro(100, 100, { esquerda: 10, direita: 10, superior: 10, inferior: 10 })).toEqual({ x: 10, y: 10, largura: 80, altura: 80 });
   }, 20000);
 
+  it('entrypoint ./blocos importa em Node e avalia um bloco sem DOM', async () => {
+    const m = await import('../src/blocos');
+    const r = m.validarDefinicao({
+      nome: 'ssr', guia: 'ponto', parametros: [{ tipo: 'linear', id: 'l', padrao: 2 }],
+      elementos: [{ id: 'p', geometria: { tipo: 'Point', coordenada: [1, 0] } }],
+      acoes: [{ tipo: 'mover', elementos: ['p'], parametro: 'l', direcao: [0, 1] }]
+    });
+    expect(r.ok).toBe(true);
+    const a = m.avaliarBloco(r.definicao!, { guia: { tipo: 'Point', coordenada: [-23.5, -46.6] } });
+    expect(a.ok && a.membros).toHaveLength(1);
+    expect(new m.RegistroBlocos().registrar(r.definicao).ok).toBe(true);
+  });
+
   it('entrypoint ./prancha (componente + núcleo) importa no servidor sem ReferenceError', async () => {
     const m = await import('../src/prancha');
     expect(m.UICanvasPrancha).toBeDefined();

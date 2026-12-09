@@ -1,0 +1,118 @@
+# Blocos paramétricos (`@thibezer/ui-components-kit/blocos`)
+
+O kit traz as **ferramentas de autoria de blocos**, como o editor de blocos do CAD: definição, parâmetros, ações, inserção, regeração e explodir. **Não traz nenhum bloco pronto** (nada de rua, quadra, lote): quem monta o bloco de domínio é o app, escrevendo uma definição em JSON.
+
+Plano completo e backlog: [plano-blocos-compostos.md](./plano-blocos-compostos.md).
+
+> **Estado:** núcleo puro (L2) e integração com o `<ui-canvas-cad>` prontos (API, seleção do grupo, exclusão em cascata, regeração ao editar o mestre, prévia ao arrastar, eventos `cad-bloco-*`, canal `cad:comando`, mapeador do inspetor). Ainda não há ferramenta de mouse para inserir (o app chama `inserirBloco` com a guia que desenhou) nem editor visual de definição: ver o backlog no plano.
+
+## Ideia em 30 segundos
+
+- **Definição** (JSON, registrada pelo app): parâmetros + elementos + ações.
+- **Instância** (o que fica no desenho): um **mestre** (ponto, linha ou polígono-guia) + **membros** (feições comuns ligadas por `grupo_id`). Tudo em `propriedades`, então a persistência do app não muda.
+- **Regerar**: mudou a guia ou um parâmetro, o kit recalcula os membros e devolve só o **diff** (criar, atualizar, remover). O que o usuário editou à mão nos membros (nome, cor, dados do app) **é preservado**.
+
+## Definição
+
+```ts
+const faixa = {
+  nome: 'faixa', versao: 1, guia: 'linha',
+  parametros: [{ tipo: 'linear', id: 'largura', padrao: 6, min: 1, max: 50 }],
+  elementos: [
+    { id: 'eixo', geometria: '@guia', nome: 'Eixo' },
+    { id: 'borda', geometria: '@acao', nome: 'Borda {chave}', estilo: { corTraco: '#111' } }
+  ],
+  acoes: [{ tipo: 'deslocar-paralelo', de: '@guia', distancia: 'largura / 2', lados: ['esquerda', 'direita'], gera: 'borda' }]
+};
+```
+
+- **Referencial local:** metros, x leste, y norte; origem = primeiro vértice da guia (ou o `pontoBase` quando a guia é ponto).
+- **Elementos:** `geometria` fixa (local), `'@guia'` (a própria guia) ou `'@acao'` (gerado por uma ação). `estado: [...]` mostra o elemento só em certos estados de um parâmetro de visibilidade.
+- **Fórmulas** (`distancia`, `passo`, `partes`...): texto como `largura / 2 + 1` usando os ids dos parâmetros. Sem variável desconhecida, sem código: valor inválido vira aviso e a ação segue/é ignorada.
+
+### Parâmetros
+
+| Tipo | O que faz |
+| :--- | :--- |
+| `linear` | número (m ou unidade livre), `min`/`max`/`passo`, `formula` opcional (calculado, não editável) |
+| `rotacao` | graus |
+| `inverter` | liga/desliga espelhamento |
+| `visibilidade` | escolhe entre `estados`; elementos com `estado` aparecem conforme o valor |
+| `consulta` | escolhe uma linha da `tabela` (variantes); a linha define os valores dos outros parâmetros |
+
+### Ações (agora)
+
+| Ação | O que faz |
+| :--- | :--- |
+| `mover` | desloca elementos na `direcao` pelo valor de um parâmetro linear |
+| `escalar` | escala elementos em torno de uma `base` |
+| `girar` | gira elementos pelo valor de um parâmetro de rotação |
+| `inverter` | espelha (`horizontal`/`vertical`) quando o parâmetro está ligado |
+| `matriz` | cópias `retangular` (grade) ou `ao-longo-da-guia` (a cada `passo`, alinhadas à tangente) |
+| `deslocar-paralelo` | gera paralelas da guia/elemento (`esquerda`/`direita`) |
+| `dividir` | divide um polígono em `partes` iguais ou a cada `comprimento` (opcional `angulo`) |
+
+O que ainda não existe (alongar, esticar, pontos de dados, restrições, conjuntos de parâmetros...) está anotado como backlog no plano.
+
+## Uso (núcleo puro)
+
+```ts
+import { RegistroBlocos, inserirBloco, mestreComParametros, regerarBloco, indexarGrupos } from '@thibezer/ui-components-kit/blocos';
+
+const registro = new RegistroBlocos();
+const { ok, erros } = registro.registrar(faixa);        // valida; definição ruim é recusada, nunca lança
+
+const def = registro.obter('faixa')!;
+const novo = inserirBloco(def, { grupoId: 'g1', camadaId: 'vias', guia: linhaGeoJson, parametros: { largura: 8 } });
+if (novo.ok) { /* gravar novo.mestre e novo.membros */ }
+
+// editar: o mestre ganha o valor novo e o kit devolve o diff
+const mestre2 = mestreComParametros(def, novo.mestre, { largura: 12 })!;
+const r = regerarBloco(def, mestre2, novo.membros);
+if (r.ok && r.regerou) { /* r.reconciliacao: { criados, atualizados, removidos, orfaos } e r.mestre */ }
+```
+
+Todas as funções devolvem `{ ok: false, motivo, detalhe }` em vez de lançar (`definicao-invalida`, `guia-invalida`, `limite-membros`, `prazo-estourado`, `acao-falhou`, `saida-invalida`, `chave-duplicada`, `erro-inesperado`).
+
+## No `<ui-canvas-cad>`
+
+```ts
+const cad = document.querySelector('ui-canvas-cad')!;
+cad.registrarBloco(faixa);                                        // definição (JSON); inválida => { ok: false, erros }
+const r = cad.inserirBloco('faixa', { camadaId: 'vias', guia: linha, parametros: { largura: 8 } });
+cad.editarBloco(r.grupoId, { parametros: { largura: 12 } });      // regera só o que mudou
+cad.moverBloco(id, 0, 10); cad.girarBloco(id, 90); cad.escalarBloco(id, 2);   // girar e escalar: guia de ponto
+cad.duplicarBloco(id, { norteM: 20 }); cad.explodirBloco(id);
+cad.desfazerBloco(r.inverso);                                     // patch inverso (desfaz inserir/editar/explodir)
+```
+
+- **Uma gravação por operação:** várias camadas, um só `aposDados`, um evento `cad-bloco-inserido`/`-regerado`/`-explodido` com o `inverso` (nada de `cad-feicao-*` por membro).
+- **Só vale como bloco o que tem definição registrada.** Feições com marcas `grupo_*` de um tipo que o app não registrou (legado que o próprio app gerencia) continuam sendo feições comuns para o canvas: sem seleção em grupo, cascata nem recusa de edição/exclusão. Registre as definições ao iniciar, antes de carregar os dados.
+- **Persistência:** o app deve gravar o que o kit regera: ouça `cad-bloco-regerado` (traz `criadasIds`/`removidasIds` e o `mestre`) e persista os membros afetados. Dados antigos sem `grupo_sig` são regerados uma vez, na primeira edição do mestre.
+- **Seleção:** clicar, caixa, laço ou `selecionarFeicoes` em qualquer feição do bloco seleciona o bloco inteiro (política `selecao: 'grupo'`; com `'membro'`, só a clicada).
+- **Exclusão:** excluir o mestre leva os membros (menos os bloqueados, que viram feições comuns); excluir um membro isolado é recusado (`exclusaoMembro: 'recusar'`, padrão) e vem em `recusadas`.
+- **Editar o mestre por fora** (vértices, `atualizarFeicao`, `substituir`) regera os membros sozinho. Renomear, recolorir ou trocar de camada o mestre não regera. Bloquear o mestre bloqueia os membros.
+- **Membro:** a geometria é derivada; `iniciarEdicao` recusa com `membro-de-bloco`. Duplicar, buffer, offset e dividir de um membro dão feição comum (sem marcas); duplicar o **mestre** duplica o bloco inteiro.
+- **Prévia:** ao arrastar um vértice do mestre, os membros acompanham na tela sem gravar (`previsualizarLote` nos dois renderizadores; blocos pesados são amostrados). `previsualizarBloco(mestre)` é a mesma coisa por API.
+- **Comandos:** `UIBus.emit('cad:comando', { alvo: 'meu-canvas', comando: 'editarBloco', args: ['g1', { parametros: { largura: 10 } }] })`. Só os métodos de `COMANDOS_CAD` (blocos e seleção) são aceitos; o resto sai em `cad-comando-recusado`.
+- **Inspetor:** `itensDoInspetor(def, valores)` gera os itens (prefixo `bloco.param.`) para o `<ui-tabela-propriedades>` e `parametrosDoInspetor(def, alterados)` devolve o que o usuário mudou, pronto para `editarBloco`. O kit não liga os dois componentes: o app faz a cola pelos eventos `cad-selecao` e `ui-aplicar`.
+- **Alça de escala ligada a um parâmetro:** ouça `cad-feicao-escalada` e chame `editarBloco(grupoId, { parametros: { raio: raioM } })`.
+
+## Como o kit preserva edições do usuário
+
+- Cada membro tem uma **chave estável** (`papel` + `chave`, ex.: `borda/esquerda`, `parte/03`), então mudar a quantidade de partes não embaralha atributos.
+- Em cada campo que o gerador produz (camada, bloqueio, nome, cada chave de estilo/propriedade gerada) o kit guarda o **hash do último valor gerado** (`grupo_gerado`). Na regeração: igual ao hash = recebe o valor novo; diferente = ajuste do usuário, mantido. Propriedades que o gerador não conhece **nunca** são tocadas.
+- Dados legados (sem chave nem hash): casa por ordem dentro do papel, mantém o que o usuário já tem e só troca o nome quando `nome_auto === true`.
+- Membro **bloqueado** que sobra numa regeração fica, marcado com `grupo_orfao`; os demais saem.
+
+## Marcas gravadas em `propriedades`
+
+`grupo_id`, `grupo_tipo`, `grupo_papel` (`'mestre'` ou id do elemento), `grupo_params`, `grupo_chave`, `grupo_versao`, `grupo_xf`, `grupo_sig` (assinatura do que gera os membros), `grupo_gerado`, `grupo_orfao`. `grupo_geo` e `nome_auto` legados continuam sendo lidos. `semMarcasDeBloco()` remove todas (usado por explodir e por duplicar/offset/dividir de feições comuns).
+
+## Limites e desempenho
+
+Até 5000 membros por bloco (configurável, `maxMembros`) e prazo cooperativo de 2000 ms (`prazoMs`); a definição aceita até 100 parâmetros, 200 elementos e 200 ações. Regerar só calcula quando a assinatura muda (`precisaRegerar`).
+
+## Testes
+
+`tests/blocos-esquema.test.ts` (validação, fórmulas, hash, marcas, registro), `tests/blocos-motor.test.ts` (avaliação das ações, inserir/regerar, reconciliação, grupos) e `tests/blocos-canvas.test.ts` (integração no canvas: transação, seleção, cascata, regeração, explodir, patch inverso, prévia, dados legados, `cad:comando`, inspetor). O entrypoint também é coberto por `tests/ssr-safety.test.ts`.

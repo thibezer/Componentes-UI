@@ -12,6 +12,7 @@ const DESENHO: Record<string, string> = {
 
 const EDICAO: Record<string, string> = {
   bloqueada: 'Esta feição (ou a camada dela) está bloqueada e não pode ser editada.',
+  'membro-de-bloco': 'Esta feição faz parte de um bloco: edite o bloco (ou explode-o) para mudar a forma.',
   'poligono-com-furos': 'Polígono com furos não pode ser editado no mapa.',
   multiparte: 'Feição com várias partes não pode ser editada no mapa.',
   'muitos-vertices': 'A feição tem vértices demais para editar no mapa.',

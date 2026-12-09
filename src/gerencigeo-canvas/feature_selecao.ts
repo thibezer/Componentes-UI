@@ -23,6 +23,8 @@ interface Dependencias {
   visivel?: (feicao: Feicao) => boolean;
   /** Feição que nunca pode ser selecionada (ex.: oculta), nem por referência explícita. */
   selecionavel?: (feicao: Feicao) => boolean;
+  /** Amplia o que o usuário pediu (ex.: um membro de bloco traz o bloco inteiro). Único funil: clique, caixa, laço e API. */
+  expandir?: (refs: RefFeicao[]) => RefFeicao[];
 }
 
 const chave = (r: RefFeicao): string => `${r.camadaId}\u0000${r.id}`;
@@ -51,6 +53,7 @@ export class SelecaoFeicoes {
 
   /** Seleciona as feições; sem `aditivo`, substitui a seleção atual. */
   public selecionar(refs: RefFeicao[], aditivo = false): void {
+    refs = this.ampliar(refs);
     const antes = this.assinatura();
     const afetadas = new Set<string>();
     if (!aditivo) this.itens.forEach((r) => afetadas.add(r.camadaId));
@@ -71,6 +74,7 @@ export class SelecaoFeicoes {
 
   /** Remove várias feições da seleção existente (Ctrl + caixa ou Ctrl + clique). */
   public subtrair(refs: RefFeicao[]): void {
+    refs = this.ampliar(refs);
     const antes = this.assinatura();
     const afetadas = new Set<string>();
     for (const r of refs) {
@@ -84,15 +88,12 @@ export class SelecaoFeicoes {
   }
 
   public alternar(ref: RefFeicao): void {
-    const antes = this.assinatura();
-    const k = chave(ref);
-    if (this.itens.has(k)) this.itens.delete(k);
-    else if (this.alcancavel(ref)) this.itens.set(k, { camadaId: ref.camadaId, id: ref.id });
-    this.finalizar(antes, new Set([ref.camadaId]));
+    this.alternarVarias([ref]);
   }
 
   /** Alterna várias de uma vez (caixa de seleção com Ctrl). */
   public alternarVarias(refs: RefFeicao[]): void {
+    refs = this.ampliar(refs);
     const antes = this.assinatura();
     const afetadas = new Set<string>();
     for (const r of refs) {
@@ -102,6 +103,15 @@ export class SelecaoFeicoes {
       afetadas.add(r.camadaId);
     }
     this.finalizar(antes, afetadas);
+  }
+
+  private ampliar(refs: RefFeicao[]): RefFeicao[] {
+    if (!this.dep.expandir || !Array.isArray(refs) || refs.length === 0) return refs;
+    try {
+      return this.dep.expandir(refs);
+    } catch {
+      return refs;
+    }
   }
 
   /** A feição existe e pode ser selecionada? */

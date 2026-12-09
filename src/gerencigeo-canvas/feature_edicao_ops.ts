@@ -9,7 +9,7 @@ import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
  * Sem Leaflet: o editor visual (`feature_editor_vertices.ts`) só desenha e chama estas funções.
  */
 
-export type MotivoRecusaEdicao = 'bloqueada' | 'tipo-nao-suportado' | 'poligono-com-furos' | 'multiparte' | 'muitos-vertices';
+export type MotivoRecusaEdicao = 'bloqueada' | 'membro-de-bloco' | 'tipo-nao-suportado' | 'poligono-com-furos' | 'multiparte' | 'muitos-vertices';
 
 /** Acima disto cada vértice seria uma alça no DOM: recusa em vez de travar a página. */
 export const MAX_VERTICES_EDICAO = 5000;
@@ -22,8 +22,10 @@ export function minimoVertices(g: GeometriaFeicao): number {
 }
 
 /** `null` quando pode editar; senão, o motivo da recusa. Polígono com furos/multipartes vai para a tabela de vértices. */
-export function verificarEditavel(f: Feicao, camadaBloqueada = false): MotivoRecusaEdicao | null {
+export function verificarEditavel(f: Feicao, camadaBloqueada = false, membroDeBloco = false): MotivoRecusaEdicao | null {
   if (f.bloqueada || camadaBloqueada) return 'bloqueada';
+  // a geometria do membro é derivada do mestre: editar à mão seria desfeito na próxima regeração (explodir libera)
+  if (membroDeBloco) return 'membro-de-bloco';
   const g = f.geometria;
   if (g.tipo !== 'Point' && g.tipo !== 'LineString' && g.tipo !== 'Polygon' && g.tipo !== 'Circle') return 'tipo-nao-suportado';
   if (g.tipo === 'Polygon' && g.aneis.length !== 1) return 'poligono-com-furos';

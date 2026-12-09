@@ -200,6 +200,11 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     this.remendar(entrada.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, !!this.selecionadas.get(estado.layerDef)?.has(f.id));
   }
 
+  /** Várias geometrias provisórias de uma vez; feições que a camada não tem são ignoradas. */
+  public previsualizarLote(group: Grupo, feicoes: readonly Feicao[]): void {
+    for (const f of feicoes) this.previsualizar(group, f);
+  }
+
   /**
    * Para testes, benchmark e diagnóstico: `total` (na camada), `materializadas` (objetos Leaflet), `marcasLOD` (feições
    * pequenas pintadas em lote), `clusters` e `avaliacoesLOD` (quantas vezes o LOD foi calculado; no pan puro não cresce).

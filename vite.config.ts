@@ -70,6 +70,7 @@ export default defineConfig({
         'motor': './src/motor.ts',
         'prancha': './src/prancha.ts',
         'prancha-nucleo': './src/prancha-nucleo.ts',
+        'blocos': './src/blocos.ts',
         'tabela': './src/tabela.ts',
         'botao': './src/botao.ts',
         'campo-texto': './src/campo-texto.ts',

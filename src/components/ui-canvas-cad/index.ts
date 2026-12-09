@@ -8,3 +8,7 @@ export * from '../../gerencigeo-canvas/types';
 export * from '../../gerencigeo-canvas/layer_manager';
 export * from '../../gerencigeo-canvas/layer_renderer_factory';
 export * from '../../gerencigeo-canvas/mapa_controller';
+export { CANAL_COMANDOS_CAD, COMANDOS_CAD, ehComandoCad, type ComandoCad, type ComandoPublicoCad } from './cad-comandos-bus';
+export type {
+  PatchBloco, BlocoDaTela, OpcoesInserirBloco, OpcoesEditarBloco, ResultadoOperacaoBloco, ErroOperacaoBloco, MotivoRecusaBloco
+} from './cad-blocos';

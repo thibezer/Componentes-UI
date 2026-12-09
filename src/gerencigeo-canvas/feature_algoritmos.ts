@@ -2,6 +2,7 @@ import { criarLinha, ehMultilinha, partesDaLinha, type Feicao, type GeometriaFei
 import { amostrarCurva, moverNos, nosDaGeometria, temAlcas } from './feature_curvas';
 import { offsetCurva } from './feature_offset_curva';
 import type { Espaco, PlanoLocal, XY } from './espaco/espaco_tipos';
+import { semMarcasDeBloco } from './blocos/marcas';
 import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 
 /*
@@ -511,6 +512,7 @@ export function clonarFeicao(f: Feicao, novoId: string, geometria?: GeometriaFei
     id: novoId,
     geometria: geometria ?? JSON.parse(JSON.stringify(f.geometria)),
     estilo: f.estilo ? { ...f.estilo } : undefined,
-    propriedades: { ...f.propriedades }
+    // a cópia não herda o grupo de bloco (senão entraria no mesmo grupo): marcas ficam só no original
+    propriedades: semMarcasDeBloco(f.propriedades)
   };
 }

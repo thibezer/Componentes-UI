@@ -6,6 +6,7 @@ import type {
 import { GerenciGeoMapaController } from '../../gerencigeo-canvas/mapa_controller';
 import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import { ListenerBag } from '../../core/listener-bag';
+import { assinarComandosCad, ehComandoCad } from './cad-comandos-bus';
 import { RegraVersoes } from '../../gerencigeo-canvas/feature_versoes';
 import { lerModoPopups, liberarPopups, type ModoPopups } from '../../gerencigeo-canvas/popup_gate';
 import { LayerRendererFactory } from '../../gerencigeo-canvas/layer_renderer_factory';
@@ -69,6 +70,7 @@ export class UICanvasCAD extends SafeHTMLElement {
   private feicoes: GerenciadorFeicoes;
   private barraFerramentas: BarraFerramentas;
   private hoverListeners = new ListenerBag();
+  private desligarComandos: (() => void) | null = null;
   private desligarAnuncios: (() => void) | null = null;
   private layerItemListeners = new ListenerBag();
   private initTimeout?: number;
@@ -192,6 +194,8 @@ export class UICanvasCAD extends SafeHTMLElement {
     this.hoverListeners.add(this, 'mouseleave', () => { this.ponteiroSobre = false; });
     this.montarBarra(this.getAttribute('ferramentas'));
     this.broadcastConfig.conectar();
+    this.desligarComandos?.();
+    this.desligarComandos = assinarComandosCad(this, (comando, args) => this.executarComando(comando, args));
     this.desligarAnuncios?.();
     this.desligarAnuncios = conectarAnuncios(this, this.shadow);
     this.estilosExternos.aplicar();
@@ -281,6 +285,8 @@ export class UICanvasCAD extends SafeHTMLElement {
     this.hoverListeners.cleanup();
     this.desligarAnuncios?.();
     this.desligarAnuncios = null;
+    this.desligarComandos?.();
+    this.desligarComandos = null;
     this.broadcastConfig.desconectar();
     this.limparDestaque();
     this.toolbarPainel.limpar();
@@ -291,6 +297,19 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
 
   disconnectedCallback() { this.destroy(); }
+
+  /** Executa um comando do canal `cad:comando` (lista fechada em `COMANDOS_CAD`); o resto é recusado com evento. */
+  private executarComando(comando: string, args: unknown[]): void {
+    if (!ehComandoCad(comando)) {
+      this.dispatchEvent(new CustomEvent('cad-comando-recusado', { detail: { comando, motivo: 'comando-desconhecido' }, bubbles: true, composed: true }));
+      return;
+    }
+    try {
+      (this[comando] as (...a: unknown[]) => unknown)(...args);
+    } catch (e) {
+      this.dispatchEvent(new CustomEvent('cad-comando-recusado', { detail: { comando, motivo: 'erro', detalhe: e instanceof Error ? e.message : String(e) }, bubbles: true, composed: true }));
+    }
+  }
   public invalidateSizeSafely(): void { this.controladorTamanho.invalidateSizeSafely(); }
 
   attributeChangedCallback(name: string, oldVal: string, newVal: string) {
@@ -706,6 +725,26 @@ export class UICanvasCAD extends SafeHTMLElement {
   public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes?: { camadaDestino?: string; id?: string; apagarOrigem?: boolean }): Feicao | null { return this.feicoes.offsetFeicao(camadaId, id, metros, lado, opcoes); }
   public duplicarFeicao(camadaId: string, id: string, deslocamento?: { lesteM?: number; norteM?: number }, opcoes?: { id?: string }): Feicao | null { return this.feicoes.duplicarFeicao(camadaId, id, deslocamento, opcoes); }
   public juntarFeicoes(camadaId: string, ids: string[], opcoes?: { toleranciaM?: number; id?: string }): Feicao | null { return this.feicoes.juntarFeicoes(camadaId, ids, opcoes); }
+  // ---- blocos paramétricos (docs/blocos-compostos.md) ----
+  /** Registra a definição de um bloco (JSON). Definição inválida é recusada com `erros`; nunca lança. */
+  public registrarBloco(definicao: unknown) { return this.feicoes.registrarBloco(definicao); }
+  public listarBlocos() { return this.feicoes.listarBlocos(); }
+  public obterDefinicaoBloco(nome: string) { return this.feicoes.obterDefinicaoBloco(nome); }
+  /** Insere um bloco (mestre + membros) numa transação; emite `cad-bloco-inserido` e devolve o patch `inverso`. */
+  public inserirBloco(nome: string, opcoes: Parameters<GerenciadorFeicoes['inserirBloco']>[1]) { return this.feicoes.inserirBloco(nome, opcoes); }
+  public editarBloco(grupoId: string, opcoes: Parameters<GerenciadorFeicoes['editarBloco']>[1]) { return this.feicoes.editarBloco(grupoId, opcoes); }
+  public regerarBloco(grupoId: string) { return this.feicoes.regerarBloco(grupoId); }
+  public explodirBloco(grupoId: string) { return this.feicoes.explodirBloco(grupoId); }
+  public moverBloco(grupoId: string, lesteM: number, norteM: number) { return this.feicoes.moverBloco(grupoId, lesteM, norteM); }
+  public girarBloco(grupoId: string, graus: number) { return this.feicoes.girarBloco(grupoId, graus); }
+  public escalarBloco(grupoId: string, fator: number) { return this.feicoes.escalarBloco(grupoId, fator); }
+  public duplicarBloco(grupoId: string, deslocamento?: { lesteM?: number; norteM?: number }) { return this.feicoes.duplicarBloco(grupoId, deslocamento); }
+  public obterBloco(grupoId: string) { return this.feicoes.obterBloco(grupoId); }
+  /** Prévia dos membros para um mestre com a guia `mestre.geometria` (sem gravar). Devolve quantos membros foram previstos. */
+  public previsualizarBloco(mestre: Parameters<GerenciadorFeicoes['previsualizarBloco']>[0]) { return this.feicoes.previsualizarBloco(mestre); }
+  public blocoDaFeicao(camadaId: string, id: string) { return this.feicoes.blocoDaFeicao(camadaId, id); }
+  /** Aplica um patch de bloco (o `inverso` devolvido pelas operações desfaz); devolve o patch oposto. */
+  public desfazerBloco(patch: Parameters<GerenciadorFeicoes['desfazerBloco']>[0]) { return this.feicoes.desfazerBloco(patch); }
   public zoomParaFeicao(camadaId: string, id: string): boolean { return this.feicoes.zoomParaFeicao(camadaId, id); }
   public zoomParaFeicoes(refs: Array<{ camadaId: string; id: string }>): boolean { return this.feicoes.zoomParaFeicoes(refs); }
   /** Enquadra todas as feições das camadas de feições visíveis. */

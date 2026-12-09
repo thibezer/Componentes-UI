@@ -142,6 +142,11 @@
       "import": "./dist/prancha.js",
       "require": "./dist/prancha.cjs"
     },
+    "./blocos": {
+      "types": "./dist/blocos.d.ts",
+      "import": "./dist/blocos.js",
+      "require": "./dist/blocos.cjs"
+    },
     "./prancha/nucleo": {
       "types": "./dist/prancha-nucleo.d.ts",
       "import": "./dist/prancha-nucleo.js",

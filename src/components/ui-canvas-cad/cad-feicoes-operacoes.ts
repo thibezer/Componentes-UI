@@ -10,6 +10,7 @@ import type { RefFeicao } from '../../gerencigeo-canvas/feature_selecao';
 import {
   clonarFeicao, deslocarGeometria, dividirPoligonoComLinha, gerarBuffer as gerarBufferGeo, juntarLinhas, juntarPoligonos, offsetParalelo, type LadoOffset
 } from '../../gerencigeo-canvas/feature_algoritmos';
+import { lerMarcasDeBloco, semMarcasDeBloco } from '../../gerencigeo-canvas/blocos/marcas';
 import { TIPO_CAMADA_FEICOES } from './cad-feicoes-tipos';
 
 export interface PortasOperacoes {
@@ -54,7 +55,7 @@ export class OperacoesFeicoes {
     if (candidatos.length === 0) return falhar(selecionados.length === 0 && this.p.selecionadas().some((f) => ehMultilinha(f.geometria)) ? 'multiparte' : 'nenhum-poligono');
 
     const bloqueada = (f: Feicao): boolean => !!f.bloqueada || !!lm.getLayerDef(f.camadaId)?.bloqueada;
-    const livres = candidatos.filter((f) => !bloqueada(f) && f.geometria.tipo === 'Polygon' && f.geometria.aneis.length === 1);
+    const livres = candidatos.filter((f) => !bloqueada(f) && !lerMarcasDeBloco(f) && f.geometria.tipo === 'Polygon' && f.geometria.aneis.length === 1);
     if (livres.length === 0) return falhar(candidatos.some(bloqueada) ? 'bloqueada' : 'poligono-com-furos');
 
     let dividiu = false;
@@ -98,7 +99,7 @@ export class OperacoesFeicoes {
       id: opcoes.id ?? this.p.idLivre(destino, `${id}-buffer`),
       geometria: { tipo: 'Polygon', aneis: [anel] },
       estilo: f.estilo ? { ...f.estilo } : undefined,
-      propriedades: { ...f.propriedades, origem: id }
+      propriedades: { ...semMarcasDeBloco(f.propriedades), origem: id }
     });
     if (criada) this.p.emitir('cad-feicao-criada', { camadaId: destino, feicao: criada });
     return criada;

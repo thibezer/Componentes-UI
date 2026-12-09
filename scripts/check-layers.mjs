@@ -24,7 +24,7 @@ const WORKSTATION_L4 = [
 ];
 const ENTRYPOINTS_L5 = [
     'index', 'register', 'botao', 'camadas', 'canvas', 'tabela', 'forms', 'tools',
-    'campo-texto', 'card', 'cores', 'data', 'feedback', 'mapa', 'modal', 'seletor-mapa-base', 'motor', 'prancha', 'prancha-nucleo'
+    'campo-texto', 'card', 'cores', 'data', 'feedback', 'mapa', 'modal', 'seletor-mapa-base', 'motor', 'prancha', 'prancha-nucleo', 'blocos'
 ];
 
 /**
@@ -101,6 +101,8 @@ const PUROS_SEM_DOM = [
     // booleanas de polígonos (Pathfinder), genéricas: docs/canvas-prancha.md, Fase 5
     'gerencigeo-canvas/booleanas',
     'gerencigeo-canvas/prancha',
+    // blocos paramétricos (definição, avaliação, reconciliação): docs/blocos-compostos.md
+    'gerencigeo-canvas/blocos',
     'gerencigeo-canvas/feature_types.ts',
     'gerencigeo-canvas/feature_metricas.ts',
     'gerencigeo-canvas/feature_formas.ts',
@@ -176,7 +178,7 @@ export function verificar(arquivos, ler = (f) => fs.readFileSync(f, 'utf-8')) {
 }
 
 /** Entrypoints que precisam rodar em Node/SSR e em Worker: nada que eles alcançam pode importar `leaflet`. */
-const ENTRADAS_SEM_LEAFLET = ['motor.ts', 'prancha.ts', 'prancha-nucleo.ts'];
+const ENTRADAS_SEM_LEAFLET = ['motor.ts', 'prancha.ts', 'prancha-nucleo.ts', 'blocos.ts'];
 
 /**
  * Percorre os imports relativos (em runtime) a partir de uma entrada e acusa quem importa `leaflet`. `ler` devolve o

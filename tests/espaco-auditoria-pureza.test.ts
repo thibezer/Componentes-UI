@@ -38,7 +38,9 @@ const NUCLEO_PURO = [
   'prancha/pathfinder.ts', 'booleanas/index.ts', 'booleanas/tipos.ts', 'booleanas/segmentos.ts', 'booleanas/classificacao.ts',
   'booleanas/montagem.ts',
   // Fase 6
-  'prancha/propriedades.ts'
+  'prancha/propriedades.ts',
+  // blocos paramétricos: as marcas `grupo_*` são usadas pelo `clonarFeicao` (cópia não herda o grupo)
+  'blocos/marcas.ts'
 ];
 
 /** "Separar a parte pura da parte Leaflet": hoje importam `leaflet` (a Fase 1 extrai a lógica pura deles). */

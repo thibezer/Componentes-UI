@@ -7,6 +7,7 @@ import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import type { Feicao } from '../../gerencigeo-canvas/feature_types';
 import { normalizarFeicaoEntrada, feicoesEquivalentes } from '../../gerencigeo-canvas/feature_adapters';
 import type { DeltaFeicoes } from '../../gerencigeo-canvas/renderers/feicoes_renderer';
+import type { RefFeicao } from '../../gerencigeo-canvas/feature_selecao';
 import {
   TIPO_CAMADA_FEICOES,
   type OpcoesCamadaFeicoes, type OpcoesLote, type LoteFeicoes, type ResultadoLote, type ResultadoFeicoes
@@ -17,13 +18,65 @@ export interface PortasRepositorio {
   opcoesNormalizacao: () => { aceitarOrigem: boolean };
   /** Chamado depois de cada mudança nos dados, para reconciliar seleção, edição e popup. */
   aposDados: () => void;
+  /**
+   * Blocos paramétricos: antes de remover, devolve o que realmente sai (a cascata do mestre), o que é recusado
+   * (membro de bloco) e o que sobra como feição comum. Só vale fora de `transacao({ interno: true })`.
+   */
+  filtrarRemocao?: (camadaId: string, ids: string[]) => FiltroRemocao;
+  /** Depois de gravar fora de uma operação interna: feições atualizadas ou substituídas (o mestre editado regera o bloco). */
+  aposEscrita?: (camadaId: string, mudadas: Feicao[]) => void;
+}
+
+export interface FiltroRemocao {
+  /** Ids da própria camada que saem (os pedidos aceitos mais a cascata). */
+  ids: string[];
+  /** Feições de outras camadas que saem junto. */
+  extras: RefFeicao[];
+  /** Pedidos recusados (entram em `recusadas` do resultado). */
+  recusadas: string[];
+  /** Feições que ficam, já sem as marcas de bloco (a camada de cada uma vale). */
+  liberar: Feicao[];
 }
 
 export class RepositorioFeicoes {
   /** id -> posição na lista da camada (válido enquanto `lista` for a lista atual); evita varrer a camada a cada consulta. */
   private posicoes = new Map<string, { lista: Feicao[]; pos: Map<string, number> }>();
+  private profundidade = 0;
+  private pendente = false;
+  private internas = 0;
+  private versao = 0;
 
   constructor(private p: PortasRepositorio) {}
+
+  /** Sobe a cada gravação: serve de chave de cache para quem indexa as feições (grupos de bloco). */
+  public get revisao(): number {
+    return this.versao;
+  }
+
+  /**
+   * Agrupa várias gravações (de várias camadas) num só `aposDados`. Com `interno`, a cascata e a recusa de blocos não
+   * valem (é o próprio bloco escrevendo). Reentrante; o `aposDados` sai no fim da transação mais externa, mesmo se `fn` lançar.
+   */
+  public transacao<T>(fn: () => T, opcoes: { interno?: boolean } = {}): T {
+    this.profundidade++;
+    if (opcoes.interno) this.internas++;
+    try {
+      return fn();
+    } finally {
+      if (opcoes.interno) this.internas--;
+      this.profundidade--;
+      if (this.profundidade === 0 && this.pendente) {
+        this.pendente = false;
+        this.p.aposDados();
+      }
+    }
+  }
+
+  private notificar(): void {
+    this.versao++;
+    if (this.profundidade > 0) this.pendente = true;
+    else this.p.aposDados();
+  }
 
   public lista(camadaId: string): Feicao[] {
     const dados = this.p.obterLayerManager().getLayerDef(camadaId)?.dados;
@@ -89,7 +142,7 @@ export class RepositorioFeicoes {
       else recusadas.push(String((b as { id?: unknown } | null)?.id ?? `#${i}`));
     });
     this.p.obterLayerManager().setLayerData(camadaId, { feicoes: [...vistos.values()] });
-    this.p.aposDados();
+    this.notificar();
     return { aceitas: vistos.size, recusadas };
   }
 
@@ -123,6 +176,27 @@ export class RepositorioFeicoes {
     return this.aplicar(camadaId, lote, opcoes).resultado;
   }
 
+  /** As listas de feições de cada camada de feições (a identidade vale como chave de cache de quem indexa). */
+  public listasDeFeicoes(): unknown[] {
+    const saida: unknown[] = [];
+    for (const def of this.p.obterLayerManager().getLayers()) {
+      if (def.tipo === TIPO_CAMADA_FEICOES) saida.push(def.dados?.feicoes, def.id);
+    }
+    return saida;
+  }
+
+  /** Todas as feições de todas as camadas de feições (para indexar blocos). */
+  public todas(): Feicao[] {
+    const lm = this.p.obterLayerManager();
+    const saida: Feicao[] = [];
+    for (const def of lm.getLayers()) {
+      if (def.tipo !== TIPO_CAMADA_FEICOES) continue;
+      const lista = def.dados?.feicoes;
+      if (Array.isArray(lista)) for (const f of lista) saida.push(f);
+    }
+    return saida;
+  }
+
   private mesclar(atual: Feicao, parcial: Record<string, any>, camadaId: string, substituirPropriedades: boolean): Feicao | null {
     const propriedades = substituirPropriedades && parcial.propriedades && typeof parcial.propriedades === 'object'
       ? { ...parcial.propriedades }
@@ -139,12 +213,28 @@ export class RepositorioFeicoes {
   private aplicar(camadaId: string, lote: LoteFeicoes, opcoes: OpcoesLote = {}): {
     resultado: ResultadoLote; adicionadas: Feicao[]; atualizadas: Feicao[];
   } {
+    return this.transacao(() => this.aplicarBase(camadaId, lote, opcoes));
+  }
+
+  private aplicarBase(camadaId: string, lote: LoteFeicoes, opcoes: OpcoesLote): {
+    resultado: ResultadoLote; adicionadas: Feicao[]; atualizadas: Feicao[];
+  } {
     const resultado: ResultadoLote = { adicionadas: 0, atualizadas: 0, removidas: 0, recusadas: [] };
     const adicionadas: Feicao[] = [];
     const atualizadas: Feicao[] = [];
     const brutasAdicionar = Array.isArray(lote?.adicionar) ? lote.adicionar : [];
     const brutasAtualizar = Array.isArray(lote?.atualizar) ? lote.atualizar : [];
-    const idsRemover = Array.isArray(lote?.remover) ? lote.remover : [];
+    let idsRemover: unknown[] = Array.isArray(lote?.remover) ? lote.remover : [];
+    const interna = this.internas > 0;
+    let filtro: FiltroRemocao | null = null;
+    if (!interna && this.p.filtrarRemocao && idsRemover.length > 0) {
+      try {
+        filtro = this.p.filtrarRemocao(camadaId, idsRemover.map(String));
+        idsRemover = filtro.ids;
+      } catch {
+        filtro = null; // blocos nunca derrubam a gravação
+      }
+    }
     const idDe = (b: unknown, i: number): string => String((b as { id?: unknown } | null)?.id ?? `#${i}`);
     // recusadas pela ordem do lote: atualizações antes das adições
     const recusadasAdicao: string[] = [];
@@ -181,6 +271,7 @@ export class RepositorioFeicoes {
     const nova: Array<Feicao | null> = base.slice();
     const removidasIds: string[] = [];
     const mudadas: Feicao[] = [];
+    const reescritas: Feicao[] = [];
     let tirouAlguma = false;
 
     for (const bruto of idsRemover) {
@@ -203,6 +294,7 @@ export class RepositorioFeicoes {
       }
       nova[i] = novo;
       mudadas.push(novo);
+      reescritas.push(novo);
       atualizadas.push(novo);
       resultado.atualizadas++;
     });
@@ -210,6 +302,7 @@ export class RepositorioFeicoes {
       const i = pos.get(f.id);
       if (i !== undefined && nova[i] !== null) {
         nova[i] = f; // id existente: substitui no lugar (mantém a ordem de empilhamento)
+        reescritas.push(f);
       } else {
         pos.set(f.id, nova.length);
         nova.push(f);
@@ -219,7 +312,10 @@ export class RepositorioFeicoes {
       resultado.adicionadas++;
     }
 
-    if (mudadas.length === 0 && removidasIds.length === 0) return concluir({ resultado, adicionadas, atualizadas });
+    if (mudadas.length === 0 && removidasIds.length === 0) {
+      if (filtro) resultado.recusadas.push(...filtro.recusadas);
+      return concluir({ resultado, adicionadas, atualizadas });
+    }
 
     // 3. uma regravação, um aposDados
     const final = tirouAlguma ? nova.filter((f): f is Feicao => f !== null) : (nova as Feicao[]);
@@ -229,7 +325,29 @@ export class RepositorioFeicoes {
     delete dados.delta; // só vale durante a sincronização (e solta a lista antiga)
     if (tirouAlguma) this.posicoes.delete(camadaId);
     else this.posicoes.set(camadaId, { lista: final, pos });
-    this.p.aposDados();
+    this.notificar();
+    if (filtro) {
+      resultado.recusadas.push(...filtro.recusadas);
+      // cascata e feições liberadas: gravações internas na mesma transação (um só aposDados)
+      this.transacao(() => {
+        const porCamada = new Map<string, string[]>();
+        for (const r of filtro!.extras) {
+          if (r.camadaId === camadaId) continue;
+          const l = porCamada.get(r.camadaId) ?? [];
+          l.push(r.id);
+          porCamada.set(r.camadaId, l);
+        }
+        for (const [c, ids] of porCamada) this.aplicarBase(c, { remover: ids }, {});
+        for (const f of filtro!.liberar) this.aplicarBase(f.camadaId, { adicionar: [f] }, {});
+      }, { interno: true });
+    }
+    if (!interna && reescritas.length > 0 && this.p.aposEscrita) {
+      try {
+        this.p.aposEscrita(camadaId, reescritas);
+      } catch {
+        /* blocos nunca derrubam a gravação */
+      }
+    }
     return concluir({ resultado, adicionadas, atualizadas });
   }
 }

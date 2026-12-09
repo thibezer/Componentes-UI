@@ -279,12 +279,20 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
 
   /** Geometria provisória (arrasto de vértice): a feição sai do base e a sobreposição a mostra com a geometria nova. */
   public previsualizar(grupo: L.LayerGroup, f: Feicao): void {
+    this.previsualizarLote(grupo, [f]);
+  }
+
+  /** Várias geometrias provisórias: uma só repintura da base e da sobreposição para o lote inteiro. */
+  public previsualizarLote(grupo: L.LayerGroup, feicoes: readonly Feicao[]): void {
     const estado = this.estados.get(grupo);
-    if (!estado) return;
+    if (!estado || feicoes.length === 0) return;
     const id = estado.layerDef.id;
-    const primeira = !estado.motor.temPrevia(id, f.id);
-    estado.motor.previsualizar(id, f);
-    if (primeira) this.pedirBase(estado);
+    let precisaBase = false;
+    for (const f of feicoes) {
+      if (!estado.motor.temPrevia(id, f.id)) precisaBase = true;
+      estado.motor.previsualizar(id, f);
+    }
+    if (precisaBase) this.pedirBase(estado);
     const sob = sobreposicoes.get(estado.map);
     if (sob) pedirSobreposicao(sob);
   }

@@ -17,6 +17,7 @@ import { CameraFeicoes } from './cad-feicoes-camera';
 import { FerramentasDesenho } from './cad-feicoes-desenho';
 import type { ControleOffset } from '../../gerencigeo-canvas/feature_offset_controle';
 import { RepositorioFeicoes } from './cad-feicoes-dados';
+import { GerenciadorBlocos, type OpcoesInserirBloco, type OpcoesEditarBloco, type PatchBloco, type ResultadoOperacaoBloco, type BlocoDaTela } from './cad-blocos';
 import { EdicaoFeicoes } from './cad-feicoes-edicao';
 import { ConsultaEspacialFeicoes } from './cad-feicoes-consulta';
 import { PonteiroFeicoes } from './cad-feicoes-ponteiro';
@@ -96,6 +97,7 @@ export class GerenciadorFeicoes {
   private versoes: VersoesFeicoes;
   private camera: CameraFeicoes;
   private repositorio: RepositorioFeicoes;
+  private blocos: GerenciadorBlocos;
   private cursores: CursoresRemotos;
   private alcaEscala: AlcaEscala;
   private margensHud: Partial<MargensHud> = {};
@@ -107,8 +109,11 @@ export class GerenciadorFeicoes {
     this.repositorio = new RepositorioFeicoes({
       obterLayerManager: () => this.contexto.obterLayerManager(),
       opcoesNormalizacao: () => this.opcoesNormalizacao(),
-      aposDados: () => this.aposDados()
+      aposDados: () => this.aposDados(),
+      filtrarRemocao: (c, ids) => this.blocos.filtrarRemocao(c, ids),
+      aposEscrita: (c, mudadas) => this.blocos.aposEscrita(c, mudadas)
     });
+    this.blocos = new GerenciadorBlocos({ repositorio: this.repositorio, emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe) });
     this.consulta = new ConsultaEspacialFeicoes({
       obterMapa: () => this.contexto.obterMapa(),
       obterLayerManager: () => this.contexto.obterLayerManager(),
@@ -142,6 +147,8 @@ export class GerenciadorFeicoes {
       obterLayerManager: () => this.contexto.obterLayerManager(),
       emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe),
       buscar: (c, i) => this.buscar(c, i),
+      ehMembroDeBloco: (f) => this.blocos.ehMembro(f),
+      previsualizarBloco: (mestre) => this.previsualizarBloco(mestre),
       substituir: (c, f) => this.substituir(c, f),
       desativarFerramenta: () => this.ferramentas.desativarFerramenta(),
       aplicarMargensHud: () => this.aplicarMargensHud(),
@@ -259,7 +266,8 @@ export class GerenciadorFeicoes {
       },
       aoSelecionarUma: (feicao) => this.contexto.emitir('cad-feicao-selecionada', { feicao }),
       visivel: (f) => this.selecionavelAgora(f),
-      selecionavel: (f) => !f.oculta
+      selecionavel: (f) => !f.oculta,
+      expandir: (refs) => this.blocos.expandirSelecao(refs)
     });
   }
 
@@ -736,6 +744,12 @@ export class GerenciadorFeicoes {
 
   /** Copia a feição deslocada (em metros para leste/norte). */
   public duplicarFeicao(camadaId: string, id: string, deslocamento: { lesteM?: number; norteM?: number } = {}, opcoes: { id?: string } = {}): Feicao | null {
+    // duplicar o mestre de um bloco duplica o bloco inteiro (novo grupo); membros não se duplicam sozinhos
+    const bloco = this.blocos.blocoDaFeicao(camadaId, id);
+    if (bloco?.mestre && bloco.mestre.id === id && bloco.mestre.camadaId === camadaId) {
+      const r = this.blocos.duplicar(bloco.grupoId, deslocamento, { grupoId: opcoes.id });
+      return r.ok ? r.mestre : null;
+    }
     return this.operacoes.duplicarFeicao(camadaId, id, deslocamento, opcoes);
   }
 
@@ -743,4 +757,34 @@ export class GerenciadorFeicoes {
   public juntarFeicoes(camadaId: string, ids: string[], opcoes: { toleranciaM?: number; id?: string } = {}): Feicao | null {
     return this.operacoes.juntarFeicoes(camadaId, ids, opcoes);
   }
+
+  // ---- blocos paramétricos ----
+
+  /** Prévia dos membros de um bloco para o mestre com a geometria `mestre` (nada é gravado). Devolve quantos membros foram previstos. */
+  public previsualizarBloco(mestre: Feicao): number {
+    const lotes = this.blocos.previsualizar(mestre);
+    const renderer = LayerRendererFactory.get(TIPO_CAMADA_FEICOES) as IRenderizadorFeicoes | undefined;
+    let total = 0;
+    for (const [camadaId, feicoes] of lotes) {
+      const instancia = this.contexto.obterLayerManager().getLayerInstance(camadaId);
+      if (instancia && renderer) renderer.previsualizarLote(instancia as L.LayerGroup, feicoes);
+      total += feicoes.length;
+    }
+    return total;
+  }
+
+  public registrarBloco(definicao: unknown) { return this.blocos.registrar(definicao); }
+  public listarBlocos() { return this.blocos.registro.listar(); }
+  public obterDefinicaoBloco(nome: string) { return this.blocos.registro.obter(nome); }
+  public inserirBloco(nome: string, opcoes: OpcoesInserirBloco): ResultadoOperacaoBloco { return this.blocos.inserir(nome, opcoes); }
+  public editarBloco(grupoId: string, opcoes: OpcoesEditarBloco): ResultadoOperacaoBloco { return this.blocos.editar(grupoId, opcoes); }
+  public regerarBloco(grupoId: string): ResultadoOperacaoBloco { return this.blocos.regerar(grupoId); }
+  public explodirBloco(grupoId: string): ResultadoOperacaoBloco { return this.blocos.explodir(grupoId); }
+  public moverBloco(grupoId: string, lesteM: number, norteM: number): ResultadoOperacaoBloco { return this.blocos.mover(grupoId, lesteM, norteM); }
+  public girarBloco(grupoId: string, graus: number): ResultadoOperacaoBloco { return this.blocos.girar(grupoId, graus); }
+  public escalarBloco(grupoId: string, fator: number): ResultadoOperacaoBloco { return this.blocos.escalar(grupoId, fator); }
+  public duplicarBloco(grupoId: string, deslocamento?: { lesteM?: number; norteM?: number }): ResultadoOperacaoBloco { return this.blocos.duplicar(grupoId, deslocamento); }
+  public obterBloco(grupoId: string): BlocoDaTela | null { return this.blocos.obter(grupoId); }
+  public blocoDaFeicao(camadaId: string, id: string): BlocoDaTela | null { return this.blocos.blocoDaFeicao(camadaId, id); }
+  public desfazerBloco(patch: PatchBloco): PatchBloco | null { return this.blocos.aplicarPatch(patch); }
 }

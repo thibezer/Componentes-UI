@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.45.0 — 2026-12-08
+
+> No app: `npm install @thibezer/ui-components-kit@2.45.0` (ou `npm run update:kit`).
+
+### Blocos paramétricos (novo entrypoint `@thibezer/ui-components-kit/blocos` e `<ui-canvas-cad>`)
+
+O kit passa a ter as **ferramentas de autoria de blocos**, como o editor de blocos do CAD (definição, parâmetros, ações, inserção, regeração, explodir). **Não traz nenhum bloco pronto**: o app descreve o bloco numa definição JSON. Guia: [docs/blocos-compostos.md](docs/blocos-compostos.md).
+
+- **Definição declarativa (JSON):** guia de ponto, linha ou polígono; parâmetros `linear` (com `formula`), `rotacao`, `inverter`, `visibilidade` e `consulta` (tabela de variantes); ações `mover`, `escalar`, `girar`, `inverter`, `matriz` (retangular ou ao longo da guia), `deslocar-paralelo` e `dividir`. Validação estrita (`validarDefinicao`, `RegistroBlocos`), nunca lança.
+- **Núcleo puro (L2, sem DOM):** `avaliarBloco`, `inserirBloco`, `regerarBloco`, `reconciliar` (casa membros por chave estável e faz merge de 3 vias: o que o usuário editou à mão é mantido, o que ele não mexeu acompanha o gerador), grupos (`indexarGrupos`, seleção, exclusão em cascata, bloqueio, explodir) e mapeador do inspetor (`itensDoInspetor`, `parametrosDoInspetor`). Limites: 5000 membros e 2000 ms por bloco (configuráveis).
+- **`<ui-canvas-cad>`:** `registrarBloco`, `inserirBloco`, `editarBloco`, `regerarBloco`, `explodirBloco`, `moverBloco`, `girarBloco`, `escalarBloco`, `duplicarBloco`, `obterBloco`, `blocoDaFeicao`, `desfazerBloco`, `previsualizarBloco`. Cada operação é **uma gravação** (várias camadas, um só `aposDados`) e **um evento** (`cad-bloco-inserido`, `cad-bloco-regerado`, `cad-bloco-explodido`, `cad-bloco-removido`, `cad-bloco-erro`, `cad-bloco-desfeito`) com um patch inverso.
+- **Comportamento no canvas:** selecionar qualquer feição do bloco seleciona o bloco inteiro; excluir o mestre leva os membros; excluir só um membro é recusado (configurável); editar o mestre (vértices, `atualizarFeicao`) regera os membros; bloquear o mestre bloqueia os membros; a geometria do membro não se edita à mão (`cad-edicao-recusada` com `motivo: 'membro-de-bloco'`).
+- **Prévia ao arrastar:** os membros acompanham o vértice do mestre sem gravar (`IRenderizadorFeicoes.previsualizarLote`, nos dois renderizadores).
+- **Comandos pelo `ui-bus`:** canal `cad:comando` com lista fechada (`COMANDOS_CAD`); o resto sai em `cad-comando-recusado`.
+- **Cópias não herdam o grupo:** `clonarFeicao` (duplicar, offset, dividir, juntar) e o buffer removem as marcas `grupo_*` e `nome_auto`; duplicar o mestre duplica o bloco inteiro.
+- **Dados antigos:** `grupo_id`, `grupo_tipo`, `grupo_papel`, `grupo_params` (objeto ou texto JSON), `nome_auto` e `grupo_geo` continuam sendo lidos; a primeira regeração grava o formato novo (`grupo_chave`, `grupo_versao`, `grupo_sig`, `grupo_gerado`, `grupo_xf`).
+- **Só é bloco o que tem definição registrada:** feições com `grupo_*` de um tipo não registrado seguem como feições comuns (nada muda para o legado que o app gerencia sozinho).
+- **Para o app:** atualizar a versão do kit e registrar as definições ao iniciar. A alça de escala se liga a um parâmetro ouvindo `cad-feicao-escalada` e chamando `editarBloco`.
+
 ## 2.44.0 — 2026-12-08
 
 > No app: `npm install @thibezer/ui-components-kit@2.44.0`.

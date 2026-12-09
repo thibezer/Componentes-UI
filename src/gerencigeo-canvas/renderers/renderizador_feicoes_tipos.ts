@@ -35,6 +35,8 @@ export interface IRenderizadorFeicoes extends ILayerRenderer {
   consultarProximas(grupo: L.LayerGroup, caixa: CaixaGeo): Feicao[];
   /** Mostra uma geometria provisória (arrasto de vértice) sem tocar nos dados nem no índice. */
   previsualizar(grupo: L.LayerGroup, f: Feicao): void;
+  /** Várias geometrias provisórias de uma vez (membros de um bloco que acompanham o mestre arrastado). */
+  previsualizarLote(grupo: L.LayerGroup, feicoes: readonly Feicao[]): void;
   estatisticas(grupo: L.LayerGroup): EstatisticasFeicoes | null;
   /** Ids desenhados em detalhe completo e ids desenhados como marca de LOD (comparação entre renderizadores). */
   idsDesenhados(grupo: L.LayerGroup): { materializadas: string[]; marcas: string[] } | null;
