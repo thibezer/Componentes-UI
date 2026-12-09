@@ -143,6 +143,69 @@ Padrão (comportamento antigo): `{ topo: 0, base: 16, esquerda: 0, direita: 0 }`
 no contêiner do mapa e, por isso, vence o CSS do host. `posicaoHud(largura, altura, margens)` (exportada) faz a mesma conta
 em números. O app não precisa mais de `bottom: 56px !important`.
 
+### Barra própria no lugar da do kit (`definirHuds`)
+
+A lógica de edição, desenho e offset é do kit e é sempre a mesma; a **barra** (botões, campos, painel do nó) é opcional.
+Para cada ferramenta o app escolhe `'padrao'` (a barra pronta, comportamento antigo), `'nenhum'` ou uma função que devolve a
+UI própria:
+
+```js
+mesa.definirHuds({
+  edicao: 'nenhum',                                   // sem #cm-vertex-edit-hud
+  desenho: (controle) => minhaBarraDeDesenho(controle), // HTMLElement; o kit o põe no mapa e o remove ao encerrar
+  offset: 'padrao'
+});
+
+// a UI do app liga nas mesmas ações públicas e lê o estado pelos eventos
+mesa.addEventListener('cad-edicao-estado', (e) => {
+  const s = e.detail;   // { ativo, nos, medida, areaM2, extensaoM, raioM, snapLigado, noSelecionado, detalheNo, podeDesfazer, podeRefazer }
+  meuPainel.atualizar(s);
+});
+btnDesfazer.onclick = () => mesa.editor?.desfazer();   // refazer, cancelar, parar, excluirSelecionado, suavizarTudo, endireitarTudo,
+                                                       // moverNoSelecionadoPara, definirTipoDoNoSelecionado, definirAlcaDoNoSelecionado...
+```
+
+- Vale a partir da próxima edição/ferramenta ativada; `definirHuds({ edicao: undefined })` volta ao padrão. A função recebe
+  `EditorVertices`, `ControleDesenho` ou `ControleOffset`. Se ela lançar, o kit usa a barra padrão; se o elemento devolvido já
+  estiver no DOM, o kit não o move nem o remove.
+- Estado: `cad-edicao-estado` (`EstadoEditorVertices`), `cad-desenho-estado` (`EstadoDesenho`) e `cad-offset-estado`
+  (`EstadoOffset`), a cada mudança e com `ativo: false` ao encerrar; também em `editor.estado`, `desenho.estado` e `offset.estado`.
+  Recusas e avisos curtos: `cad-edicao-aviso`, `cad-desenho-aviso`, `cad-offset-aviso` (`{ texto }`).
+- Sem a barra padrão não existe o painel do nó; `editor.detalheDoNoSelecionado` traz tipo, ponto e alças do nó selecionado.
+- Na camada L2 o mesmo vale direto: `new EditorVertices({ ..., hud: 'nenhum', aoEstado, aoAviso })` (e `ControleDesenho`, `ControleOffset`).
+
+### Visuais do canvas (`definirVisuais`)
+
+Os outros elementos que o canvas desenha por conta própria também são do app, se ele quiser: alças da edição, rótulo do
+offset, alça de escala, cursores remotos e caixa de seleção. A interação (arrastar, escalar, selecionar) é sempre do kit.
+
+```js
+mesa.definirVisuais({
+  alcasEdicao: (i) => meuIconeDeNo(i),          // i: { tipo: 'no' | 'ponto-medio' | 'bezier', indice, qual?, selecionado, latente, tamanho }
+  rotuloOffset: (i) => minhaEtiqueta(i.texto),  // i: { texto, distanciaM, lado, coord }
+  alcaEscala: (i) => meuPuxador(i),             // i: { camadaId, id, centro, raioM }
+  cursoresRemotos: (u) => meuCursor(u),         // u: { id, nome?, cor? }
+  caixaSelecao: 'nenhum'                        // 'padrao' | 'nenhum'
+});
+```
+
+Cada chave aceita `'padrao'` (o do kit), `'nenhum'` ou uma função que devolve um `HTMLElement` (texto devolvido vira texto, nunca
+HTML). Função que devolve `null` ou lança = o desenho padrão daquele item. `undefined` volta ao padrão.
+
+Com `'nenhum'` o app desenha o seu e lê o estado:
+
+| Visual | Estado / evento | Ações |
+| --- | --- | --- |
+| `alcasEdicao` | `cad-edicao-estado`: `vertices`, `alcasBezier`, `noSelecionado` (sem alça do kit não há arraste do kit) | `editor.arrastarPara(i, coord)`, `editor.arrastarAlcaPara(i, qual, coord)`, `editor.selecionarNo(i)`, `editor.inserirVerticeApos(i)`, `editor.excluirSelecionado()` |
+| `rotuloOffset` | `cad-offset-estado`: `rotulo` (`{ texto, distanciaM, lado, coord }`) | `definirDistancia`, `definirModo` |
+| `alcaEscala` | `mesa.escalaveis` (`{ camadaId, id, centro, raioM }`) | `mesa.escalarPara(camadaId, id, raioM)` → `cad-feicao-escalada` |
+| `cursoresRemotos` | `cad-cursor-remoto` (`{ usuario, coord }`, `coord: null` ao sair), `mesa.listarCursoresRemotos()` | `atualizarCursorRemoto`, `removerCursorRemoto` |
+| `caixaSelecao` | `cad-caixa-selecao` (`{ ativa, x, y, largura, altura, modo, operacao }`, px do mapa) | — |
+
+Alças de escala e cursores já na tela são refeitos na hora; as alças da edição e o rótulo do offset valem na próxima
+edição/ferramenta. Na camada L2: `alcas` no `EditorVertices`, `rotulo` no `ControleOffset`, `visual`/`aoMudar` em
+`CursoresRemotos`, `visual` na `AlcaEscala`, `caixaSelecao`/`aoCaixaSelecao` no `CanvasInteracaoContext`.
+
 ## Linha multiparte
 
 `LineString` aceita várias partes, **sem tipo novo**:

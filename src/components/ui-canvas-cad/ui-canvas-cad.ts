@@ -29,6 +29,7 @@ import type { PontoPixel } from './cad-evento-coordenadas';
 import { liberarContainerLeaflet } from './cad-leaflet-adaptador';
 import { lerPontosSelecionados, gravarPontosSelecionados } from './cad-selecao-pontos';
 import { GerenciadorFeicoes, OpcoesCamadaFeicoes, OpcoesLote, LoteFeicoes, ResultadoLote, ResultadoFeicoes, ResultadoEdicao, ResultadoFerramenta } from './cad-feicoes';
+import type { HudsCad, VisuaisCad } from './cad-feicoes-tipos';
 import { BarraFerramentas, interpretarFerramentas, barraPedeEdicao } from './cad-ferramentas-barra';
 import type { EstiloFeicao, Feicao } from '../../gerencigeo-canvas/feature_types';
 import type { CampoEntrada, IdCampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
@@ -124,6 +125,7 @@ export class UICanvasCAD extends SafeHTMLElement {
     // Object.assign (e não `obj.x = ...`): o analisador do manifesto confundiria a atribuição com propriedades do elemento
     const contextoRender = this.controller.context;
     const contextoInteracao = this.controller.canvasInteracao.ctx;
+    Object.assign(contextoInteracao, { aoCaixaSelecao: (estado: unknown) => { this.dispatchEvent(new CustomEvent('cad-caixa-selecao', { detail: estado, bubbles: true, composed: true })); } });
     Object.assign(contextoRender, { regraVersoes, renderizador: () => this.renderizador, qualidade: () => this.perfilQualidade });
     this.feicoes = new GerenciadorFeicoes({
       obterLayerManager: () => this.controller.layerManager,
@@ -779,6 +781,35 @@ export class UICanvasCAD extends SafeHTMLElement {
    * `--cad-hud-direita` e `--cad-hud-topo` no host.
    */
   public definirMargensHud(margens: { topo?: number; base?: number; esquerda?: number; direita?: number }): void { this.feicoes.definirMargensHud(margens); }
+
+  /**
+   * Barra de cada ferramenta: `{ edicao, desenho, offset }`, cada uma `'padrao'` (a do kit), `'nenhum'` ou uma função
+   * `(controle) => HTMLElement` com a UI própria (que chama os métodos públicos do controle). Vale na próxima edição/ferramenta.
+   * O estado (nós, medidas, snap, nó selecionado, desfazer/refazer) sai nos eventos `cad-edicao-estado`, `cad-desenho-estado`
+   * e `cad-offset-estado`; recusas em `cad-edicao-aviso`, `cad-desenho-aviso` e `cad-offset-aviso`.
+   */
+  public definirHuds(huds: HudsCad): void { this.feicoes.definirHuds(huds); }
+  public obterHuds(): HudsCad { return this.feicoes.obterHuds(); }
+
+  /**
+   * Desenho de cada elemento visual: `{ alcasEdicao, rotuloOffset, alcaEscala, cursoresRemotos, caixaSelecao }`, cada um
+   * `'padrao'`, `'nenhum'` ou função `(info) => HTMLElement` (`null` = o padrão daquele item). Com `'nenhum'` o app
+   * desenha o seu: estado em `cad-caixa-selecao`, `cad-cursor-remoto`, `cad-offset-estado` (`rotulo`), `cad-edicao-estado`
+   * (`vertices`, `alcasBezier`) e `escalaveis`; ações em `escalarPara`, `editor.arrastarPara`, `editor.arrastarAlcaPara`...
+   */
+  public definirVisuais(visuais: VisuaisCad): void {
+    this.feicoes.definirVisuais(visuais);
+    if ('caixaSelecao' in visuais) Object.assign(this.controller.canvasInteracao.ctx, { caixaSelecao: visuais.caixaSelecao === 'nenhum' ? 'nenhum' : 'padrao' });
+  }
+  public obterVisuais(): VisuaisCad {
+    return { ...this.feicoes.obterVisuais(), caixaSelecao: this.controller.canvasInteracao.ctx.caixaSelecao ?? 'padrao' };
+  }
+  /** Escala a feição selecionada (`estilo.alcaEscala`) para `raioM` sem precisar da alça do kit; emite `cad-feicao-escalada`. */
+  public escalarPara(camadaId: string, id: string, raioM: number): boolean { return this.feicoes.escalarPara(camadaId, id, raioM); }
+  /** Feições selecionadas que aceitam escala (centro e raio atual). */
+  public get escalaveis() { return this.feicoes.escalaveis; }
+  /** Cursores de outros operadores (usuário e posição). */
+  public listarCursoresRemotos() { return this.feicoes.listarCursoresRemotos(); }
 
   public getMap(): L.Map | null { return this.controller.getMap(); }
   public getController(): GerenciGeoMapaController { return this.controller; }

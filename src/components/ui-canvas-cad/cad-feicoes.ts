@@ -30,6 +30,7 @@ import type { Ferramenta } from '../../gerencigeo-canvas/feature_desenho';
 import type { CampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
 import type { EstiloFeicao, LatLonPar } from '../../gerencigeo-canvas/feature_types';
 import { aplicarMargensHud, type MargensHud } from '../../gerencigeo-canvas/feature_hud';
+import type { HudsCad, VisuaisCad } from './cad-feicoes-tipos';
 import type { ModoPopups } from '../../gerencigeo-canvas/popup_gate';
 
 import {
@@ -39,7 +40,7 @@ import {
 } from './cad-feicoes-tipos';
 
 export { TIPO_CAMADA_FEICOES };
-export type { OpcoesCamadaFeicoes, OpcoesLote, AtualizacaoFeicao, LoteFeicoes, ResultadoLote, ResultadoFeicoes, OpcoesPopup, ResultadoFerramenta, ResultadoEdicao };
+export type { OpcoesCamadaFeicoes, OpcoesLote, AtualizacaoFeicao, LoteFeicoes, ResultadoLote, ResultadoFeicoes, OpcoesPopup, ResultadoFerramenta, ResultadoEdicao, HudsCad, VisuaisCad };
 
 /*
  * Camadas de feições genéricas. Nada é criado sozinho: a camada só passa a existir quando o
@@ -101,6 +102,8 @@ export class GerenciadorFeicoes {
   private cursores: CursoresRemotos;
   private alcaEscala: AlcaEscala;
   private margensHud: Partial<MargensHud> = {};
+  private huds: HudsCad = {};
+  private visuais: VisuaisCad = {};
   /** Aceita a coordenada (0, 0) exata nas feições de entrada (atributo `aceitar-origem`). */
   public aceitarOrigem = false;
   private opcoesPopup: Required<OpcoesPopup> = { copiarParaAreaDeTransferencia: true };
@@ -152,6 +155,8 @@ export class GerenciadorFeicoes {
       substituir: (c, f) => this.substituir(c, f),
       desativarFerramenta: () => this.ferramentas.desativarFerramenta(),
       aplicarMargensHud: () => this.aplicarMargensHud(),
+      hudEdicao: () => this.huds.edicao,
+      alcasEdicao: () => this.visuais.alcasEdicao,
       selecionarUma: (ref) => this.selecao.selecionar([ref]),
       selecionadas: () => this.selecao.obter(),
       aoEdicao: (ativa) => this.contexto.aoEdicao?.(ativa),
@@ -188,6 +193,8 @@ export class GerenciadorFeicoes {
       buscarSnapEm: (coord, referencia) => this.buscarSnapEm(coord, undefined, referencia),
       snapAtivo: () => this.snap.ativo,
       prepararDesenho: () => { this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
+      hudsDesenho: () => this.huds,
+      rotuloOffset: () => this.visuais.rotuloOffset,
       normalizarCoordenada: (b) => normalizarCoordenada(b, this.opcoesNormalizacao()),
       dividirComLinha: (l) => this.dividirComLinha(l),
       selecionarNoLaco: (l) => this.selecionarNoLaco(l),
@@ -223,9 +230,13 @@ export class GerenciadorFeicoes {
     });
     this.alcaEscala = new AlcaEscala({
       obterMapa: () => this.contexto.obterMapa(),
-      emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe)
+      emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe),
+      visual: () => this.visuais.alcaEscala
     });
-    this.cursores = new CursoresRemotos(() => this.contexto.obterMapa());
+    this.cursores = new CursoresRemotos(() => this.contexto.obterMapa(), {
+      visual: () => this.visuais.cursoresRemotos,
+      aoMudar: (usuario, coord) => this.contexto.emitir('cad-cursor-remoto', { usuario, coord })
+    });
     this.snap = new ControleSnap({
       aplica: () => this.atalhosValem(),
       aoMudar: (estado) => {
@@ -428,6 +439,51 @@ export class GerenciadorFeicoes {
   public definirMargensHud(m: Partial<MargensHud>): void {
     this.margensHud = { ...this.margensHud, ...m };
     this.aplicarMargensHud();
+  }
+
+  /**
+   * Escolhe a barra de cada ferramenta: `'padrao'` (a do kit), `'nenhum'` ou uma função que devolve a UI própria
+   * (recebe o controle: `EditorVertices`, `ControleDesenho` ou `ControleOffset`). Vale a partir da próxima edição/ferramenta
+   * ativada. Chave omitida mantém a anterior; `undefined` volta ao padrão. O estado vem nos eventos `cad-edicao-estado`,
+   * `cad-desenho-estado` e `cad-offset-estado`.
+   */
+  public definirHuds(h: HudsCad): void {
+    this.huds = { ...this.huds, ...h };
+  }
+
+  public obterHuds(): HudsCad {
+    return { ...this.huds };
+  }
+
+  /**
+   * Escolhe o desenho de cada elemento visual (alças da edição, rótulo do offset, alça de escala, cursores remotos):
+   * `'padrao'`, `'nenhum'` ou função que devolve o elemento do app. Chave omitida mantém a anterior; `undefined` volta ao padrão.
+   * Alças de escala e cursores já na tela são refeitos na hora; as demais valem na próxima edição/ferramenta.
+   * (A caixa de seleção, `caixaSelecao`, é aplicada pelo componente.)
+   */
+  public definirVisuais(v: VisuaisCad): void {
+    this.visuais = { ...this.visuais, ...v };
+    if ('alcaEscala' in v) this.alcaEscala.redesenhar();
+    if ('cursoresRemotos' in v) this.cursores.redesenhar();
+  }
+
+  public obterVisuais(): VisuaisCad {
+    return { ...this.visuais };
+  }
+
+  /** Escala a feição selecionada (com `estilo.alcaEscala`) para `raioM` e emite `cad-feicao-escalada`; não precisa da alça do kit. */
+  public escalarPara(camadaId: string, id: string, raioM: number): boolean {
+    return this.alcaEscala.escalarPara(camadaId, id, raioM);
+  }
+
+  /** Feições selecionadas que aceitam escala (raio atual e centro), para o app desenhar a própria alça. */
+  public get escalaveis() {
+    return this.alcaEscala.escalaveis;
+  }
+
+  /** Cursores remotos conhecidos (usuário e posição), para o app desenhar os seus. */
+  public listarCursoresRemotos() {
+    return this.cursores.lista();
   }
 
   private aplicarMargensHud(): void {

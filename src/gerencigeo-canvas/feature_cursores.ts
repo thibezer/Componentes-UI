@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import type { LatLonPar } from './feature_types';
+import { resolverVisual, type OpcaoVisual } from './feature_visuais';
 
 /*
  * Cursores de outros operadores (colaboração). Nome e cor vêm da rede, então: o nome entra por
@@ -24,7 +25,26 @@ const SVG =
   '<svg width="18" height="18" viewBox="0 0 24 24" style="display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))">' +
   '<path d="M3 2 L3 19 L8 14.5 L11.5 22 L14.5 20.5 L11 13.5 L18 13 Z" fill="currentColor" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 
-function montarIcone(usuario: UsuarioRemoto): L.DivIcon {
+/** Cursor de um operador remoto: o que o app precisa para desenhar o seu. */
+export interface CursorRemoto {
+  usuario: UsuarioRemoto;
+  coord: LatLonPar;
+}
+
+export interface OpcoesCursores {
+  /** Visual do cursor: `'padrao'` = seta com nome; função = o elemento do app (`null` = padrão); `'nenhum'` = o app desenha a partir de `aoMudar`. */
+  visual?: () => OpcaoVisual<UsuarioRemoto> | undefined;
+  /** Cursor apareceu/mexeu (`coord`) ou saiu (`null`), com ou sem visual do kit. */
+  aoMudar?: (usuario: UsuarioRemoto, coord: LatLonPar | null) => void;
+}
+
+function montarIcone(usuario: UsuarioRemoto, visual?: OpcaoVisual<UsuarioRemoto>): L.DivIcon | null {
+  const v = resolverVisual(visual, usuario);
+  if (v === 'nenhum') return null;
+  if (v !== 'padrao') {
+    v.style.pointerEvents = 'none';
+    return L.divIcon({ className: 'custom-leaflet-marker cad-cursor-remoto', iconSize: [0, 0], html: v });
+  }
   const raiz = document.createElement('div');
   raiz.style.cssText = `color:${corHexSegura(usuario.cor)};position:relative;pointer-events:none`;
   raiz.innerHTML = SVG; // constante do código, sem dado externo
@@ -38,46 +58,73 @@ function montarIcone(usuario: UsuarioRemoto): L.DivIcon {
 }
 
 export class CursoresRemotos {
-  private marcadores = new Map<string, { marker: L.Marker; assinatura: string }>();
+  private marcadores = new Map<string, { marker: L.Marker | null; assinatura: string; usuario: UsuarioRemoto; coord: LatLonPar }>();
 
-  constructor(private obterMapa: () => L.Map | null) {}
+  constructor(private obterMapa: () => L.Map | null, private opcoes: OpcoesCursores = {}) {}
+
+  /** Cursores conhecidos (com ou sem marcador do kit). */
+  public lista(): CursorRemoto[] {
+    return [...this.marcadores.values()].map((m) => ({ usuario: m.usuario, coord: [m.coord[0], m.coord[1]] as LatLonPar }));
+  }
+
+  /** O visual mudou (`definirVisuais`): refaz o marcador de cada cursor. */
+  public redesenhar(): void {
+    const atuais = this.lista();
+    for (const m of this.marcadores.values()) m.marker?.remove();
+    this.marcadores.clear();
+    for (const c of atuais) this.atualizar(c.usuario, c.coord, false);
+  }
+
+  private notificar(usuario: UsuarioRemoto, coord: LatLonPar | null): void {
+    try { this.opcoes.aoMudar?.(usuario, coord); } catch { /* callback do consumidor */ }
+  }
 
   public get quantidade(): number {
     return this.marcadores.size;
   }
 
-  public atualizar(usuario: UsuarioRemoto, coord: LatLonPar): boolean {
+  public atualizar(usuario: UsuarioRemoto, coord: LatLonPar, avisar = true): boolean {
     const map = this.obterMapa();
     if (!map || !usuario || usuario.id === undefined || usuario.id === null || usuario.id === '') return false;
     if (!Number.isFinite(coord?.[0]) || !Number.isFinite(coord?.[1])) return false;
     const id = String(usuario.id);
     const assinatura = `${usuario.nome ?? ''}\u0000${corHexSegura(usuario.cor)}`;
 
+    const visual = this.opcoes.visual?.();
     const atual = this.marcadores.get(id);
     if (atual) {
-      atual.marker.setLatLng(coord);
+      atual.usuario = usuario;
+      atual.coord = coord;
+      atual.marker?.setLatLng(coord);
       if (atual.assinatura !== assinatura) {
-        atual.marker.setIcon(montarIcone(usuario));
+        const icone = montarIcone(usuario, visual);
+        if (icone && atual.marker) atual.marker.setIcon(icone);
         atual.assinatura = assinatura;
       }
+      if (avisar) this.notificar(usuario, coord);
       return true;
     }
     if (!map.getPane(PANE)) map.createPane(PANE).style.zIndex = '9500';
-    const marker = L.marker(coord, { icon: montarIcone(usuario), pane: PANE, interactive: false, keyboard: false }).addTo(map);
-    this.marcadores.set(id, { marker, assinatura });
+    const icone = montarIcone(usuario, visual);
+    const marker = icone ? L.marker(coord, { icon: icone, pane: PANE, interactive: false, keyboard: false }).addTo(map) : null;
+    this.marcadores.set(id, { marker, assinatura, usuario, coord });
+    if (avisar) this.notificar(usuario, coord);
     return true;
   }
 
   public remover(id: string): boolean {
     const m = this.marcadores.get(String(id));
     if (!m) return false;
-    m.marker.remove();
+    m.marker?.remove();
     this.marcadores.delete(String(id));
+    this.notificar(m.usuario, null);
     return true;
   }
 
   public limpar(): void {
-    for (const m of this.marcadores.values()) m.marker.remove();
+    const saindo = [...this.marcadores.values()];
+    for (const m of saindo) m.marker?.remove();
     this.marcadores.clear();
+    for (const m of saindo) this.notificar(m.usuario, null);
   }
 }

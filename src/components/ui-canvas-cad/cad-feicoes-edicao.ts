@@ -8,6 +8,9 @@ import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import type { Feicao } from '../../gerencigeo-canvas/feature_types';
 import type { RefFeicao } from '../../gerencigeo-canvas/feature_selecao';
 import { EditorVertices } from '../../gerencigeo-canvas/feature_editor_vertices';
+import type { OpcaoHud } from '../../gerencigeo-canvas/feature_hud';
+import type { OpcaoVisual } from '../../gerencigeo-canvas/feature_visuais';
+import type { InfoAlcaEditor } from '../../gerencigeo-canvas/feature_editor_vertices';
 import { verificarEditavel } from '../../gerencigeo-canvas/feature_edicao_ops';
 import { LayerRendererFactory } from '../../gerencigeo-canvas/layer_renderer_factory';
 import type { IRenderizadorFeicoes } from '../../gerencigeo-canvas/renderers/renderizador_feicoes_tipos';
@@ -37,6 +40,10 @@ export interface PortasEdicao {
   selecionadas: () => Feicao[];
   /** A edição começou (`true`) ou terminou (`false`), para refletir no botão "Editar" da barra. */
   aoEdicao?: (ativa: boolean) => void;
+  /** Barra da edição escolhida pelo consumidor (`'padrao'` se não definiu). */
+  hudEdicao?: () => OpcaoHud<EditorVertices> | undefined;
+  /** Visual das alças escolhido pelo consumidor. */
+  alcasEdicao?: () => OpcaoVisual<InfoAlcaEditor> | undefined;
 }
 
 export class EdicaoFeicoes {
@@ -92,6 +99,10 @@ export class EdicaoFeicoes {
       snapLigado: () => this.p.snapAtivo(),
       alternarSnap: () => this.p.alternarSnap(),
       buscarSnap: (coord, excluir, referencia) => this.p.buscarSnapEm(coord, excluir, referencia),
+      hud: this.p.hudEdicao?.(),
+      alcas: this.p.alcasEdicao?.(),
+      aoEstado: (estado) => this.p.emitir('cad-edicao-estado', estado),
+      aoAviso: (texto) => this.p.emitir('cad-edicao-aviso', { texto }),
       previsualizar: (nova) => {
         const instancia = lm.getLayerInstance(nova.camadaId);
         if (instancia && renderer) renderer.previsualizar(instancia as L.LayerGroup, nova);

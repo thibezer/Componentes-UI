@@ -17,7 +17,12 @@ import {
   areaDaGeometria, distanciaMetros, extensaoDaGeometria, formatarArea, formatarExtensao
 } from './feature_metricas';
 import { htmlMarcadorSnap, type ResultadoSnap, type TipoSnap } from './feature_snap';
-import { CSS_BARRA_HUD, CSS_POSICAO_HUD, cssBotaoHud, ligarHoverHud, separadorHud } from './feature_hud';
+import {
+  CSS_BARRA_HUD, CSS_POSICAO_HUD, acoplarHud, chamarSeguro, cssBotaoHud, ligarHoverHud, separadorHud, type HudAcoplado, type OpcaoHud
+} from './feature_hud';
+import { alcaPolar } from './feature_edicao_nos';
+import { resolverVisual, type OpcaoVisual } from './feature_visuais';
+import { tipoDoNo } from './feature_curvas';
 
 /*
  * Editor visual de vértices (Leaflet): uma alça arrastável por vértice, alças-fantasma nos pontos
@@ -60,7 +65,80 @@ export interface DependenciasEditor {
   aoGesto: (f: Feicao) => void;
   /** A edição terminou (Concluir, Esc, ou chamada de `parar`). */
   aoEncerrar: (f: Feicao) => void;
+  /**
+   * Barra de ferramentas da edição: `'padrao'` (omitido) = a barra pronta do kit; `'nenhum'` = sem barra; função = UI
+   * própria, que recebe o editor e chama as mesmas ações públicas (`desfazer`, `refazer`, `cancelar`, `parar`,
+   * `excluirSelecionado`, `suavizarTudo`, `endireitarTudo`, `moverNoSelecionadoPara`...). O painel do nó só existe na barra padrão.
+   */
+  hud?: OpcaoHud<EditorVertices>;
+  /** A cada mudança do que a barra mostra (nós, medidas, snap, nó selecionado, desfazer/refazer), com ou sem barra; e `ativo: false` ao encerrar. */
+  aoEstado?: (estado: EstadoEditorVertices) => void;
+  /** Mensagem curta para o usuário (recusa, nada a desfazer, entrada inválida). Sem isto, só a barra padrão a mostra. */
+  aoAviso?: (texto: string) => void;
+  /**
+   * Visual das alças: `'padrao'` (omitido) = quadradinhos/bolinhas do kit; função = o elemento do app para cada alça
+   * (`null` = padrão daquela alça); `'nenhum'` = o kit não desenha nem deixa arrastar alça alguma (o app desenha as suas
+   * a partir de `estado.vertices` / `estado.alcasBezier` e chama `arrastarPara`, `arrastarAlcaPara`, `selecionarNo`,
+   * `inserirVerticeApos`, `excluirSelecionado`).
+   */
+  alcas?: OpcaoVisual<InfoAlcaEditor>;
 }
+
+/** Qual alça o kit vai desenhar (entrada da função `alcas`). */
+export interface InfoAlcaEditor {
+  /** `no` = vértice; `ponto-medio` = fantasma que insere um nó; `bezier` = alça de curva. */
+  tipo: 'no' | 'ponto-medio' | 'bezier';
+  /** Nó a que a alça pertence (no `ponto-medio`, o nó anterior ao segmento). */
+  indice: number;
+  qual?: QualAlca;
+  selecionado: boolean;
+  /** Alça de curva ainda reta (só sugerida). */
+  latente: boolean;
+  /** Lado da área clicável, em px; o elemento do app é centralizado nela. */
+  tamanho: number;
+}
+
+/** Nó selecionado: o que o painel do nó mostra. */
+export interface DetalheNoEditor {
+  indice: number;
+  tipo: TipoNo;
+  ponto: LatLonPar;
+  alcaEntrada: { comprimentoM: number; azimuteGraus: number } | null;
+  alcaSaida: { comprimentoM: number; azimuteGraus: number } | null;
+  /** O trecho que sai deste nó existe (dá para endireitar/curvar/arco). */
+  temTrechoSeguinte: boolean;
+}
+
+/** O que a barra de edição mostra, para quem desenha a própria UI. */
+export interface EstadoEditorVertices {
+  ativo: boolean;
+  tipoGeometria: GeometriaFeicao['tipo'] | null;
+  feicaoId: string | null;
+  /** Quantidade de nós (vértices). */
+  nos: number;
+  /** Posição de cada nó (cópia). */
+  vertices: LatLonPar[];
+  /** Alças de curva visíveis agora, com a posição. */
+  alcasBezier: Array<{ indice: number; qual: QualAlca; pos: LatLonPar; latente: boolean }>;
+  /** Texto de medida pronto (área e perímetro, extensão, coordenada ou raio), igual ao da barra padrão. */
+  medida: string;
+  /** m², para polígono e círculo. */
+  areaM2: number | null;
+  /** m (perímetro ou extensão), para linha e polígono. */
+  extensaoM: number | null;
+  /** m, só para círculo. */
+  raioM: number | null;
+  snapLigado: boolean;
+  noSelecionado: number | null;
+  detalheNo: DetalheNoEditor | null;
+  podeDesfazer: boolean;
+  podeRefazer: boolean;
+}
+
+const ESTADO_INATIVO: EstadoEditorVertices = Object.freeze({
+  ativo: false, tipoGeometria: null, feicaoId: null, nos: 0, vertices: [], alcasBezier: [], medida: '', areaM2: null, extensaoM: null, raioM: null,
+  snapLigado: false, noSelecionado: null, detalheNo: null, podeDesfazer: false, podeRefazer: false
+});
 
 const mesmaGeometria = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -79,7 +157,9 @@ export class EditorVertices {
   private alcasBezier: Array<{ marker: L.Marker; haste: L.Polyline; i: number; qual: QualAlca; latente: boolean }> = [];
   private marcadorSnap: L.Marker | null = null;
   private ultimoTipoSnap: TipoSnap | null = null;
+  /** Barra padrão do kit (`null` com `hud: 'nenhum'` ou UI própria). */
   private hud: HTMLElement | null = null;
+  private hudAcoplado: HudAcoplado | null = null;
   private grupo: L.LayerGroup | null = null;
   private ultimaInsercao = 0;
   private selecionado: number | null = null;
@@ -170,9 +250,88 @@ export class EditorVertices {
     this.grupo = null;
     this.marcadorSnap = null;
     this.ultimoTipoSnap = null;
-    this.hud?.remove();
+    this.hudAcoplado?.remover();
+    this.hudAcoplado = null;
     this.hud = null;
+    chamarSeguro(this.dep.aoEstado, ESTADO_INATIVO);
     this.dep.aoEncerrar(f);
+  }
+
+  /** O que a barra mostra agora (nós, medidas, snap, nó selecionado, desfazer/refazer). Inativo fora da edição. */
+  public get estado(): EstadoEditorVertices {
+    return this.calcularEstado();
+  }
+
+  /** Detalhe do nó selecionado (tipo, coordenada, alças), ou `null` sem seleção. */
+  public get detalheDoNoSelecionado(): DetalheNoEditor | null {
+    return this.detalheNo(this.feicaoAtual ? this.geometriaAtual() : null);
+  }
+
+  private detalheNo(g: GeometriaFeicao | null): DetalheNoEditor | null {
+    const i = this.selecionado;
+    const nos = g ? nosOuVertices(g) : null;
+    const no = nos && i !== null ? nos[i] : undefined;
+    if (!g || !nos || !no || i === null) return null;
+    return {
+      indice: i,
+      tipo: tipoDoNo(no),
+      ponto: [no.ponto[0], no.ponto[1]],
+      alcaEntrada: alcaPolar(g, i, 'entrada'),
+      alcaSaida: alcaPolar(g, i, 'saida'),
+      temTrechoSeguinte: i < nos.length - 1 || g.tipo === 'Polygon'
+    };
+  }
+
+  private calcularEstado(geometria?: GeometriaFeicao): EstadoEditorVertices {
+    if (!this.feicaoAtual) return ESTADO_INATIVO;
+    const g = geometria ?? this.geometriaAtual();
+    const m = this.medidasDe(g);
+    return {
+      ativo: true,
+      tipoGeometria: g.tipo,
+      feicaoId: this.feicaoAtual.id,
+      nos: this.pts.length,
+      vertices: this.pts.map((p) => [p[0], p[1]] as LatLonPar),
+      alcasBezier: this.alcasBezier.map((a) => {
+        const { lat, lng } = a.marker.getLatLng();
+        return { indice: a.i, qual: a.qual, pos: [lat, lng] as LatLonPar, latente: a.latente };
+      }),
+      medida: m.medida,
+      areaM2: m.areaM2,
+      extensaoM: m.extensaoM,
+      raioM: g.tipo === 'Circle' ? g.raioMetros : null,
+      snapLigado: this.dep.snapLigado(),
+      noSelecionado: this.selecionado,
+      detalheNo: this.detalheNo(g),
+      podeDesfazer: this.historico.length > 0,
+      podeRefazer: this.refeitos.length > 0
+    };
+  }
+
+  /** Avisa o consumidor (se ele escuta) do estado atual; barato quando ninguém escuta. */
+  private emitirEstado(geometria?: GeometriaFeicao): void {
+    if (!this.dep.aoEstado || !this.feicaoAtual) return;
+    chamarSeguro(this.dep.aoEstado, this.calcularEstado(geometria));
+  }
+
+  private medidasDe(g: GeometriaFeicao): { medida: string; areaM2: number | null; extensaoM: number | null } {
+    if (g.tipo === 'Polygon') {
+      const area = areaDaGeometria(g) ?? 0;
+      const ext = extensaoDaGeometria(g) ?? 0;
+      return { medida: `Área ${formatarArea(area)} · perím. ${formatarExtensao(ext)}`, areaM2: area, extensaoM: ext };
+    }
+    if (g.tipo === 'LineString') {
+      const ext = extensaoDaGeometria(g) ?? 0;
+      return { medida: formatarExtensao(ext), areaM2: null, extensaoM: ext };
+    }
+    if (g.tipo === 'Point') {
+      return { medida: `${g.coordenada[0].toFixed(6)}, ${g.coordenada[1].toFixed(6)}`, areaM2: null, extensaoM: null };
+    }
+    if (g.tipo === 'Circle') {
+      const area = areaDaGeometria(g) ?? 0;
+      return { medida: `Raio: ${formatarExtensao(g.raioMetros)} · Área: ${formatarArea(area)}`, areaM2: area, extensaoM: null };
+    }
+    return { medida: '', areaM2: null, extensaoM: null };
   }
 
   /** Descarta tudo o que foi feito desde o começo da edição (um gesto só: o histórico não é percorrido) e encerra. */
@@ -238,10 +397,11 @@ export class EditorVertices {
       && Math.abs(distanciaMetros(this.pts[0], this.pts[1]) - g.raioMetros) < 0.01;
   }
 
-  /** Atualiza o texto "Snap" do HUD quando o snap é ligado/desligado. */
+  /** Atualiza o texto "Snap" do HUD (e avisa `aoEstado`) quando o snap é ligado/desligado. */
   public atualizarSnapNoHud(): void {
     const el = this.hud?.querySelector('[data-campo="snap"]');
     if (el) el.textContent = `Snap ${this.dep.snapLigado() ? 'on' : 'off'} (S)`;
+    this.emitirEstado();
   }
 
   // ---- construção ----
@@ -320,9 +480,27 @@ export class EditorVertices {
     });
   }
 
+  /** O app desenha as alças (função) ou ninguém desenha (`'nenhum'`): decide o ícone; `null` = o padrão do kit. */
+  private iconeDoApp(classe: string, info: InfoAlcaEditor): L.DivIcon | null {
+    const v = resolverVisual(this.dep.alcas, info);
+    if (v === 'padrao') return null;
+    if (v === 'nenhum') return L.divIcon({ className: '', iconSize: [0, 0], html: '' });
+    const caixa = document.createElement('div');
+    caixa.style.cssText = `width:${info.tamanho}px;height:${info.tamanho}px;display:flex;align-items:center;justify-content:center`;
+    caixa.appendChild(v);
+    return L.divIcon({ className: `custom-leaflet-marker ${classe}`, iconSize: [info.tamanho, info.tamanho], html: caixa });
+  }
+
+  /** As alças existem para o usuário pegar (`false` com `alcas: 'nenhum'`). */
+  private get alcasInterativas(): boolean {
+    return this.dep.alcas !== 'nenhum';
+  }
+
   private iconeAlca(indice: number): L.DivIcon {
     const borda = this.ehCirculo && indice >= 1;
     const selecionada = this.selecionado === indice;
+    const doApp = this.iconeDoApp('cad-vertex-handle', { tipo: 'no', indice, selecionado: selecionada, latente: false, tamanho: 16 });
+    if (doApp) return doApp;
     const fundo = selecionada ? COR_SELECIONADA : '#fff';
     return this.icone(
       'cad-vertex-handle', 16,
@@ -334,7 +512,8 @@ export class EditorVertices {
   private criarAlca(p: LatLonPar, indice: number): L.Marker {
     const marker = L.marker(p, {
       icon: this.iconeAlca(indice),
-      draggable: true,
+      draggable: this.alcasInterativas,
+      interactive: this.alcasInterativas,
       pane: PANE_EDICAO,
       keyboard: false
     });
@@ -440,7 +619,9 @@ export class EditorVertices {
     return pos ? { pos, latente: true } : null;
   }
 
-  private iconeDaAlca(latente: boolean): L.DivIcon {
+  private iconeDaAlca(latente: boolean, indice = -1, qual: QualAlca = 'saida'): L.DivIcon {
+    const doApp = this.iconeDoApp('cad-bezier-handle', { tipo: 'bezier', indice, qual, selecionado: this.selecionado === indice, latente, tamanho: 14 });
+    if (doApp) return doApp;
     return this.icone(
       'cad-bezier-handle', 14,
       latente
@@ -459,9 +640,9 @@ export class EditorVertices {
       const p = this.posicaoDaAlca(g, i, qual);
       if (!p || !this.alcaVisivel(i, qual, p.latente) || this.alcasBezier.some((a) => a.i === i && a.qual === qual)) continue;
       const haste = L.polyline([no.ponto, p.pos], {
-        pane: PANE_EDICAO, color: COR_ALCA, weight: 1, opacity: p.latente ? 0.4 : 1, dashArray: undefined, interactive: false
+        pane: PANE_EDICAO, color: COR_ALCA, weight: 1, opacity: !this.alcasInterativas ? 0 : p.latente ? 0.4 : 1, dashArray: undefined, interactive: false
       });
-      const marker = L.marker(p.pos, { icon: this.iconeDaAlca(p.latente), draggable: true, pane: PANE_EDICAO, keyboard: false });
+      const marker = L.marker(p.pos, { icon: this.iconeDaAlca(p.latente, i, qual), draggable: this.alcasInterativas, interactive: this.alcasInterativas, pane: PANE_EDICAO, keyboard: false });
       const entrada = { marker, haste, i, qual, latente: p.latente };
       marker.on('dragstart', () => { this.arrastando++; });
       marker.on('drag', (ev: L.LeafletEvent) => {
@@ -497,7 +678,7 @@ export class EditorVertices {
       a.haste.setLatLngs([nos[a.i].ponto, p.pos]);
       if (a.latente !== p.latente) {
         a.latente = p.latente;
-        a.marker.setIcon(this.iconeDaAlca(p.latente));
+        a.marker.setIcon(this.iconeDaAlca(p.latente, a.i, a.qual));
         a.haste.setStyle({ opacity: p.latente ? 0.4 : 1, dashArray: undefined });
       }
     }
@@ -547,8 +728,10 @@ export class EditorVertices {
 
   private criarFantasma(i: number, j: number): { marker: L.Marker; i: number; j: number } {
     const marker = L.marker(pontoMedioDoSegmento(this.geometriaAtual(), i, j), {
-      icon: this.icone('cad-vertex-ghost', 14, `background:#fff;opacity:.8;border:1.5px solid ${COR};box-shadow:${HALO};border-radius:50%;cursor:copy`, 6),
-      draggable: true,
+      icon: this.iconeDoApp('cad-vertex-ghost', { tipo: 'ponto-medio', indice: i, selecionado: false, latente: false, tamanho: 14 })
+        ?? this.icone('cad-vertex-ghost', 14, `background:#fff;opacity:.8;border:1.5px solid ${COR};box-shadow:${HALO};border-radius:50%;cursor:copy`, 6),
+      draggable: this.alcasInterativas,
+      interactive: this.alcasInterativas,
       pane: PANE_EDICAO,
       keyboard: false
     });
@@ -1063,8 +1246,20 @@ export class EditorVertices {
 
   // ---- HUD ----
 
+  /** Acopla a barra conforme `dep.hud`: padrão do kit, nenhuma ou a UI do consumidor. */
   private montarHud(): void {
-    const container = this.dep.map.getContainer();
+    this.hudAcoplado?.remover();
+    this.painel = null;
+    this.hud = null;
+    const acoplado = acoplarHud(this.dep.hud, this, this.dep.map.getContainer(), () => this.criarHudPadrao(), (el) => { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
+    this.hudAcoplado = acoplado;
+    this.hud = acoplado.padrao;
+    if (this.hud) this.atualizarSnapNoHud();
+    this.atualizarBotoes();
+  }
+
+  /** A barra pronta do kit (título, medidas, snap, ações e painel do nó). Quem a acopla é `montarHud`. */
+  private criarHudPadrao(): HTMLElement {
     const hud = document.createElement('div');
     hud.id = ID_HUD_EDICAO;
     hud.style.cssText = CSS_POSICAO_HUD + CSS_BARRA_HUD;
@@ -1138,10 +1333,8 @@ export class EditorVertices {
     // não deixa o HUD iniciar caixa de seleção nem pan
     L.DomEvent.disableClickPropagation(hud);
     L.DomEvent.disableScrollPropagation(hud);
-    container.appendChild(hud);
     this.hud = hud;
-    this.atualizarSnapNoHud();
-    this.atualizarBotoes();
+    return hud;
   }
 
   private atualizarPainel(): void {
@@ -1150,6 +1343,7 @@ export class EditorVertices {
 
   private atualizarBotoes(): void {
     this.atualizarPainel();
+    this.emitirEstado();
     if (!this.hud) return;
     const estado: Record<string, boolean> = {
       desfazer: this.historico.length > 0,
@@ -1166,7 +1360,8 @@ export class EditorVertices {
   }
 
   /** Mensagem curta no HUD (recusas, nada a desfazer), que some sozinha. */
-  private avisar(texto: string): void {
+  public avisar(texto: string): void {
+    chamarSeguro(this.dep.aoAviso, texto);
     const el = this.hud?.querySelector('[data-campo="aviso"]');
     if (!el) return;
     el.textContent = texto;
@@ -1178,22 +1373,18 @@ export class EditorVertices {
   }
 
   private atualizarHud(geometria?: GeometriaFeicao): void {
-    if (!this.hud || !this.feicaoAtual) return;
+    if (!this.feicaoAtual) return;
+    if (!this.hud) {
+      this.emitirEstado(geometria);
+      return;
+    }
     if (!geometria) this.atualizarPainel();
     const g = geometria ?? this.geometriaAtual();
     const nos = this.hud.querySelector('[data-campo="nos"]');
     const medida = this.hud.querySelector('[data-campo="medida"]');
     if (nos) nos.textContent = g.tipo === 'Circle' ? 'Centro move · 4 alças da borda = raio' : `${this.pts.length} nós`;
-    if (!medida) return;
-    if (g.tipo === 'Polygon') {
-      medida.textContent = `Área ${formatarArea(areaDaGeometria(g) ?? 0)} · perím. ${formatarExtensao(extensaoDaGeometria(g) ?? 0)}`;
-    } else if (g.tipo === 'LineString') {
-      medida.textContent = formatarExtensao(extensaoDaGeometria(g) ?? 0);
-    } else if (g.tipo === 'Point') {
-      medida.textContent = `${g.coordenada[0].toFixed(6)}, ${g.coordenada[1].toFixed(6)}`;
-    } else if (g.tipo === 'Circle') {
-      medida.textContent = `Raio: ${formatarExtensao(g.raioMetros)} · Área: ${formatarArea(areaDaGeometria(g) ?? 0)}`;
-    }
+    if (medida) medida.textContent = this.medidasDe(g).medida;
+    this.emitirEstado(g);
   }
 
   /** Para os testes: posição atual dos vértices. */

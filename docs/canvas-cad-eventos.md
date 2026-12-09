@@ -21,6 +21,9 @@ Nomes novos usam o prefixo `cad-`; os eventos já existentes no componente não 
 | `onSnappingChange` | `cad-snap` | `{ ativo, ligado, temporario }` (`ativo` = ligado e sem Alt) | Fase 5 |
 | (filtros de snap alterados) | `cad-snap-tipos` | `{ tipos: TiposSnapAtivos }` (`vertice`, `intersecao`, `centro`, `centroGeometrico`, `quadrante`, `perpendicular`, `tangente`, `meio`, `aresta`) | — |
 | (edição de vértices) | `cad-edicao-iniciada` / `cad-edicao-concluida` | `{ feicao }` | Fase 5 |
+| (estado das barras) | `cad-edicao-estado`, `cad-desenho-estado`, `cad-offset-estado` | `EstadoEditorVertices`, `EstadoDesenho`, `EstadoOffset` (`ativo: false` ao encerrar) | próxima |
+| (visuais do app) | `cad-cursor-remoto`, `cad-caixa-selecao` | `{ usuario, coord \| null }`, `EstadoCaixaSelecao` | próxima |
+| (avisos das barras) | `cad-edicao-aviso`, `cad-desenho-aviso`, `cad-offset-aviso` | `{ texto }` | próxima |
 | (edição recusada) | `cad-edicao-recusada` | `{ motivo: 'bloqueada' \| 'tipo-nao-suportado' \| 'poligono-com-furos' \| 'multiparte' \| 'muitos-vertices' \| 'sem-selecao', feicao }` (`sem-selecao`, do botão Editar da barra, vem com `feicao: null`) | Fase 5 / 2.1.0 / 2.4.0 |
 | `onSplitFailed` | `cad-divisao-falhou` | `{ motivo: 'nenhum-poligono' \| 'sem-intersecao' \| 'bloqueada' \| 'poligono-com-furos' \| 'multiparte' \| 'geometria-invalida' }` | Fase 6 / 2.1.0 |
 | `onFeatureSplit` | `cad-feicao-dividida` | `{ origem: Feicao, partes: Feicao[] }` | Fase 6 |

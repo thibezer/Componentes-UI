@@ -10,6 +10,9 @@ import type { Feicao, EstiloFeicao, LatLonPar, GeometriaFeicao } from '../../ger
 import { ControleDesenho, type EstadoEntradaValores } from '../../gerencigeo-canvas/feature_desenho_controle';
 import type { CampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
 import { ControleOffset } from '../../gerencigeo-canvas/feature_offset_controle';
+import type { OpcaoHud } from '../../gerencigeo-canvas/feature_hud';
+import type { OpcaoVisual } from '../../gerencigeo-canvas/feature_visuais';
+import type { InfoRotuloOffset } from '../../gerencigeo-canvas/feature_offset_controle';
 import { aceitaOffset } from '../../gerencigeo-canvas/feature_offset';
 import type { LadoOffset } from '../../gerencigeo-canvas/feature_algoritmos';
 import { ehFerramenta, type Ferramenta } from '../../gerencigeo-canvas/feature_desenho';
@@ -45,6 +48,10 @@ export interface PortasDesenho {
   offsetFeicao: (camadaId: string, id: string, metros: number, lado: LadoOffset, opcoes: { apagarOrigem?: boolean }) => Feicao | null;
   /** Feição selecionada que o offset usa como objeto inicial (exatamente uma), ou `null`. */
   selecaoUnica: () => Feicao | null;
+  /** Barras de desenho e offset escolhidas pelo consumidor (`'padrao'` se não definiu). */
+  hudsDesenho?: () => { desenho?: OpcaoHud<ControleDesenho>; offset?: OpcaoHud<ControleOffset> };
+  /** Visual do rótulo do offset escolhido pelo consumidor. */
+  rotuloOffset?: () => OpcaoVisual<InfoRotuloOffset> | undefined;
 }
 
 export class FerramentasDesenho {
@@ -131,6 +138,7 @@ export class FerramentasDesenho {
     }
 
     this.p.prepararDesenho();
+    const portas = this.p;
     if (!this.desenho) {
       this.desenho = new ControleDesenho({
         map,
@@ -141,6 +149,10 @@ export class FerramentasDesenho {
         aoAmostrar: (coord) => this.amostrarEstilo(coord),
         aoSolicitarTexto: (coord) => this.solicitarTexto(coord),
         aoEntradaValores: (estado) => this.p.emitir('cad-entrada-valores', estado),
+        // getter: o controle é criado uma vez e `definirHuds` pode mudar a barra depois
+        get hud() { return portas.hudsDesenho?.().desenho; },
+        aoEstado: (estado) => this.p.emitir('cad-desenho-estado', estado),
+        aoAviso: (texto) => this.p.emitir('cad-desenho-aviso', { texto }),
         aoSolicitarEntrada: (estado, tecla) => this.solicitarEntrada(estado, tecla),
         aoDesativar: () => {
           this.p.emitir('cad-ferramenta', { ferramenta: null });
@@ -166,11 +178,16 @@ export class FerramentasDesenho {
   private ativarOffset(map: L.Map): ResultadoFerramenta {
     this.desenho?.desativar();
     this.p.prepararDesenho();
+    const portas = this.p;
     if (!this.offset) {
       this.offset = new ControleOffset({
         map,
         escolher: (coord) => this.escolherParaOffset(coord),
         criar: (origem, lado, metros, apagar) => this.p.offsetFeicao(origem.camadaId, origem.id, metros, lado, { apagarOrigem: apagar }),
+        get hud() { return portas.hudsDesenho?.().offset; },
+        get rotulo() { return portas.rotuloOffset?.(); },
+        aoEstado: (estado) => this.p.emitir('cad-offset-estado', estado),
+        aoAviso: (texto) => this.p.emitir('cad-offset-aviso', { texto }),
         aoDesativar: () => {
           this.p.emitir('cad-ferramenta', { ferramenta: null });
           this.p.aoFerramenta?.(null);

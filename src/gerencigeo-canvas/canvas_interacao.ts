@@ -2,7 +2,7 @@ import { focoEmCampoDeTexto, focoEmControleAcionavel } from '../core/alvo-digita
 import L from 'leaflet';
 import type { Ponto } from './types';
 import type { CanvasLayerManager } from './layer_manager';
-import { CanvasSelecaoBox, CAD_INTERACTIVE_PANES } from './canvas_selecao_box';
+import { CanvasSelecaoBox, CAD_INTERACTIVE_PANES, type EstadoCaixaSelecao } from './canvas_selecao_box';
 import { garantirCanvasSemEventos, resolverCliqueCentral } from './layer_hit_test';
 
 export { CAD_INTERACTIVE_PANES };
@@ -29,6 +29,10 @@ export interface CanvasInteracaoContext {
   /** Botão direito sobre o mapa (o menu nativo é sempre suprimido). */
   aoMenuContexto?: (e: MouseEvent) => void;
   /** Seleção por caixa sobre feições genéricas; `aditivo` = Ctrl/Cmd. */
+  /** Visual da caixa de seleção: `'padrao'` (omitido) = a do kit (azul/verde/vermelha); `'nenhum'` = o app desenha a dele via `aoCaixaSelecao`. */
+  caixaSelecao?: 'padrao' | 'nenhum';
+  /** A caixa de seleção mudou (início, arraste) ou terminou (`ativa: false`), com ou sem caixa do kit. */
+  aoCaixaSelecao?: (estado: EstadoCaixaSelecao) => void;
   selecionarFeicoesNaCaixa?: (caixa: { x1: number; y1: number; x2: number; y2: number }, modo: 'window' | 'crossing', operacao: 'adicionar' | 'subtrair' | 'substituir' | boolean) => void;
 }
 

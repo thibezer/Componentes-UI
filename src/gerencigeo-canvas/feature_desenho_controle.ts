@@ -7,7 +7,7 @@ import {
   areaDaGeometria, comprimentoMetros, extensaoDaGeometria, formatarArea, formatarExtensao, distanciaMetros
 } from './feature_metricas';
 import { htmlMarcadorSnap, type ResultadoSnap, type TipoSnap } from './feature_snap';
-import { CSS_POSICAO_HUD } from './feature_hud';
+import { CSS_POSICAO_HUD, acoplarHud, chamarSeguro, type HudAcoplado, type OpcaoHud } from './feature_hud';
 import { criarCamadaCurva } from './curva_leaflet';
 
 /*
@@ -80,7 +80,37 @@ export interface DependenciasDesenho {
    * chama `definirValores`/`confirmarValores`/`cancelarEntrada`.
    */
   aoSolicitarEntrada?: (estado: EstadoEntradaValores, primeiraTecla: string) => boolean;
+  /**
+   * Barra da ferramenta (`#cm-draw-hud`): `'padrao'` (omitido) = a do kit; `'nenhum'` = sem barra; função = UI própria,
+   * que recebe o controle e chama `concluir`, `desativar`, `desfazerVertice`...
+   */
+  hud?: OpcaoHud<ControleDesenho>;
+  /** A cada mudança do que a barra mostra (ferramenta, nós, medida), com ou sem barra; `ativo: false` ao desligar. */
+  aoEstado?: (estado: EstadoDesenho) => void;
+  /** Mensagem curta para o usuário (recusas, pontos de menos). Sem isto, só a barra padrão a mostra. */
+  aoAviso?: (texto: string) => void;
 }
+
+/** O que a barra de desenho mostra, para quem desenha a própria UI. */
+export interface EstadoDesenho {
+  ativo: boolean;
+  ferramenta: Ferramenta | null;
+  /** Nome da ferramenta para exibição (ex.: "Polígono"). */
+  nome: string;
+  dica: string;
+  /** Vértices/âncoras já colocados. */
+  nos: number;
+  /** Texto de medida pronto (área, perímetro, extensão ou raio) da figura em andamento. */
+  medida: string;
+  /** A ferramenta é de clicar vários pontos (linha, polígono, régua...): "Concluir" faz sentido. */
+  sequencial: boolean;
+  /** Já há pontos suficientes para concluir. */
+  podeConcluir: boolean;
+}
+
+const ESTADO_DESENHO_INATIVO: EstadoDesenho = Object.freeze({
+  ativo: false, ferramenta: null, nome: '', dica: '', nos: 0, medida: '', sequencial: false, podeConcluir: false
+});
 
 const NOME: Record<Ferramenta, string> = {
   ponto: 'Ponto', linha: 'Linha', poligono: 'Polígono', retangulo: 'Retângulo', elipse: 'Elipse',
@@ -109,7 +139,10 @@ export class ControleDesenho {
   private medicao: L.LayerGroup | null = null;
   private marcadorSnap: L.Marker | null = null;
   private ultimoTipoSnap: TipoSnap | null = null;
+  /** Barra padrão do kit (`null` com `hud: 'nenhum'` ou UI própria). */
   private hud: HTMLElement | null = null;
+  private hudAcoplado: HudAcoplado | null = null;
+  private medidaAtual = '';
   private campoTexto: HTMLInputElement | null = null;
   /** Caneta: alça que o mouse está puxando (a da âncora recém-colocada ou uma já existente). */
   private arrastando: { i: number; qual: QualAlcaCaneta } | null = null;
@@ -205,8 +238,11 @@ export class ControleDesenho {
     this.ultimoTipoSnap = null;
     if (this.avisoTimer) clearTimeout(this.avisoTimer);
     this.avisoTimer = null;
-    this.hud?.remove();
+    this.hudAcoplado?.remover();
+    this.hudAcoplado = null;
     this.hud = null;
+    this.medidaAtual = '';
+    if (this.sessao) chamarSeguro(this.dep.aoEstado, ESTADO_DESENHO_INATIVO);
     this.campoTexto = null;
     this.painelEntrada = null;
     this.emitiuEntrada = false;
@@ -391,7 +427,8 @@ export class ControleDesenho {
   }
 
   /** Mensagem curta no HUD (recusas, pontos de menos), que some sozinha. */
-  private avisar(texto: string): void {
+  public avisar(texto: string): void {
+    chamarSeguro(this.dep.aoAviso, texto);
     const el = this.hud?.querySelector('[data-campo="aviso"]');
     if (!el) return;
     el.textContent = texto;
@@ -750,9 +787,33 @@ export class ControleDesenho {
 
   // ---- HUD ----
 
-  private montarHud(): void {
+  /** O que a barra mostra agora (ferramenta, nós, medida). Inativo sem ferramenta. */
+  public get estado(): EstadoDesenho {
     const s = this.sessao;
-    if (!s) return;
+    if (!s) return ESTADO_DESENHO_INATIVO;
+    return {
+      ativo: true,
+      ferramenta: s.ferramenta,
+      nome: NOME[s.ferramenta],
+      dica: DICA[s.ferramenta],
+      nos: s.nos,
+      medida: this.medidaAtual,
+      sequencial: s.ehSequencial,
+      podeConcluir: s.podeConcluir
+    };
+  }
+
+  /** Acopla a barra conforme `dep.hud`: padrão do kit, nenhuma ou a UI do consumidor. */
+  private montarHud(): void {
+    if (!this.sessao) return;
+    this.hudAcoplado?.remover();
+    const acoplado = acoplarHud(this.dep.hud, this, this.dep.map.getContainer(), () => this.criarHudPadrao(), (el) => { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
+    this.hudAcoplado = acoplado;
+    this.hud = acoplado.padrao;
+  }
+
+  private criarHudPadrao(): HTMLElement {
+    const s = this.sessao!;
     const hud = document.createElement('div');
     hud.id = ID_HUD_DESENHO;
     hud.style.cssText =
@@ -785,17 +846,15 @@ export class ControleDesenho {
     hud.append(botao('Sair', () => this.desativar()));
     L.DomEvent.disableClickPropagation(hud);
     L.DomEvent.disableScrollPropagation(hud);
-    this.dep.map.getContainer().appendChild(hud);
-    this.hud = hud;
+    return hud;
   }
 
   private atualizarHud(previa: GeometriaFeicao | null): void {
     const s = this.sessao;
-    if (!this.hud || !s) return;
-    const nos = this.hud.querySelector('[data-campo="nos"]');
-    const medida = this.hud.querySelector('[data-campo="medida"]');
+    if (!s || (!this.hud && !this.dep.aoEstado)) return;
+    const nos = this.hud?.querySelector('[data-campo="nos"]');
+    const medida = this.hud?.querySelector('[data-campo="medida"]');
     if (nos) nos.textContent = s.nos > 0 ? `Nós: ${s.nos}` : '';
-    if (!medida) return;
     let t = '';
     if (previa?.tipo === 'Polygon') t = `Área: ${formatarArea(areaDaGeometria(previa) ?? 0)} · Perímetro: ${formatarExtensao(extensaoDaGeometria(previa) ?? 0)}`;
     else if (previa?.tipo === 'LineString') {
@@ -807,7 +866,9 @@ export class ControleDesenho {
       }
     }
     else if (previa?.tipo === 'Circle') t = `Raio: ${formatarExtensao(previa.raioMetros)}`;
-    medida.textContent = t;
+    this.medidaAtual = t;
+    if (medida) medida.textContent = t;
+    if (this.dep.aoEstado) chamarSeguro(this.dep.aoEstado, this.estado);
   }
 
   /** Para os testes: simula um clique na coordenada, sem passar pelo mapa. */

@@ -6,8 +6,10 @@ import { aceitaOffset, ladoEDistancia, previaOffset, type PreviaOffset } from '.
 import { offsetParalelo } from './feature_algoritmos';
 import { formatarExtensao } from './feature_metricas';
 import { criarCamadaCurva } from './curva_leaflet';
+import { resolverVisual, type OpcaoVisual } from './feature_visuais';
 import {
-  CSS_BARRA_HUD, CSS_CAMPO_HUD, CSS_POSICAO_HUD, HUD_COR, campoComUnidadeHud, cssBotaoHud, ligarHoverHud, segmentadoHud, separadorHud
+  CSS_BARRA_HUD, CSS_CAMPO_HUD, CSS_POSICAO_HUD, HUD_COR, acoplarHud, campoComUnidadeHud, chamarSeguro, cssBotaoHud, ligarHoverHud,
+  segmentadoHud, separadorHud, type HudAcoplado, type OpcaoHud
 } from './feature_hud';
 
 /*
@@ -36,7 +38,50 @@ export interface DependenciasOffset {
   criar: (origem: Feicao, lado: LadoOffset, metros: number, apagarOrigem: boolean) => Feicao | null;
   /** A ferramenta foi desligada (Esc, Enter, botão direito, "Sair", troca de ferramenta ou `desativar`). */
   aoDesativar: () => void;
+  /**
+   * Barra do offset (`#cm-offset-hud`): `'padrao'` (omitido) = a do kit; `'nenhum'` = sem barra; função = UI própria,
+   * que recebe o controle e chama `definirModo`, `definirDistancia`, `definirApagarOrigem`, `definirMultiplo`, `desativar`.
+   */
+  hud?: OpcaoHud<ControleOffset>;
+  /** A cada mudança do que a barra mostra (modo, distância, opções, objeto escolhido), com ou sem barra; `ativo: false` ao desligar. */
+  aoEstado?: (estado: EstadoOffset) => void;
+  /** Mensagem curta para o usuário (recusa). Sem isto, só a barra padrão a mostra. */
+  aoAviso?: (texto: string) => void;
+  /**
+   * Rótulo que acompanha o cursor ("10,00 m · dir."): `'padrao'` (omitido) = o do kit; função = o elemento do app
+   * (`null` = o padrão); `'nenhum'` = sem rótulo (o app lê `estado.rotulo` e desenha o seu).
+   */
+  rotulo?: OpcaoVisual<InfoRotuloOffset>;
 }
+
+/** Dados do rótulo do offset em andamento. */
+export interface InfoRotuloOffset {
+  /** Texto pronto, igual ao do rótulo padrão. */
+  texto: string;
+  distanciaM: number;
+  lado: LadoOffset;
+  /** Onde o rótulo está (cursor, ou o meio do objeto quando o cursor não está sobre o mapa). */
+  coord: LatLonPar;
+}
+
+/** O que a barra do offset mostra, para quem desenha a própria UI. */
+export interface EstadoOffset {
+  ativo: boolean;
+  modo: ModoOffset;
+  distanciaM: number;
+  apagarOrigem: boolean;
+  multiplo: boolean;
+  /** Já há objeto escolhido (falta o lado). */
+  temObjeto: boolean;
+  /** Instrução do passo atual (igual à dica da barra padrão). */
+  dica: string;
+  /** Prévia do offset (distância, lado, texto e posição do rótulo); `null` sem prévia. */
+  rotulo: InfoRotuloOffset | null;
+}
+
+const ESTADO_OFFSET_INATIVO: EstadoOffset = Object.freeze({
+  ativo: false, modo: 'distancia', distanciaM: DISTANCIA_PADRAO_M, apagarOrigem: false, multiplo: false, temObjeto: false, dica: '', rotulo: null
+});
 
 export class ControleOffset {
   private map: L.Map | null = null;
@@ -52,7 +97,10 @@ export class ControleOffset {
   private fantasma: L.Layer | null = null;
   private contorno: L.Layer | null = null;
   private rotulo: L.Marker | null = null;
+  private rotuloInfo: InfoRotuloOffset | null = null;
+  /** Barra padrão do kit (`null` com `hud: 'nenhum'` ou UI própria). */
   private hud: HTMLElement | null = null;
+  private hudAcoplado: HudAcoplado | null = null;
   private campoDistancia: HTMLInputElement | null = null;
   private avisoTimer: ReturnType<typeof setTimeout> | null = null;
   private pendente: LatLonPar | null = null;
@@ -158,8 +206,11 @@ export class ControleOffset {
     this.fantasma = null;
     this.contorno = null;
     this.rotulo = null;
-    this.hud?.remove();
+    this.rotuloInfo = null;
+    this.hudAcoplado?.remover();
+    this.hudAcoplado = null;
     this.hud = null;
+    chamarSeguro(this.dep.aoEstado, ESTADO_OFFSET_INATIVO);
     this.campoDistancia = null;
     if (this.avisoTimer) clearTimeout(this.avisoTimer);
     this.avisoTimer = null;
@@ -341,6 +392,7 @@ export class ControleOffset {
       this.fantasma = limpar(this.fantasma);
       this.contorno = limpar(this.contorno);
       this.rotulo = limpar(this.rotulo);
+      this.rotuloInfo = null;
       // sem lado definido (objeto recém-escolhido, cursor sobre ele ou ainda parado): mostra o lado direito como sugestão
       const prev = (cursor ? this.previa(cursor) : null) ?? this.previaPadrao();
       if (prev) {
@@ -349,15 +401,19 @@ export class ControleOffset {
         this.fantasma = this.desenhar(prev.geometria, { weight: 3, opacity: 1, dashArray: '8 5', color: COR_PREVIA, fillColor: COR_PREVIA, fillOpacity: 0.18 });
         grupo.addLayer(this.contorno);
         grupo.addLayer(this.fantasma);
-        this.rotulo = this.criarRotulo(cursor ?? this.pontoDoRotulo(prev.geometria), `${formatarExtensao(prev.distancia)} · ${prev.lado === 'esquerda' ? 'esq.' : 'dir.'}`);
-        grupo.addLayer(this.rotulo);
+        const coord = cursor ?? this.pontoDoRotulo(prev.geometria);
+        this.rotuloInfo = { texto: `${formatarExtensao(prev.distancia)} · ${prev.lado === 'esquerda' ? 'esq.' : 'dir.'}`, distanciaM: prev.distancia, lado: prev.lado, coord };
+        this.rotulo = this.criarRotulo(coord, this.rotuloInfo);
+        if (this.rotulo) grupo.addLayer(this.rotulo);
       }
+      this.avisarEstado();
       return;
     }
 
     this.fantasma = limpar(this.fantasma);
     this.contorno = limpar(this.contorno);
     this.rotulo = limpar(this.rotulo);
+    this.rotuloInfo = null;
     const sob = cursor ? this.dep.escolher(cursor) : null;
     const id = sob && aceitaOffset(sob.geometria) ? `${sob.camadaId}\u0000${sob.id}` : null;
     if (id === this.hoverId) return;
@@ -379,9 +435,19 @@ export class ControleOffset {
     return L.circleMarker(c, { ...estilo, radius: 5 });
   }
 
-  private criarRotulo(pos: LatLonPar, texto: string): L.Marker {
-    const div = document.createElement('div');
-    div.textContent = texto;
+  /** Avisa `aoEstado` (a prévia mudou com o cursor). */
+  private avisarEstado(): void {
+    if (this.dep.aoEstado && this.ativa) chamarSeguro(this.dep.aoEstado, this.estado);
+  }
+
+  private criarRotulo(pos: LatLonPar, info: InfoRotuloOffset): L.Marker | null {
+    const v = resolverVisual(this.dep.rotulo, info);
+    if (v === 'nenhum') return null;
+    const div = v === 'padrao' ? document.createElement('div') : v;
+    if (v !== 'padrao') {
+      return L.marker(pos, { pane: PANE, interactive: false, keyboard: false, icon: L.divIcon({ className: 'custom-leaflet-marker', iconSize: undefined, html: div }) });
+    }
+    div.textContent = info.texto;
     div.style.cssText = `white-space:nowrap;font:600 11px var(--ui-fonte-base,sans-serif);color:${HUD_COR.texto};background:${HUD_COR.superficie};` +
       `border:1px solid ${HUD_COR.borda};padding:1px 6px;border-radius:4px;transform:translate(14px,14px)`;
     return L.marker(pos, {
@@ -392,9 +458,35 @@ export class ControleOffset {
 
   // ---- HUD ----
 
+  /** O que a barra mostra agora (modo, distância, opções, passo). Inativo com a ferramenta desligada. */
+  public get estado(): EstadoOffset {
+    if (!this.ativa) return ESTADO_OFFSET_INATIVO;
+    return {
+      ativo: true,
+      modo: this.modo,
+      distanciaM: this.distancia,
+      apagarOrigem: this.apagarOrigem,
+      multiplo: this.multiplo,
+      temObjeto: !!this.escolhida,
+      dica: !this.escolhida
+        ? 'Clique no objeto a deslocar'
+        : this.modo === 'distancia' ? 'Clique do lado desejado' : 'Clique no ponto por onde o offset passa',
+      rotulo: this.rotuloInfo
+    };
+  }
+
+  /** Acopla a barra conforme `dep.hud`: padrão do kit, nenhuma ou a UI do consumidor. */
   private montarHud(): void {
     const mapa = this.map;
     if (!mapa) return;
+    this.hudAcoplado?.remover();
+    const acoplado = acoplarHud(this.dep.hud, this, mapa.getContainer(), () => this.criarHudPadrao(), (el) => { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
+    this.hudAcoplado = acoplado;
+    this.hud = acoplado.padrao;
+    this.atualizarHud();
+  }
+
+  private criarHudPadrao(): HTMLElement {
     const hud = document.createElement('div');
     hud.id = ID_HUD_OFFSET;
     hud.setAttribute('role', 'toolbar');
@@ -471,12 +563,12 @@ export class ControleOffset {
     );
     L.DomEvent.disableClickPropagation(hud);
     L.DomEvent.disableScrollPropagation(hud);
-    mapa.getContainer().appendChild(hud);
     this.hud = hud;
-    this.atualizarHud();
+    return hud;
   }
 
   private atualizarHud(): void {
+    if (this.dep.aoEstado && this.ativa) chamarSeguro(this.dep.aoEstado, this.estado);
     const hud = this.hud;
     if (!hud) return;
     const marcar = (id: string, ligado: boolean): void => {
@@ -502,7 +594,8 @@ export class ControleOffset {
     }
   }
 
-  private avisar(texto: string): void {
+  public avisar(texto: string): void {
+    chamarSeguro(this.dep.aoAviso, texto);
     const el = this.hud?.querySelector('[data-campo="aviso"]');
     if (!el) return;
     el.textContent = texto;

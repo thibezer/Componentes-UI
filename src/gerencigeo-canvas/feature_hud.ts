@@ -61,6 +61,67 @@ export function aplicarMargensHud(conteiner: HTMLElement, margens: Partial<Marge
   }
 }
 
+/**
+ * Como o controle (editor de vértices, desenho, offset) mostra a barra de ferramentas dele:
+ * - `'padrao'` (ou omitido): a barra pronta do kit;
+ * - `'nenhum'`: nenhuma barra (a lógica segue igual; a UI é de quem consome, via métodos públicos e `aoEstado`);
+ * - função: recebe o controle e devolve o elemento da UI própria (`null`/nada = sem barra). Se o elemento ainda não
+ *   está no DOM, o kit o põe no contêiner do mapa e o remove ao encerrar; se já está em outro lugar, é de quem o criou.
+ */
+export type OpcaoHud<C> = 'padrao' | 'nenhum' | ((controle: C) => HTMLElement | null | undefined | void);
+
+/** Barra acoplada a um controle: `padrao` é a barra do kit (para as atualizações de texto/botões), `remover` desfaz o que o kit fez. */
+export interface HudAcoplado {
+  padrao: HTMLElement | null;
+  remover(): void;
+}
+
+const SEM_HUD: HudAcoplado = { padrao: null, remover: () => undefined };
+
+/**
+ * Resolve a opção de HUD: monta a barra padrão (`criarPadrao`) ou aciona a função do consumidor. Nunca lança: se a
+ * função do consumidor falhar, cai na barra padrão.
+ */
+export function acoplarHud<C>(
+  opcao: OpcaoHud<C> | undefined,
+  controle: C,
+  conteiner: HTMLElement,
+  criarPadrao: () => HTMLElement,
+  /** Impede que a UI do consumidor inicie pan/seleção no mapa (o Leaflet decide como; sem `stopPropagation` de `click`, que quebraria delegação de eventos como a do React). */
+  isolar?: (el: HTMLElement) => void
+): HudAcoplado {
+  if (opcao === 'nenhum') return SEM_HUD;
+  if (typeof opcao === 'function') {
+    let el: HTMLElement | null | undefined | void;
+    let falhou = false;
+    try {
+      el = opcao(controle);
+    } catch {
+      falhou = true;
+    }
+    if (!falhou) {
+      if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return SEM_HUD;
+      if (el.parentNode) return SEM_HUD;
+      chamarSeguro(isolar, el);
+      conteiner.appendChild(el);
+      return { padrao: null, remover: () => el.remove() };
+    }
+  }
+  const padrao = criarPadrao();
+  conteiner.appendChild(padrao);
+  return { padrao, remover: () => padrao.remove() };
+}
+
+/** Chama um callback do consumidor sem deixar a exceção dele derrubar o controle. */
+export function chamarSeguro<A extends unknown[]>(fn: ((...args: A) => unknown) | undefined, ...args: A): void {
+  if (!fn) return;
+  try {
+    fn(...args);
+  } catch {
+    /* o callback é do consumidor; a edição segue */
+  }
+}
+
 /*
  * Visual dos HUDs (barra de edição e painel do nó): superfície escura, borda fina, botões "fantasmas" (sem borda até o hover).
  * Cada cor vem de uma custom property `--cad-hud-*` no host, com padrão neutro; o app só mapeia as suas.

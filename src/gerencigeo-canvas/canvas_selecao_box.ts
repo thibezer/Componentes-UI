@@ -13,6 +13,21 @@ export const CAD_INTERACTIVE_PANES = [
   'pane-homologados-pontos'
 ];
 
+/** A caixa de seleção em andamento (px, relativos ao contêiner do mapa), para o app desenhar a sua. */
+export interface EstadoCaixaSelecao {
+  ativa: boolean;
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+  /** Esquerda → direita = `window` (só o que está dentro); direita → esquerda = `crossing` (basta tocar). */
+  modo: 'window' | 'crossing';
+  /** Ctrl/Cmd subtrai, Shift soma, sem tecla substitui. */
+  operacao: 'adicionar' | 'subtrair' | 'substituir';
+}
+
+const CAIXA_INATIVA: EstadoCaixaSelecao = Object.freeze({ ativa: false, x: 0, y: 0, largura: 0, altura: 0, modo: 'window', operacao: 'substituir' });
+
 export class CanvasSelecaoBox {
   private map: L.Map;
   private mapContainer: HTMLElement;
@@ -27,6 +42,19 @@ export class CanvasSelecaoBox {
     this.mapContainer = mapContainer;
     this.ctx = ctx;
     this.criarDivSelecao();
+  }
+
+  /** `ctx.caixaSelecao: 'nenhum'` = o kit não desenha a caixa (o app desenha, lendo `ctx.aoCaixaSelecao`). */
+  private get desenhaCaixa(): boolean {
+    return this.ctx.caixaSelecao !== 'nenhum';
+  }
+
+  private avisarCaixa(estado: EstadoCaixaSelecao): void {
+    try { this.ctx.aoCaixaSelecao?.(estado); } catch { /* callback do consumidor */ }
+  }
+
+  private operacaoDe(e: MouseEvent): EstadoCaixaSelecao['operacao'] {
+    return e.shiftKey ? 'adicionar' : (e.ctrlKey || e.metaKey) ? 'subtrair' : 'substituir';
   }
 
   private criarDivSelecao(): void {
@@ -62,7 +90,8 @@ export class CanvasSelecaoBox {
     this.selectStartPos = { x: localX, y: localY };
     this.selectStartPoint = this.map.mouseEventToContainerPoint(e);
 
-    if (this.selectionDiv) {
+    this.avisarCaixa({ ativa: true, x: localX, y: localY, largura: 0, altura: 0, modo: 'window', operacao: this.operacaoDe(e) });
+    if (this.selectionDiv && this.desenhaCaixa) {
       this.selectionDiv.style.left = `${localX}px`;
       this.selectionDiv.style.top = `${localY}px`;
       this.selectionDiv.style.width = '0px';
@@ -84,6 +113,11 @@ export class CanvasSelecaoBox {
     const height = Math.abs(currentY - this.selectStartPos.y);
     const left = Math.min(currentX, this.selectStartPos.x);
     const top = Math.min(currentY, this.selectStartPos.y);
+    this.avisarCaixa({
+      ativa: true, x: Math.round(left), y: Math.round(top), largura: Math.round(width), altura: Math.round(height),
+      modo: currentX >= this.selectStartPos.x ? 'window' : 'crossing', operacao: this.operacaoDe(e)
+    });
+    if (!this.desenhaCaixa) return;
 
     this.selectionDiv.style.left = `${Math.round(left)}px`;
     this.selectionDiv.style.top = `${Math.round(top)}px`;
@@ -110,6 +144,7 @@ export class CanvasSelecaoBox {
   public finalizarSelecao(e: MouseEvent, onNotificar: () => void, onLimpar: () => void): boolean {
     if (!this.isSelecting) return false;
     this.isSelecting = false;
+    this.avisarCaixa(CAIXA_INATIVA);
 
     if (this.selectionDiv) {
       this.selectionDiv.style.display = 'none';
@@ -223,6 +258,7 @@ export class CanvasSelecaoBox {
   public cancelarSelecao(): void {
     if (this.isSelecting) {
       this.isSelecting = false;
+      this.avisarCaixa(CAIXA_INATIVA);
       if (this.selectionDiv) {
         this.selectionDiv.style.display = 'none';
       }

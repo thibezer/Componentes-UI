@@ -4,6 +4,15 @@
  */
 import type { LayerStyleDef } from '../../gerencigeo-canvas/types';
 import type { MotivoRecusaEdicao } from '../../gerencigeo-canvas/feature_edicao_ops';
+import type { OpcaoHud } from '../../gerencigeo-canvas/feature_hud';
+import type { OpcaoVisual } from '../../gerencigeo-canvas/feature_visuais';
+import type { InfoAlcaEditor } from '../../gerencigeo-canvas/feature_editor_vertices';
+import type { InfoRotuloOffset } from '../../gerencigeo-canvas/feature_offset_controle';
+import type { DetalheEscala } from '../../gerencigeo-canvas/alca_escala';
+import type { UsuarioRemoto } from '../../gerencigeo-canvas/feature_cursores';
+import type { EditorVertices } from '../../gerencigeo-canvas/feature_editor_vertices';
+import type { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
+import type { ControleOffset } from '../../gerencigeo-canvas/feature_offset_controle';
 
 export const TIPO_CAMADA_FEICOES = 'feicoes';
 
@@ -52,6 +61,30 @@ export interface ResultadoFeicoes {
 export interface OpcoesPopup {
   /** A ação "copiar" grava as coordenadas na área de transferência (padrão `true`); `cad-feicao-acao` sai de qualquer jeito. */
   copiarParaAreaDeTransferencia?: boolean;
+}
+
+/** Barra de cada ferramenta do canvas: `'padrao'` (a do kit), `'nenhum'` ou função que devolve a UI própria. */
+export interface HudsCad {
+  edicao?: OpcaoHud<EditorVertices>;
+  desenho?: OpcaoHud<ControleDesenho>;
+  offset?: OpcaoHud<ControleOffset>;
+}
+
+/**
+ * Desenho dos elementos visuais do canvas. Cada um: `'padrao'` (o do kit), `'nenhum'` (o app desenha o seu, lendo estado e
+ * eventos) ou uma função que devolve o elemento do app (`null` = o padrão daquele item).
+ */
+export interface VisuaisCad {
+  /** Alças da edição de vértices (nós, pontos médios, alças de curva). */
+  alcasEdicao?: OpcaoVisual<InfoAlcaEditor>;
+  /** Rótulo de distância que acompanha o cursor no offset. */
+  rotuloOffset?: OpcaoVisual<InfoRotuloOffset>;
+  /** Alça de escala (`estilo.alcaEscala`) das feições selecionadas. */
+  alcaEscala?: OpcaoVisual<DetalheEscala>;
+  /** Cursores de outros operadores. */
+  cursoresRemotos?: OpcaoVisual<UsuarioRemoto>;
+  /** Caixa de seleção por arraste (só `'padrao'` ou `'nenhum'`; o estado sai em `cad-caixa-selecao`). */
+  caixaSelecao?: 'padrao' | 'nenhum';
 }
 
 export interface ResultadoFerramenta {
