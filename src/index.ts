@@ -23,6 +23,7 @@ export * from './components/ui-avatar';
 export * from './components/ui-segmented';
 export * from './components/ui-calendario';
 export * from './components/ui-linha';
+export * from './components/ui-animar';
 
 // 4. Camada 3: Contêineres, Overlays e Feedback
 export * from './components/ui-card';
@@ -122,6 +123,7 @@ import type { UIAvatar } from './components/ui-avatar';
 import type { UISegmented, UISegmento } from './components/ui-segmented';
 import type { UICalendario } from './components/ui-calendario';
 import type { UILinha } from './components/ui-linha';
+import type { UIAnimar } from './components/ui-animar';
 import type { UICard } from './components/ui-card';
 import type { UIModal, UIDialog } from './components/ui-modal';
 import type { UIPaineis } from './components/ui-paineis';
@@ -168,6 +170,7 @@ declare global {
     'ui-segmento': UISegmento;
     'ui-calendario': UICalendario;
     'ui-linha': UILinha;
+    'ui-animar': UIAnimar;
     'ui-card': UICard;
     'ui-modal': UIModal;
     'ui-paineis': UIPaineis;

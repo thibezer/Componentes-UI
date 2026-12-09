@@ -187,7 +187,7 @@ export class UIToast extends UIAlerta {
       container.style.width = 'calc(100vw - 32px)';
       container.style.pointerEvents = 'none';
       container.style.boxSizing = 'border-box';
-      container.style.transition = 'all 0.2s ease';
+      container.style.transition = 'all var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, ease)';
 
       const topSafe = 'calc(20px + env(safe-area-inset-top, 0px))';
       const bottomSafe = 'calc(20px + env(safe-area-inset-bottom, 0px))';

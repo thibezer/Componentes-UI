@@ -61,7 +61,7 @@
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
   display: flex;
   flex-direction: column;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+  transition: transform var(--ui-mov-duracao-normal, 0.25s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)), opacity var(--ui-mov-duracao-normal, 0.25s) var(--ui-mov-easing-padrao, ease);
   overflow: hidden;
 }
 
@@ -101,7 +101,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s);
 }
 
 .layer-panel-close:hover {
@@ -145,7 +145,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  transition: background 0.15s ease;
+  transition: background var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .layer-item:last-child {
@@ -189,7 +189,7 @@
   align-items: center;
   justify-content: center;
   position: relative;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   flex-shrink: 0;
   margin: 0;
 }
@@ -229,7 +229,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s);
 }
 
 .btn-layer-action:hover {
@@ -272,7 +272,7 @@
   color: color-mix(in srgb, var(--_texto) 70%, transparent);
   cursor: pointer;
   border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 10%, transparent)));
-  transition: all 0.15s;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s);
   line-height: 1.2;
 }
 
@@ -322,7 +322,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s);
 }
 
 .cad-btn-tool:hover {
@@ -353,7 +353,7 @@
 }
 
 .custom-leaflet-marker .cad-pt svg {
-  transition: transform 0.12s ease-out;
+  transition: transform var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-entrada, ease-out);
 }
 
 .custom-leaflet-marker:hover .cad-pt svg {
@@ -381,7 +381,7 @@
 .leaflet-popup-close-button {
   color: color-mix(in srgb, var(--_texto) 60%, transparent) !important;
   padding: 6px !important;
-  transition: color 0.15s ease;
+  transition: color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .leaflet-popup-close-button:hover {
@@ -421,7 +421,7 @@
   padding: 4px 9px;
   border-radius: var(--ui-raio-borda, 6px);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   border: 1px solid transparent;
   outline: none;
   line-height: 1.25;
@@ -608,7 +608,7 @@
   color: var(--_texto);
   cursor: pointer;
   line-height: 1.2;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   user-select: none;
 }
 
@@ -712,7 +712,7 @@
   align-items: center;
   gap: 8px;
   padding: 3px 8px;
-  transition: bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1), left 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: bottom var(--ui-mov-duracao-normal, 0.25s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)), left var(--ui-mov-duracao-normal, 0.25s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1));
   background: color-mix(in srgb, var(--ui-cad-superficie, var(--ui-cor-superficie, #0a120e)) 88%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);

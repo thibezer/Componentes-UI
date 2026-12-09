@@ -50,7 +50,7 @@
   max-width: var(--ui-prop-largura-colapsada, 32px) !important;
   height: 100% !important;
   cursor: pointer;
-  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: width var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, cubic-bezier(0.4, 0, 0.2, 1));
 }
 
 :host([colapsado]) .ui-prop__header,
@@ -100,7 +100,7 @@
   color: var(--ui-cor-texto, #e1e1e6);
   cursor: pointer;
   padding: 0;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   flex-shrink: 0;
 }
 
@@ -276,7 +276,7 @@
   border-radius: 2px;
   color: var(--ui-cor-texto-secundario, #888899);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   padding: 0;
 }
 
@@ -330,7 +330,7 @@
   border-radius: var(--ui-raio-sm, 4px);
   padding: 6px 8px;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__tipo-revit-card:hover {
@@ -390,7 +390,7 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 :host([densidade="compacta"]) .ui-prop__btn-editar-tipo {
@@ -441,7 +441,7 @@
   color: var(--ui-cor-texto-secundario, #888899);
   cursor: pointer;
   padding: 0;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 :host([densidade="compacta"]) .ui-prop__btn-autocad {
@@ -582,7 +582,7 @@
   font-size: 10.5px;
   color: var(--ui-cor-texto, #ffffff);
   border-top: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.05));
-  transition: background-color 0.15s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   box-sizing: border-box;
 }
 
@@ -624,7 +624,7 @@
   width: 12px;
   height: 12px;
   color: var(--ui-cor-texto-secundario, #888899);
-  transition: transform 0.15s ease;
+  transition: transform var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__categoria--aberta .ui-prop__categoria-seta {
@@ -657,7 +657,7 @@
   box-sizing: border-box;
   position: relative;
   z-index: 1;
-  transition: background-color 0.1s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__linha:hover {
@@ -713,7 +713,7 @@
 .ui-prop__col-rotulo--scrub {
   cursor: ew-resize;
   user-select: none;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__col-rotulo--scrub:hover {
@@ -758,7 +758,7 @@
   width: 2px;
   background: transparent;
   pointer-events: none;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), box-shadow var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__splitter:hover::after,
@@ -790,7 +790,7 @@
   overflow: hidden;
   box-sizing: border-box;
   position: relative;
-  transition: background-color 0.1s ease, box-shadow 0.1s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease), box-shadow var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease);
 }
 
 /* Foco integrado na célula inteira: preenche 100% da área sem criar caixa dentro de outra */
@@ -817,7 +817,7 @@
   padding: 0 8px;
   outline: none;
   box-sizing: border-box;
-  transition: background-color 0.1s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__editor-input:hover {
@@ -858,7 +858,7 @@
   border: none;
   border-radius: 0;
   background: var(--_chevron) right 6px center / 8px 5px no-repeat, transparent;
-  transition: background-color 0.1s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__editor-cor-container:hover {
@@ -992,7 +992,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__checkbox-custom--marcado {
@@ -1021,7 +1021,7 @@
   cursor: pointer;
   white-space: nowrap;
   text-align: left;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   box-sizing: border-box;
 }
 
@@ -1112,7 +1112,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__btn-aplicar:disabled {
@@ -1130,7 +1130,7 @@
   border-radius: 3px;
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__btn-desfazer:hover:not(:disabled) {
@@ -1278,7 +1278,7 @@ ui-lista-flutuante.ui-prop__editor--misto::part(valor) {
 
 /* Expressão inválida: o campo volta ao valor e pisca em vermelho */
 .ui-prop__editor-input--invalido {
-  animation: ui-prop-invalido 0.6s ease;
+  animation: ui-prop-invalido 0.6s var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-prop__col-valor:has(.ui-prop__editor-input--invalido) {

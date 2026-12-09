@@ -68,6 +68,7 @@ export default defineConfig({
         'mapa': './src/mapa.ts',
         'canvas': './src/canvas.ts',
         'motor': './src/motor.ts',
+        'animacao': './src/animacao.ts',
         'prancha': './src/prancha.ts',
         'prancha-nucleo': './src/prancha-nucleo.ts',
         'blocos': './src/blocos.ts',

@@ -32,7 +32,7 @@
   font-family: var(--ui-fonte-base, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
   font-size: 12px;
   user-select: none;
-  animation: ui-seletor-cor-entrada 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: ui-seletor-cor-entrada var(--ui-mov-duracao-normal, 0.18s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 :host([hidden]) {
@@ -117,7 +117,7 @@ button {
   color: var(--_t2);
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .fechar:hover {
@@ -150,7 +150,7 @@ button {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .aba:hover {
@@ -230,7 +230,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.12s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .previa-cor--sem-cor {
@@ -254,7 +254,7 @@ button {
   background-color: var(--traco-cor, #ffffff);
   border-radius: 999px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  transition: height 0.12s ease, background-color 0.12s ease;
+  transition: height var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease), background-color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .previa-linha-traco--sem-cor {
@@ -317,7 +317,7 @@ button {
   letter-spacing: 0.5px;
   text-transform: uppercase;
   user-select: text;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), box-shadow var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .hex input::placeholder {
@@ -348,7 +348,7 @@ button {
   border-radius: 6px;
   color: var(--_t2);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), transform var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease);
 }
 
 .nativo:hover,
@@ -405,7 +405,7 @@ button {
   background: var(--_campo);
   border: 1px solid var(--_linha);
   border-radius: 6px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), box-shadow var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ajuste-campo:hover {
@@ -478,7 +478,7 @@ button {
   border: 1px solid var(--_linha);
   border-radius: 6px;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), box-shadow var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .sem-cor:hover {
@@ -507,7 +507,7 @@ button {
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .botao-concluir {

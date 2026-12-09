@@ -20,7 +20,7 @@
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease), border-color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease), color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-ferr-btn:hover:not(:disabled) {
@@ -227,7 +227,7 @@
   box-shadow: var(--ui-sombra-md, 0 4px 12px rgba(0, 0, 0, 0.35));
   opacity: 0;
   transform: translateY(-2px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  transition: opacity var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease), transform var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-ferr-tooltip--visivel {

@@ -74,9 +74,9 @@
   border-radius: calc(var(--ui-raio-borda, 8px) - 2px);
   box-shadow: var(--ui-sombra-sm, 0 2px 8px rgba(0, 0, 0, 0.4));
   pointer-events: none;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), 
-              width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.15s ease;
+  transition: transform var(--ui-mov-duracao-normal, 0.22s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)), 
+              width var(--ui-mov-duracao-normal, 0.22s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)),
+              opacity var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   z-index: 1;
   opacity: 0;
 }
@@ -98,7 +98,7 @@
   border-radius: calc(var(--ui-raio-borda, 8px) - 2px);
   line-height: var(--ui-altura-linha-compacta, 1.2);
   white-space: nowrap;
-  transition: color 0.15s ease;
+  transition: color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   box-sizing: border-box;
   /* 2px = borda do contêiner; o item preenche exatamente o que sobra da altura do controle */
   height: calc(var(--_altura) - 2px - 2 * var(--_moldura));

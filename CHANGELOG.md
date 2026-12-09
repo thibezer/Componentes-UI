@@ -1,5 +1,18 @@
 # Changelog
 
+## Não publicado (rumo à 3.0.0) — sistema de animação
+
+### Tokens e núcleo de movimento
+
+- Tokens `--ui-mov-*` (`src/tokens/motion.css`): durações (`rapida`, `normal`, `lenta`, `enfase`), easings, distâncias e intervalo de cascata. `prefers-reduced-motion` zera as durações; `data-ui-movimento="reduzido|pleno"` força o modo num trecho.
+- Núcleo `core/animacao` (Web Animations API, seguro para SSR) e entrypoint `@thibezer/ui-components-kit/animacao`: `animar(el, preset, opts)`, `escalonar`, `sequencia`, `paralelo`, `cancelarAnimacao`, `registrarPreset`. Presets: `fade`, `slide-*`, `escala`, `colapsar`, `expandir`, `tremer`, `pulsar` e variantes `-sair`.
+- CSS puro (`src/tokens/motion-anim.css`): `data-ui-anim="fade|slide-*|escala|tremer|pulsar|*-sair"`, ajustes `data-ui-anim-duracao|easing|distancia` e cascata com `data-ui-anim-escalonar` no pai.
+- `<ui-animar>` (L3): `preset`, `duracao`, `easing`, `atraso`, `distancia`, `gatilho` (`carga|visivel|manual`), `escalonar`; métodos `reproduzir()`, `cancelar()`, `reiniciar()`; evento `ui-animar-fim`.
+- Migração: todos os `transition`/`animation` finitos dos componentes (29 CSS + o toast) usam `--ui-mov-*` com o valor antigo como fallback. Durações viraram `rapida` (150ms), `normal` (200ms), `lenta` (350ms) e `enfase` (500ms); easings viraram `padrao`, `entrada`, `saida`, `expressivo` (o `cubic-bezier(0.16, 1, 0.3, 1)` dos painéis), `elastico`. Laços (spinners, shimmer) ficam como estavam.
+- Mudança visível (motivo da 3.0.0): `ease` passou a `cubic-bezier(0.4, 0, 0.2, 1)` e durações de 0.1–0.25s foram agrupadas em 150/200ms. `--camada-transicao` do `ui-camadas` agora vem dos tokens.
+- Docs: `docs/animacao.md`. Playground: `animacao.html` (presets, sequência, cascata, CSS puro, `<ui-animar>`, ritmo global e movimento reduzido).
+- Guarda: `tests/movimento-tokens.test.ts` falha se um componente voltar a usar duração/easing fixo.
+
 ## 2.72.0 — 2026-12-29
 
 > No app: `npm install @thibezer/ui-components-kit@2.72.0` (ou `npm run update:kit`). Inclui também o que estava em 2.68.1 a 2.71.0 e ainda não tinha ido para o npm.

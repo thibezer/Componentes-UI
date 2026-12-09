@@ -86,7 +86,7 @@
   touch-action: none;
   z-index: 20;
   background: linear-gradient(var(--ui-cor-borda, rgba(255, 255, 255, 0.12)), var(--ui-cor-borda, rgba(255, 255, 255, 0.12))) center / 1px 60% no-repeat;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-tabela__resizer:hover,
@@ -208,7 +208,7 @@
 }
 
 .ui-tabela__sort-arrow path {
-  transition: opacity 0.15s ease;
+  transition: opacity var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   opacity: 0.35;
 }
 
@@ -605,7 +605,7 @@
   pointer-events: none;
   opacity: 0;
   z-index: 25;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 :host::before {

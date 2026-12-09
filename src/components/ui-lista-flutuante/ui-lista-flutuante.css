@@ -55,7 +55,7 @@
   box-sizing: border-box;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-lista-flutuante__gatilho:hover:not(:disabled) {
@@ -79,7 +79,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s ease;
+  transition: transform var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, ease);
   color: var(--ui-cor-texto-secundario, #888899);
   flex-shrink: 0;
 }
@@ -184,7 +184,7 @@
   justify-content: center;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.15s, background-color 0.15s;
+  transition: color var(--ui-mov-duracao-rapida, 0.15s), background-color var(--ui-mov-duracao-rapida, 0.15s);
 }
 
 .ui-lista-flutuante__sheet-close:hover {
@@ -206,7 +206,7 @@
   gap: 8px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease), color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
   user-select: none;
 }
 
@@ -278,7 +278,7 @@
     box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.7) !important;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    animation: ui-bottom-sheet-slide 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: ui-bottom-sheet-slide var(--ui-mov-duracao-normal, 0.22s) var(--ui-mov-easing-padrao, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
   .ui-lista-flutuante__sheet-header {
@@ -323,7 +323,7 @@
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.7) !important;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  animation: ui-bottom-sheet-slide 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: ui-bottom-sheet-slide var(--ui-mov-duracao-normal, 0.22s) var(--ui-mov-easing-padrao, cubic-bezier(0.4, 0, 0.2, 1));
 }
 
 :host([bottom-sheet]) .ui-lista-flutuante__sheet-header,

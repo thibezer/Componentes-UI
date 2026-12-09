@@ -21,6 +21,7 @@ import './components/ui-avatar';
 import './components/ui-segmented';
 import './components/ui-calendario';
 import './components/ui-linha';
+import './components/ui-animar';
 
 // 2. Overlays e Feedback
 import './components/ui-card';

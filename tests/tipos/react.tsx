@@ -89,3 +89,7 @@ export const editorPranchaModal = <ui-editor-prancha teclado="modal" />;
 
 // @ts-expect-error modo de teclado fora do conjunto aceito
 export const editorTecladoInvalido = <ui-editor-prancha teclado="invalido" />;
+
+export const animar = (
+  <ui-animar preset="slide-cima" duracao="lenta" gatilho="visivel" escalonar intervalo={60} onui-animar-fim={(e) => e.detail.completa} />
+);

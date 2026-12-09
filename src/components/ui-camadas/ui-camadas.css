@@ -21,7 +21,7 @@
   --camada-linha-altura: 25px;
   --camada-thumb-tamanho: 20px;
   --camada-indent-nivel: var(--ui-espaco-md, 16px);
-  --camada-transicao: 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  --camada-transicao: var(--ui-mov-duracao-rapida, 0.16s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 :host([densidade="compacto"]) {
@@ -83,7 +83,7 @@
   box-shadow: var(--ui-sombra-lg, 0 10px 30px -4px rgba(0, 0, 0, 0.5)), 0 0 0 1px color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 5%, transparent);
   overflow: hidden;
   position: relative;
-  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+  transition: transform var(--ui-mov-duracao-normal, 0.24s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)), opacity var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, ease);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -364,7 +364,7 @@
   padding: 0 4px;
   user-select: none;
   cursor: default;
-  transition: background 0.1s ease;
+  transition: background var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease);
   position: relative;
 }
 
@@ -717,7 +717,7 @@
   border-radius: 50%;
   border: 1.5px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 32%, transparent);
   background: transparent;
-  transition: all 0.12s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-col-target:hover .ui-target-circle {
@@ -762,7 +762,7 @@
   box-shadow:
     inset 3px 0 0 var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A)),
     inset 0 1px 0 color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 5%, transparent);
-  animation: drawerSlideDown 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: drawerSlideDown var(--ui-mov-duracao-normal, 0.16s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1));
   position: relative;
   z-index: 10;
 }
@@ -1011,7 +1011,7 @@
   border: 1px solid color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 35%, transparent);
   box-shadow: var(--ui-sombra-sm, 0 1px 3px rgba(0, 0, 0, 0.5));
   flex-shrink: 0;
-  transition: background-color 0.1s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.1s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-drawer-color-hex {
@@ -1071,7 +1071,7 @@
   border: 2px solid var(--drawer-cor-camada, var(--ui-cor-primaria, #00E08A));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-drawer-slider::-webkit-slider-thumb:hover {
@@ -1632,7 +1632,7 @@
   justify-content: center;
   user-select: none;
   touch-action: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   position: relative;
   z-index: 10;
 }
@@ -1653,7 +1653,7 @@
   height: 3px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 22%, transparent);
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-camadas-resizer-altura:hover .ui-camadas-resizer-grip,

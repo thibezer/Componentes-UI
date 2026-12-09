@@ -26,12 +26,12 @@
   font-size: clamp(11px, 0.85rem, 13px);
   font-weight: 600;
   line-height: var(--ui-altura-linha-compacta, 1.2);
-  transition: background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-              color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-              filter 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
-              box-shadow 0.15s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)),
+              border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)),
+              color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)),
+              filter var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-expressivo, cubic-bezier(0.16, 1, 0.3, 1)),
+              transform var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-elastico, cubic-bezier(0.34, 1.56, 0.64, 1)),
+              box-shadow var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   text-align: center;
   user-select: none;
   touch-action: manipulation;

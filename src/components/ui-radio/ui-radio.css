@@ -37,7 +37,7 @@
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.16));
   border-radius: 50%;
   box-sizing: border-box;
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), box-shadow var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   flex-shrink: 0;
 }
 
@@ -57,7 +57,7 @@
   border-radius: 50%;
   background: var(--ui-degrade-interno, var(--ui-radio-ativo-fundo, var(--ui-fundo-primario, var(--ui-cor-primaria, #00E08A))));
   background-origin: border-box;
-  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
+  transition: transform var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, cubic-bezier(0.4, 0, 0.2, 1)), opacity var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   transform: scale(0);
   opacity: 0;
 }

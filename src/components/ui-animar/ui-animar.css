@@ -1,0 +1,21 @@
+/* <ui-animar>: envolve conteúdo e o anima pelo núcleo `core/animacao`. Visual, sem decoração própria. */
+:host {
+  display: block;
+  min-width: 0;
+}
+:host([inline]) {
+  display: inline-block;
+}
+:host([hidden]) {
+  display: none;
+}
+/* Gatilho "visivel": fica invisível até entrar na tela (sem IntersectionObserver o componente toca na hora) */
+:host([gatilho='visivel']:not([data-animado])) {
+  opacity: 0;
+}
+:host([escalonar][gatilho='visivel']:not([data-animado])) {
+  opacity: 1;
+}
+:host([escalonar][gatilho='visivel']:not([data-animado])) ::slotted(*) {
+  opacity: 0;
+}

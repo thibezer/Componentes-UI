@@ -75,3 +75,9 @@ export const pranchaInvalida: Props<'ui-canvas-prancha'> = { ferramenta: 'pincel
 
 // @ts-expect-error modo de teclado fora do conjunto aceito
 export const editorTecladoInvalido: Props<'ui-editor-prancha'> = { teclado: 'invalido' };
+
+export const animar: Props<'ui-animar'> = {
+  preset: 'escala',
+  gatilho: 'manual',
+  onUiAnimarFim: (e: CustomEvent) => e.detail,
+};

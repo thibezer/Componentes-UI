@@ -305,6 +305,10 @@ Todos os componentes flutuantes consomem tokens de elevação previsíveis (com 
 }
 ```
 
+### 6.1 Movimento e Animações
+Todas as transições do kit usam tokens `--ui-mov-*` (duração, easing, distância), que respeitam `prefers-reduced-motion`. Para animar o seu app: CSS puro (`data-ui-anim="slide-cima"`), código (`animar(el, 'fade')` de `@thibezer/ui-components-kit/animacao`) ou `<ui-animar preset="escala">`. Veja [docs/animacao.md](docs/animacao.md).
+
+
 ### 7. Acessibilidade Nativa de Rótulos
 `<ui-input>` (alias de `<ui-campo-texto>`), `<ui-select>` e `<ui-switch>` geram IDs únicos internamente e associam o rótulo visível ao controle nativo do Shadow DOM — o projeto consumidor não precisa gerenciar IDs:
 ```html

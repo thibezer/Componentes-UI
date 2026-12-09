@@ -134,6 +134,11 @@
       "import": "./dist/canvas.js",
       "require": "./dist/canvas.cjs"
     },
+    "./animacao": {
+      "types": "./dist/animacao.d.ts",
+      "import": "./dist/animacao.js",
+      "require": "./dist/animacao.cjs"
+    },
     "./motor": {
       "types": "./dist/motor.d.ts",
       "import": "./dist/motor.js",

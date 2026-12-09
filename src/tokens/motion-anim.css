@@ -1,0 +1,93 @@
+/* ==========================================
+   Animações declarativas em CSS puro (zero JS): atributo `data-ui-anim`
+   ------------------------------------------
+   <div data-ui-anim="slide-cima" data-ui-anim-duracao="lenta">...</div>
+   Presets: fade, slide-cima|baixo|esquerda|direita, escala, tremer, pulsar e as saídas fade-sair, escala-sair, slide-cima-sair.
+   Ajustes: data-ui-anim-duracao (rapida|normal|lenta|enfase), data-ui-anim-easing (padrao|entrada|saida|expressivo|elastico|linear),
+   data-ui-anim-distancia (pequena|media|grande), data-ui-anim-escalonar no PAI (anima os filhos em cascata, até 12).
+   Valores livres: --ui-anim-duracao, --ui-anim-easing, --ui-anim-atraso, --ui-anim-distancia.
+   Movimento reduzido: tratado aqui e nos tokens (--ui-mov-*).
+   ========================================== */
+
+[data-ui-anim] {
+  animation-duration: var(--ui-anim-duracao, var(--ui-mov-duracao-normal, 200ms));
+  animation-timing-function: var(--ui-anim-easing, var(--ui-mov-easing-entrada, cubic-bezier(0, 0, 0.2, 1)));
+  animation-delay: var(--ui-anim-atraso, 0ms);
+  animation-fill-mode: both;
+  animation-iteration-count: var(--ui-anim-iteracoes, 1);
+}
+
+[data-ui-anim='fade'] { animation-name: ui-anim-fade; }
+[data-ui-anim='slide-cima'] { animation-name: ui-anim-slide-cima; }
+[data-ui-anim='slide-baixo'] { animation-name: ui-anim-slide-baixo; }
+[data-ui-anim='slide-esquerda'] { animation-name: ui-anim-slide-esquerda; }
+[data-ui-anim='slide-direita'] { animation-name: ui-anim-slide-direita; }
+[data-ui-anim='escala'] { animation-name: ui-anim-escala; }
+[data-ui-anim='tremer'] {
+  animation-name: ui-anim-tremer;
+  animation-duration: var(--ui-anim-duracao, var(--ui-mov-duracao-lenta, 350ms));
+  animation-timing-function: var(--ui-anim-easing, linear);
+}
+[data-ui-anim='pulsar'] {
+  animation-name: ui-anim-pulsar;
+  animation-duration: var(--ui-anim-duracao, var(--ui-mov-duracao-lenta, 350ms));
+  animation-timing-function: var(--ui-anim-easing, var(--ui-mov-easing-padrao, cubic-bezier(0.4, 0, 0.2, 1)));
+}
+[data-ui-anim='fade-sair'] { animation-name: ui-anim-fade-sair; }
+[data-ui-anim='escala-sair'] { animation-name: ui-anim-escala-sair; }
+[data-ui-anim='slide-cima-sair'] { animation-name: ui-anim-slide-cima-sair; }
+[data-ui-anim$='-sair'] {
+  animation-duration: var(--ui-anim-duracao, var(--ui-mov-duracao-rapida, 150ms));
+  animation-timing-function: var(--ui-anim-easing, var(--ui-mov-easing-saida, cubic-bezier(0.4, 0, 1, 1)));
+}
+
+[data-ui-anim-duracao='rapida'] { --ui-anim-duracao: var(--ui-mov-duracao-rapida); }
+[data-ui-anim-duracao='normal'] { --ui-anim-duracao: var(--ui-mov-duracao-normal); }
+[data-ui-anim-duracao='lenta'] { --ui-anim-duracao: var(--ui-mov-duracao-lenta); }
+[data-ui-anim-duracao='enfase'] { --ui-anim-duracao: var(--ui-mov-duracao-enfase); }
+[data-ui-anim-easing='padrao'] { --ui-anim-easing: var(--ui-mov-easing-padrao); }
+[data-ui-anim-easing='entrada'] { --ui-anim-easing: var(--ui-mov-easing-entrada); }
+[data-ui-anim-easing='saida'] { --ui-anim-easing: var(--ui-mov-easing-saida); }
+[data-ui-anim-easing='expressivo'] { --ui-anim-easing: var(--ui-mov-easing-expressivo); }
+[data-ui-anim-easing='elastico'] { --ui-anim-easing: var(--ui-mov-easing-elastico); }
+[data-ui-anim-easing='linear'] { --ui-anim-easing: var(--ui-mov-easing-linear); }
+[data-ui-anim-distancia='pequena'] { --ui-anim-distancia: var(--ui-mov-distancia-pequena); }
+[data-ui-anim-distancia='media'] { --ui-anim-distancia: var(--ui-mov-distancia-media); }
+[data-ui-anim-distancia='grande'] { --ui-anim-distancia: var(--ui-mov-distancia-grande); }
+
+/* Cascata: o pai marca, os filhos recebem atrasos crescentes */
+[data-ui-anim-escalonar] > :nth-child(1) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 0); }
+[data-ui-anim-escalonar] > :nth-child(2) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 1); }
+[data-ui-anim-escalonar] > :nth-child(3) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 2); }
+[data-ui-anim-escalonar] > :nth-child(4) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 3); }
+[data-ui-anim-escalonar] > :nth-child(5) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 4); }
+[data-ui-anim-escalonar] > :nth-child(6) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 5); }
+[data-ui-anim-escalonar] > :nth-child(7) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 6); }
+[data-ui-anim-escalonar] > :nth-child(8) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 7); }
+[data-ui-anim-escalonar] > :nth-child(9) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 8); }
+[data-ui-anim-escalonar] > :nth-child(10) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 9); }
+[data-ui-anim-escalonar] > :nth-child(11) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 10); }
+[data-ui-anim-escalonar] > :nth-child(12) { --ui-anim-atraso: calc(var(--ui-mov-intervalo-escalonado, 40ms) * 11); }
+
+@keyframes ui-anim-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-anim-fade-sair { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ui-anim-slide-cima { from { opacity: 0; transform: translateY(var(--ui-anim-distancia, var(--ui-mov-distancia-media, 16px))); } to { opacity: 1; transform: none; } }
+@keyframes ui-anim-slide-baixo { from { opacity: 0; transform: translateY(calc(var(--ui-anim-distancia, var(--ui-mov-distancia-media, 16px)) * -1)); } to { opacity: 1; transform: none; } }
+@keyframes ui-anim-slide-esquerda { from { opacity: 0; transform: translateX(var(--ui-anim-distancia, var(--ui-mov-distancia-media, 16px))); } to { opacity: 1; transform: none; } }
+@keyframes ui-anim-slide-direita { from { opacity: 0; transform: translateX(calc(var(--ui-anim-distancia, var(--ui-mov-distancia-media, 16px)) * -1)); } to { opacity: 1; transform: none; } }
+@keyframes ui-anim-slide-cima-sair { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(calc(var(--ui-anim-distancia, var(--ui-mov-distancia-media, 16px)) * -1)); } }
+@keyframes ui-anim-escala { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+@keyframes ui-anim-escala-sair { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.92); } }
+@keyframes ui-anim-pulsar { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes ui-anim-tremer {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(calc(var(--ui-anim-distancia, var(--ui-mov-distancia-pequena, 8px)) * -0.5)); }
+  75% { transform: translateX(calc(var(--ui-anim-distancia, var(--ui-mov-distancia-pequena, 8px)) * 0.5)); }
+}
+
+/* Movimento reduzido: sem deslocamento nem atraso, mesmo com duração livre */
+@media (prefers-reduced-motion: reduce) {
+  [data-ui-anim]:not([data-ui-movimento='pleno']) { animation-duration: 0.01ms; animation-delay: 0ms; }
+}
+[data-ui-movimento='reduzido'] [data-ui-anim],
+[data-ui-anim][data-ui-movimento='reduzido'] { animation-duration: 0.01ms; animation-delay: 0ms; }

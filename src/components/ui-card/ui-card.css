@@ -33,7 +33,7 @@
   border: var(--_borda) solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--_raio);
   overflow: hidden;
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s ease;
+  transition: transform var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, cubic-bezier(0.4, 0, 0.2, 1)), box-shadow var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, cubic-bezier(0.4, 0, 0.2, 1)), border-color var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, ease);
   color: var(--ui-cor-texto, #e1e1e6);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   /* Tipografia (HIG): peso base regular (sem pesos leves, ilegíveis em texto pequeno) e quebra de palavras longas

@@ -66,7 +66,7 @@
   background: transparent !important;
   border: none !important;
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition: transform var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), filter var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-mapa-svg-pin:hover,

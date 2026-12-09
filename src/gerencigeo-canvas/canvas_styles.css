@@ -66,7 +66,7 @@
   height: 4px;
   background: var(--geo-border-faint);
   cursor: row-resize;
-  transition: background 150ms;
+  transition: background var(--ui-mov-duracao-rapida, 150ms);
 }
 
 .row-splitter:hover {
@@ -77,7 +77,7 @@
   width: 4px;
   background: var(--geo-border-faint);
   cursor: col-resize;
-  transition: background 150ms;
+  transition: background var(--ui-mov-duracao-rapida, 150ms);
   flex-shrink: 0;
   height: 100%;
 }
@@ -107,7 +107,7 @@
   padding: 6px;
   border-radius: var(--ui-raio-sm, 4px);
   color: rgba(255, 255, 255, 0.6);
-  transition: all 0.2s ease;
+  transition: all var(--ui-mov-duracao-normal, 0.2s) var(--ui-mov-easing-padrao, ease);
 }
 
 .unified-toolbar button:hover {
@@ -129,7 +129,7 @@
 }
 
 .custom-leaflet-marker .cad-pt svg {
-  transition: transform 0.12s ease-out;
+  transition: transform var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-entrada, ease-out);
 }
 
 .custom-leaflet-marker:hover .cad-pt svg {
@@ -239,7 +239,7 @@
   color: #ffffff;
   cursor: pointer;
   line-height: 1.2;
-  transition: all 0.15s ease;
+  transition: all var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
   user-select: none;
 }
 

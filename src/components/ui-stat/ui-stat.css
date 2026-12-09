@@ -16,7 +16,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), box-shadow var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 /* Elevações */

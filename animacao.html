@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="escuro" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Playground do sistema de animação</title>
+  <style>
+    body { background: var(--ui-cor-fundo, #0b0b0d); color: var(--ui-cor-texto, #e1e1e6); font-family: 'Inter', system-ui, sans-serif; margin: 0; padding: 20px; max-width: 980px; }
+    h1 { margin: 0 0 4px; font-size: 20px; color: var(--ui-cor-primaria, #00E08A); }
+    h2 { margin: 28px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+    p.dica { margin: 0 0 10px; font-size: 12px; opacity: .65; }
+    code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+    .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    label { font-size: 12px; display: inline-flex; gap: 6px; align-items: center; }
+    select, input[type=range] { background: #1f1f24; color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; padding: 3px 6px; }
+    button { background: #1f1f24; color: inherit; border: 1px solid rgba(255,255,255,.14); padding: 5px 11px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+    button:hover { border-color: var(--ui-cor-primaria, #00E08A); }
+    .palco { min-height: 110px; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(255,255,255,.16); border-radius: 8px; overflow: hidden; }
+    .caixa { width: 150px; padding: 14px; background: var(--ui-cor-primaria, #00E08A); color: #04130c; font-weight: 600; border-radius: 8px; text-align: center; font-size: 13px; }
+    .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .grade .caixa { width: auto; }
+    .lista { display: grid; gap: 6px; }
+    .item { background: #1b1b20; border: 1px solid rgba(255,255,255,.1); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+    .rolagem { height: 160px; overflow: auto; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 10px; }
+    .espaco { height: 220px; display: grid; place-items: center; opacity: .5; font-size: 12px; }
+    #log { font-size: 11px; opacity: .75; max-height: 90px; overflow: auto; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Sistema de animação</h1>
+  <p class="dica">Tokens <code>--ui-mov-*</code> · núcleo <code>animar()</code> · CSS puro <code>data-ui-anim</code> · <code>&lt;ui-animar&gt;</code></p>
+
+  <h2>Controles globais</h2>
+  <div class="linha">
+    <label>Ritmo global
+      <input id="ritmo" type="range" min="0.25" max="3" step="0.25" value="1" /> <span id="ritmo-v">1×</span>
+    </label>
+    <label><input id="reduzido" type="checkbox" /> Movimento reduzido (<code>data-ui-movimento</code>)</label>
+  </div>
+
+  <h2>1. Núcleo por código: <code>animar(el, preset, opts)</code></h2>
+  <div class="linha">
+    <label>Duração <select id="duracao"><option value="">padrão do preset</option><option>rapida</option><option>normal</option><option>lenta</option><option>enfase</option></select></label>
+    <label>Easing <select id="easing"><option value="">padrão do preset</option><option>padrao</option><option>entrada</option><option>saida</option><option>expressivo</option><option>elastico</option><option>linear</option></select></label>
+    <label>Distância <select id="distancia"><option value="">média</option><option>pequena</option><option>media</option><option>grande</option></select></label>
+  </div>
+  <div class="linha" id="botoes-presets"></div>
+  <div class="palco"><div class="caixa" id="alvo">Elemento</div></div>
+
+  <h2>2. Sequência e cascata</h2>
+  <div class="linha">
+    <button id="btn-sequencia">Sequência (fade → escala → tremer)</button>
+    <button id="btn-cascata">Cascata (escalonar)</button>
+  </div>
+  <div class="grade" id="cascata">
+    <div class="caixa">1</div><div class="caixa">2</div><div class="caixa">3</div><div class="caixa">4</div><div class="caixa">5</div><div class="caixa">6</div>
+  </div>
+
+  <h2>3. CSS puro: <code>data-ui-anim</code> (zero JS)</h2>
+  <p class="dica">O botão só troca o atributo para reiniciar. O ajuste é por <code>data-ui-anim-duracao</code>, <code>-easing</code> e <code>-distancia</code>.</p>
+  <div class="linha"><button id="btn-css">Reiniciar</button></div>
+  <div class="grade" id="css-grade">
+    <div class="caixa" data-ui-anim="fade">fade</div>
+    <div class="caixa" data-ui-anim="slide-cima">slide-cima</div>
+    <div class="caixa" data-ui-anim="slide-esquerda" data-ui-anim-duracao="lenta">slide-esquerda · lenta</div>
+    <div class="caixa" data-ui-anim="escala" data-ui-anim-easing="elastico">escala · elástico</div>
+    <div class="caixa" data-ui-anim="pulsar">pulsar</div>
+    <div class="caixa" data-ui-anim="tremer">tremer</div>
+  </div>
+  <p class="dica" style="margin-top:10px">Cascata declarativa (<code>data-ui-anim-escalonar</code> no pai):</p>
+  <div class="lista" id="css-lista" data-ui-anim-escalonar>
+    <div class="item" data-ui-anim="slide-cima">Primeiro</div>
+    <div class="item" data-ui-anim="slide-cima">Segundo</div>
+    <div class="item" data-ui-anim="slide-cima">Terceiro</div>
+    <div class="item" data-ui-anim="slide-cima">Quarto</div>
+  </div>
+
+  <h2>4. Componente <code>&lt;ui-animar&gt;</code></h2>
+  <div class="linha">
+    <button id="btn-ua-manual">Reproduzir (gatilho manual)</button>
+    <button id="btn-ua-reiniciar">Reiniciar “ao ficar visível”</button>
+  </div>
+  <ui-animar id="ua-manual" gatilho="manual" preset="escala" duracao="lenta" style="max-width:260px"><div class="caixa">manual</div></ui-animar>
+  <p class="dica" style="margin-top:12px">Role a caixa abaixo: <code>gatilho="visivel"</code> + <code>escalonar</code>.</p>
+  <div class="rolagem">
+    <div class="espaco">role para baixo ↓</div>
+    <ui-animar id="ua-visivel" gatilho="visivel" escalonar preset="slide-cima" intervalo="80" class="lista">
+      <div class="item">Aparece ao entrar na tela</div><div class="item">Segundo item</div><div class="item">Terceiro item</div><div class="item">Quarto item</div>
+    </ui-animar>
+    <div class="espaco"></div>
+  </div>
+
+  <div id="log"></div>
+  <script type="module" src="./pagina_animacao.ts"></script>
+</body>
+</html>

@@ -16,7 +16,7 @@ const em = (...partes) => norm(path.join(SRC_DIR, ...partes));
 const ATOMICOS_L3 = [
     'ui-botao', 'ui-icone', 'ui-texto', 'ui-badge', 'ui-avatar', 'ui-skeleton', 'ui-stat', 'ui-card',
     'ui-campo-texto', 'ui-area-texto', 'ui-checkbox', 'ui-radio', 'ui-switch', 'ui-segmented', 'ui-calendario', 'ui-alerta', 'ui-tooltip',
-    'ui-modal', 'ui-paineis', 'ui-drawer', 'ui-lista-flutuante', 'ui-cores', 'ui-linha'
+    'ui-modal', 'ui-paineis', 'ui-drawer', 'ui-lista-flutuante', 'ui-cores', 'ui-linha', 'ui-animar'
 ];
 const WORKSTATION_L4 = [
     'ui-canvas-cad', 'ui-camadas', 'ui-tabela-propriedades', 'ui-tabela', 'ui-barra-ferramentas',
@@ -24,7 +24,7 @@ const WORKSTATION_L4 = [
 ];
 const ENTRYPOINTS_L5 = [
     'index', 'register', 'botao', 'camadas', 'canvas', 'tabela', 'forms', 'tools',
-    'campo-texto', 'card', 'cores', 'data', 'feedback', 'mapa', 'modal', 'seletor-mapa-base', 'motor', 'prancha', 'prancha-nucleo', 'blocos', 'editor-bloco'
+    'campo-texto', 'card', 'cores', 'data', 'feedback', 'mapa', 'modal', 'seletor-mapa-base', 'motor', 'animacao', 'prancha', 'prancha-nucleo', 'blocos', 'editor-bloco'
 ];
 
 /**

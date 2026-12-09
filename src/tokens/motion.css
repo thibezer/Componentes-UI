@@ -1,0 +1,47 @@
+/* ==========================================
+   Tokens de Movimento
+   ------------------------------------------
+   Fonte única de duração, easing e distância das animações do kit (CSS e núcleo `core/animacao`).
+   O aplicativo muda o ritmo de tudo sobrescrevendo estas variáveis no :root ou num contêiner.
+
+   Acessibilidade: com `prefers-reduced-motion: reduce` as durações caem para ~0 (o evento de fim ainda dispara).
+   `data-ui-movimento="reduzido"` força o modo reduzido num trecho; `data-ui-movimento="pleno"` ignora a preferência do sistema.
+   ========================================== */
+
+:root {
+  --ui-mov-duracao-rapida: 150ms;
+  --ui-mov-duracao-normal: 200ms;
+  --ui-mov-duracao-lenta: 350ms;
+  --ui-mov-duracao-enfase: 500ms;
+
+  --ui-mov-easing-padrao: cubic-bezier(0.4, 0, 0.2, 1);
+  --ui-mov-easing-entrada: cubic-bezier(0, 0, 0.2, 1);
+  --ui-mov-easing-saida: cubic-bezier(0.4, 0, 1, 1);
+  --ui-mov-easing-expressivo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ui-mov-easing-elastico: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ui-mov-easing-linear: linear;
+
+  --ui-mov-distancia-pequena: 8px;
+  --ui-mov-distancia-media: 16px;
+  --ui-mov-distancia-grande: 32px;
+
+  --ui-mov-intervalo-escalonado: 40ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-ui-movimento='pleno']) {
+    --ui-mov-duracao-rapida: 0.01ms;
+    --ui-mov-duracao-normal: 0.01ms;
+    --ui-mov-duracao-lenta: 0.01ms;
+    --ui-mov-duracao-enfase: 0.01ms;
+    --ui-mov-intervalo-escalonado: 0ms;
+  }
+}
+
+[data-ui-movimento='reduzido'] {
+  --ui-mov-duracao-rapida: 0.01ms;
+  --ui-mov-duracao-normal: 0.01ms;
+  --ui-mov-duracao-lenta: 0.01ms;
+  --ui-mov-duracao-enfase: 0.01ms;
+  --ui-mov-intervalo-escalonado: 0ms;
+}

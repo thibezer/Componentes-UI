@@ -18,6 +18,7 @@ export * from './form-rascunho';
 export * from './form-preenchimento';
 export * from './form-erros';
 export * from './form-atalhos';
+export * from './animacao';
 
 // Inicialização automática das ações declarativas Zero-JS
 import { initZeroJSTriggers } from './zero-js-triggers';
