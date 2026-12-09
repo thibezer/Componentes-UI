@@ -4,7 +4,7 @@
  * Nunca lança.
  */
 import type { EstiloFeicao, Feicao, GeometriaFeicao } from '../feature_types';
-import { sanearParametros } from './esquema';
+import { sanearParametros, valoresDeEntrada } from './esquema';
 import { assinaturaGeometria, hashDe } from './hash';
 import { avaliarBloco } from './avaliar';
 import { ehMestre, escreverMarcas, lerMarcasDeBloco, PAPEL_MESTRE, sanearXf } from './marcas';
@@ -41,9 +41,12 @@ export interface OpcoesRegerar extends OpcoesAvaliacao {
 
 const erro = (motivo: ErroBloco['motivo'], detalhe: string): ErroBloco => ({ ok: false, motivo, detalhe });
 
-/** Assinatura do que determina os membros: geometria do mestre, parâmetros saneados, versão e transformação. */
+/**
+ * Assinatura do que determina os membros: geometria do mestre, parâmetros saneados, versão e transformação. Os parâmetros
+ * calculados por fórmula ficam de fora: derivam dos demais, da guia e da definição.
+ */
 export function assinaturaDoBloco(def: DefinicaoBloco, guia: GeometriaFeicao, valores: ValoresParametros, xf?: TransformacaoInstancia): string {
-  return hashDe({ g: assinaturaGeometria(guia), v: valores, ver: def.versao, xf: sanearXf(xf) ?? null });
+  return hashDe({ g: assinaturaGeometria(guia), v: valoresDeEntrada(def, valores), ver: def.versao, xf: sanearXf(xf) ?? null });
 }
 
 /** O mestre mudou desde a última geração (ou nunca foi gerado pelo kit)? Renomear, recolorir, bloquear e trocar de camada não contam. */

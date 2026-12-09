@@ -12,7 +12,7 @@ export const PREFIXO_PARAMETRO_BLOCO = 'bloco.param.';
 export interface ItemInspetorBloco {
   id: string;
   rotulo: string;
-  tipo: 'numero' | 'selecao' | 'booleano';
+  tipo: 'numero' | 'selecao' | 'booleano' | 'texto';
   valor: ValorParametro;
   unidade?: string;
   min?: number;
@@ -44,6 +44,8 @@ function itemDe(p: ParametroBloco, valor: ValorParametro, def: DefinicaoBloco): 
       return { ...base, tipo: 'selecao', opcoes: p.estados.map((e) => ({ id: e, rotulo: e })) };
     case 'consulta':
       return { ...base, tipo: 'selecao', opcoes: (def.tabela ?? []).map((l) => ({ id: l.id, rotulo: l.rotulo ?? l.id })) };
+    case 'texto':
+      return { ...base, tipo: 'texto' };
   }
 }
 

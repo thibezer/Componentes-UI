@@ -1,7 +1,9 @@
 /* Blocos paramétricos (L2, puro): definição, avaliação, reconciliação e grupos. Veja docs/blocos-compostos.md. */
 export * from './tipos';
 export { LIMITES_DEFINICAO, validarDefinicao, validarGeometriaLocal, sanearParametros, type ParametrosSaneados } from './esquema';
-export { avaliarExpr, substituirVariaveis, NOMES_RESERVADOS } from './formula';
+export { avaliarExpr, substituirVariaveis, interpolarTexto, marcadoresDoTexto, NOMES_RESERVADOS } from './formula';
+export { variaveisDaGuia, VARIAVEIS_DA_GUIA } from './medidas';
+export { faixaDeLinha } from './corredor';
 export { canonico, hashDe, assinaturaGeometria } from './hash';
 export {
   PAPEL_MESTRE, lerMarcasDeBloco, escreverMarcas, semMarcasDeBloco, ehMestre, sanearValores, sanearXf, type MarcasParaEscrever

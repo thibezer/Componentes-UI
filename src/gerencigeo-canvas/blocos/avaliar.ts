@@ -9,11 +9,14 @@ import { ESPACO_GEOGRAFICO } from '../espaco/espaco_geografico';
 import type { Espaco } from '../espaco/espaco_tipos';
 import { aplicar, aplicarVetor, compor, emTornoDe, escala, espelhamento, rotacao, translacao, type Matriz2D } from '../espaco/espaco_matriz';
 import { dividirPoligonoComLinha, offsetParalelo } from '../feature_algoritmos';
+import { faixaDeLinha } from './corredor';
 import { sanearParametros } from './esquema';
-import { avaliarExpr } from './formula';
+import { avaliarExpr, interpolarTexto } from './formula';
+import { variaveisDaGuia } from './medidas';
 import { fatorDaMatriz, localParaMapa, mapaParaLocal, mapearGeometria, matrizDaInstancia, rotacaoDaInstancia } from './transformacao';
 import type {
-  AcaoBloco, DefinicaoBloco, ElementoBloco, EntradaAvaliacao, Expr, MembroGerado, MotivoErroBloco, OpcoesAvaliacao, ResultadoAvaliacao
+  AcaoBloco, DefinicaoBloco, ElementoBloco, EntradaAvaliacao, Expr, MembroGerado, MotivoErroBloco, OpcoesAvaliacao, ResultadoAvaliacao,
+  ValorParametro
 } from './tipos';
 
 export const MAX_MEMBROS_PADRAO = 5000;
@@ -379,6 +382,32 @@ function acaoDividir(x: Execucao, a: Extract<AcaoBloco, { tipo: 'dividir' }>): v
   x.itens.set(a.gera, novos);
 }
 
+function acaoCorredor(x: Execucao, a: Extract<AcaoBloco, { tipo: 'corredor' }>): void {
+  const largura = x.expr(a.largura, null, 'corredor.largura');
+  if (largura === null || !(largura > 0)) {
+    x.avisos.push('corredor: a largura precisa ser maior que zero, ignorei a ação');
+    return;
+  }
+  const deslocamento = x.expr(a.deslocamento, 0, 'corredor.deslocamento') ?? 0;
+  const limite = x.expr(a.limiteMitra, 4, 'corredor.limiteMitra') ?? 4;
+  const fontes = fontesDe(x, a.de);
+  const novos: Item[] = [];
+  for (const f of fontes) {
+    x.checar();
+    if (f.geo.tipo !== 'LineString') {
+      x.avisos.push('corredor: só linhas geram corredor');
+      continue;
+    }
+    const anel = faixaDeLinha(f.geo.coordenadas, deslocamento, largura, limite);
+    if (!anel) {
+      x.avisos.push('corredor: não foi possível gerar a faixa (linha degenerada ou sem área)');
+      continue;
+    }
+    novos.push({ chave: fontes.length === 1 ? '1' : f.chave, geo: { tipo: 'Polygon', aneis: [anel] } });
+  }
+  x.itens.set(a.gera, novos);
+}
+
 const EXECUTORES: { [K in AcaoBloco['tipo']]: (x: Execucao, a: Extract<AcaoBloco, { tipo: K }>) => void } = {
   mover: acaoMover,
   escalar: acaoEscalar,
@@ -386,8 +415,22 @@ const EXECUTORES: { [K in AcaoBloco['tipo']]: (x: Execucao, a: Extract<AcaoBloco
   inverter: acaoInverter,
   matriz: acaoMatriz,
   'deslocar-paralelo': acaoDeslocar,
-  dividir: acaoDividir
+  dividir: acaoDividir,
+  corredor: acaoCorredor
 };
+
+/** Cópia de `v` com os textos interpolados (objetos e listas aninhados, até 6 níveis). */
+function interpolarProfundo(v: unknown, valorDe: (nome: string) => ValorParametro | undefined, nivel: number): unknown {
+  if (typeof v === 'string') return interpolarTexto(v, valorDe);
+  if (nivel >= 6) return v;
+  if (Array.isArray(v)) return v.map((x) => interpolarProfundo(x, valorDe, nivel + 1));
+  if (v && typeof v === 'object') {
+    const saida: Record<string, unknown> = {};
+    for (const k of Object.keys(v)) saida[k] = interpolarProfundo((v as Record<string, unknown>)[k], valorDe, nivel + 1);
+    return saida;
+  }
+  return v;
+}
 
 function visivel(def: DefinicaoBloco, el: ElementoBloco, valores: Record<string, unknown>): boolean {
   if (!el.estado) return true;
@@ -415,8 +458,12 @@ function avaliar(def: DefinicaoBloco, entrada: EntradaAvaliacao, opcoes: OpcoesA
   const maxMembros = fin(opcoes.maxMembros) && opcoes.maxMembros >= 1 ? Math.min(100000, Math.floor(opcoes.maxMembros)) : MAX_MEMBROS_PADRAO;
   const prazoMs = fin(opcoes.prazoMs) && opcoes.prazoMs > 0 ? opcoes.prazoMs : PRAZO_MS_PADRAO;
   const origem = vertices(guia)[0];
-  const { valores, numeros, avisos: avisosParametros } = sanearParametros(def, entrada.parametros);
-  const x = new Execucao(def, espaco, origem, numeros, mapaParaLocal(guia, origem, espaco), entrada.xf, maxMembros, prazoMs, opcoes.agora ?? Date.now);
+  const guiaLocal = mapaParaLocal(guia, origem, espaco);
+  const medidas = variaveisDaGuia(def.guia, guiaLocal);
+  const { valores, numeros: numerosParametros, avisos: avisosParametros } = sanearParametros(def, entrada.parametros, medidas);
+  // as variáveis da guia levam `@` no nome: não colidem com o id de nenhum parâmetro
+  const numeros = { ...numerosParametros, ...medidas };
+  const x = new Execucao(def, espaco, origem, numeros, guiaLocal, entrada.xf, maxMembros, prazoMs, opcoes.agora ?? Date.now);
   x.avisos.push(...avisosParametros);
 
   for (const el of def.elementos) {
@@ -439,20 +486,29 @@ function avaliar(def: DefinicaoBloco, entrada: EntradaAvaliacao, opcoes: OpcoesA
     x.limite(x.total(), a.tipo);
   }
 
+  const textoDe = (it: Item): ((nome: string) => ValorParametro | undefined) => (nome) => {
+    if (nome === 'chave') return it.chave;
+    if (nome.startsWith('@')) return Object.prototype.hasOwnProperty.call(medidas, nome) ? medidas[nome] : undefined;
+    return Object.prototype.hasOwnProperty.call(valores, nome) ? valores[nome] : undefined;
+  };
   const membros: MembroGerado[] = [];
   for (const el of def.elementos) {
+    if (el.auxiliar) continue; // elemento de trabalho: serviu às ações, não vira feição
     const vistas = new Set<string>();
     for (const it of x.itens.get(el.id) ?? []) {
       x.checar();
       if (vistas.has(it.chave)) throw new FalhaBloco('chave-duplicada', `elemento "${el.id}": chave "${it.chave}" repetida`);
       vistas.add(it.chave);
-      const geometria = localParaMapa(it.geo, origem, espaco);
+      const valorDe = textoDe(it);
+      let geometria = localParaMapa(it.geo, origem, espaco);
+      if (geometria.tipo === 'Text') geometria = { ...geometria, texto: interpolarTexto(geometria.texto, valorDe) };
       if (!saidaValida(geometria)) throw new FalhaBloco('saida-invalida', `elemento "${el.id}", chave "${it.chave}": geometria inválida`);
       const m: MembroGerado = { elemento: el.id, chave: it.chave, geometria };
       if (el.camadaId) m.camadaId = el.camadaId;
-      if (el.nome) m.nome = el.nome.split('{chave}').join(it.chave);
+      const nomeFinal = el.nome ? interpolarTexto(el.nome, valorDe).trim() : '';
+      if (nomeFinal) m.nome = nomeFinal;
       if (el.estilo) m.estilo = { ...el.estilo };
-      if (el.propriedades) m.propriedades = { ...el.propriedades };
+      if (el.propriedades) m.propriedades = interpolarProfundo(el.propriedades, valorDe, 0) as Record<string, unknown>;
       if (el.bloqueada) m.bloqueada = true;
       membros.push(m);
     }

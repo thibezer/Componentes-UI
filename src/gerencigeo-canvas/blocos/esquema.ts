@@ -5,7 +5,8 @@
  * nunca lança e sempre devolve valores utilizáveis (padrão no lugar do que for inválido).
  */
 import type { GeometriaFeicao, Par } from '../feature_types';
-import { avaliarExpr, NOMES_RESERVADOS } from './formula';
+import { avaliarExpr, marcadoresDoTexto, NOMES_RESERVADOS } from './formula';
+import { VARIAVEIS_DA_GUIA } from './medidas';
 import { sanearValores } from './marcas';
 import type {
   AcaoBloco, DefinicaoBloco, ElementoBloco, Expr, LinhaTabela, ParametroBloco, ResultadoValidacao, TipoGuia, ValoresParametros
@@ -82,6 +83,15 @@ function clonarPlano(v: unknown): Record<string, unknown> | undefined | null {
 
 function textoCurto(v: unknown, max: number = LIMITES_DEFINICAO.texto): string | undefined {
   return typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : undefined;
+}
+
+const MAX_TEXTO_PARAMETRO = 500;
+const TEXTO_PADRAO_MAX = 120;
+
+/** Texto de parâmetro saneado: sem caracteres de controle, aparado e limitado a `max`. */
+function textoDoParametro(v: string, max: number): string {
+  // eslint-disable-next-line no-control-regex
+  return v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 }
 
 function exprValida(v: unknown): v is Expr {
@@ -192,6 +202,15 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
           if (typeof padrao !== 'string' || !tabela.some((l) => l.id === padrao)) erros.push(`${onde}: padrao precisa ser o id de uma linha da tabela`);
           else p = limpar({ ...comum, tipo: 'consulta' as const, padrao });
         }
+      } else if (bp.tipo === 'texto') {
+        const max = bp.maxCaracteres === undefined ? TEXTO_PADRAO_MAX : bp.maxCaracteres;
+        if (typeof max !== 'number' || !Number.isInteger(max) || max < 1 || max > MAX_TEXTO_PARAMETRO) {
+          erros.push(`${onde}: maxCaracteres inteiro de 1 a ${MAX_TEXTO_PARAMETRO}`);
+        } else {
+          const padrao = bp.padrao === undefined ? '' : bp.padrao;
+          if (typeof padrao !== 'string' || padrao.length > max) erros.push(`${onde}: padrao precisa ser um texto de até ${max} caracteres`);
+          else p = limpar({ ...comum, tipo: 'texto' as const, padrao: textoDoParametro(padrao, max), maxCaracteres: bp.maxCaracteres === undefined ? undefined : max });
+        }
       } else erros.push(`${onde}: tipo desconhecido "${String(bp.tipo)}"`);
       if (p) {
         parametros.push(p);
@@ -211,6 +230,7 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
       else if ((p.tipo === 'linear' || p.tipo === 'rotacao') && !fin(v)) erros.push(`${onde}: número`);
       else if (p.tipo === 'inverter' && typeof v !== 'boolean') erros.push(`${onde}: booleano`);
       else if (p.tipo === 'visibilidade' && (typeof v !== 'string' || !p.estados.includes(v))) erros.push(`${onde}: um dos estados`);
+      else if (p.tipo === 'texto' && (typeof v !== 'string' || v.length > (p.maxCaracteres ?? TEXTO_PADRAO_MAX))) erros.push(`${onde}: texto dentro de maxCaracteres`);
     }
   }
 
@@ -253,6 +273,8 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
       if (propriedades) el.propriedades = propriedades;
       if (be.bloqueada === true) el.bloqueada = true;
       if (estado) el.estado = estado;
+      if (be.auxiliar !== undefined && typeof be.auxiliar !== 'boolean') return void erros.push(`${onde}: auxiliar precisa ser booleano`);
+      if (be.auxiliar === true) el.auxiliar = true;
       elementos.push(el);
       elPorId.set(id, el);
     });
@@ -353,6 +375,19 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
           acoes.push(a);
           break;
         }
+        case 'corredor': {
+          const de = ba.de === '@guia' ? (guia === 'linha' ? '@guia' : null) : (typeof ba.de === 'string' && elPorId.has(ba.de) ? ba.de : null);
+          const g = gera(ba.gera);
+          const opcionais = [ba.deslocamento, ba.limiteMitra].every((x) => x === undefined || exprValida(x));
+          if (!de || !g || !exprValida(ba.largura) || !opcionais) {
+            return void erros.push(`${onde} (corredor): de ("@guia" com guia linha, ou elemento de linha), largura, gera (elemento "@acao") e, se houver, deslocamento e limiteMitra válidos`);
+          }
+          const a: AcaoBloco = { tipo: 'corredor', de, largura: ba.largura, gera: g };
+          if (ba.deslocamento !== undefined) a.deslocamento = ba.deslocamento as Expr;
+          if (ba.limiteMitra !== undefined) a.limiteMitra = ba.limiteMitra as Expr;
+          acoes.push(a);
+          break;
+        }
         default:
           erros.push(`${onde}: tipo de ação desconhecido "${String(ba.tipo)}"`);
       }
@@ -363,6 +398,39 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
     const n = geradores.get(el.id) ?? 0;
     if (n === 0) erros.push(`elemento "${el.id}": geometria "@acao" sem nenhuma ação que o gere`);
     if (n > 1) erros.push(`elemento "${el.id}": gerado por mais de uma ação`);
+  }
+
+  // ---- variáveis da guia (@area...) e {marcadores} só podem citar o que existe ----
+  const doTipoDaGuia = new Set(VARIAVEIS_DA_GUIA[guia] ?? []);
+  const confereVariaveis = (onde: string, e: unknown): void => {
+    if (typeof e !== 'string') return;
+    for (const m of e.matchAll(/@[A-Za-z_][A-Za-z0-9_]*/g)) {
+      if (!doTipoDaGuia.has(m[0])) erros.push(`${onde}: variável "${m[0]}" não existe numa guia "${guia}" (${[...doTipoDaGuia].join(', ') || 'nenhuma'})`);
+    }
+  };
+  parametros.forEach((p, i) => {
+    if (p.tipo === 'linear') confereVariaveis(`parametros[${i}].formula`, p.formula);
+  });
+  acoes.forEach((a, i) => {
+    const campos: string[] = ['passo', 'contagem', 'linhas', 'passoLinha', 'inicio', 'distancia', 'partes', 'comprimento', 'angulo', 'largura', 'deslocamento', 'limiteMitra'];
+    for (const k of campos) confereVariaveis(`acoes[${i}].${k}`, (a as unknown as Record<string, unknown>)[k]);
+  });
+  const marcadoresPermitidos = new Set<string>(['chave', ...porId.keys(), ...doTipoDaGuia]);
+  const confereMarcadores = (onde: string, texto: unknown): void => {
+    if (typeof texto !== 'string') return;
+    for (const nomeM of marcadoresDoTexto(texto)) {
+      if (!marcadoresPermitidos.has(nomeM)) erros.push(`${onde}: "{${nomeM}}" não é a chave, um parâmetro nem uma variável da guia`);
+    }
+  };
+  const percorrer = (onde: string, v: unknown, nivel: number): void => {
+    if (typeof v === 'string') confereMarcadores(onde, v);
+    else if (nivel < 6 && Array.isArray(v)) v.forEach((x, i) => percorrer(`${onde}[${i}]`, x, nivel + 1));
+    else if (nivel < 6 && simples(v)) for (const k of Object.keys(v)) percorrer(`${onde}.${k}`, v[k], nivel + 1);
+  };
+  for (const el of elementos) {
+    confereMarcadores(`elemento "${el.id}".nome`, el.nome);
+    percorrer(`elemento "${el.id}".propriedades`, el.propriedades, 0);
+    if (typeof el.geometria === 'object' && el.geometria.tipo === 'Text') confereMarcadores(`elemento "${el.id}".geometria.texto`, el.geometria.texto);
   }
 
   if (erros.length > 0 || !pontoBase) return { ok: false, erros };
@@ -408,11 +476,26 @@ function valorDoParametro(def: DefinicaoBloco, p: ParametroBloco, v: unknown): {
       return typeof v === 'string' && p.estados.includes(v) ? { valor: v, usouPadrao: false } : { valor: p.padrao, usouPadrao: true };
     case 'consulta':
       return typeof v === 'string' && !!def.tabela?.some((l) => l.id === v) ? { valor: v, usouPadrao: false } : { valor: p.padrao, usouPadrao: true };
+    case 'texto':
+      return typeof v === 'string' ? { valor: textoDoParametro(v, p.maxCaracteres ?? TEXTO_PADRAO_MAX), usouPadrao: false } : { valor: p.padrao, usouPadrao: true };
   }
 }
 
+/**
+ * Os valores que o usuário (ou a tabela) controla: tudo menos os parâmetros calculados por fórmula. É isto que entra na
+ * assinatura do bloco: o calculado deriva do resto, da guia e da definição, e não deve mudar a assinatura sozinho.
+ */
+export function valoresDeEntrada(def: DefinicaoBloco, valores: ValoresParametros): ValoresParametros {
+  const saida: ValoresParametros = {};
+  for (const p of def.parametros) {
+    if (p.tipo === 'linear' && p.formula !== undefined) continue;
+    if (Object.prototype.hasOwnProperty.call(valores, p.id)) saida[p.id] = valores[p.id];
+  }
+  return saida;
+}
+
 /** Saneia os valores de fora contra o esquema. Nunca lança; o que for inválido vira o padrão (com aviso). */
-export function sanearParametros(def: DefinicaoBloco, bruto: unknown): ParametrosSaneados {
+export function sanearParametros(def: DefinicaoBloco, bruto: unknown, extras: Readonly<Record<string, number>> = {}): ParametrosSaneados {
   const avisos: string[] = [];
   const valores: ValoresParametros = {};
   const numeros: Record<string, number> = {};
@@ -442,14 +525,24 @@ export function sanearParametros(def: DefinicaoBloco, bruto: unknown): Parametro
     const v = valores[p.id];
     if (typeof v === 'number') numeros[p.id] = v;
     else if (typeof v === 'boolean') numeros[p.id] = v ? 1 : 0;
+    // visibilidade e consulta entram nas fórmulas pela posição (0, 1, 2...) do estado / da linha escolhida
+    else if (p.tipo === 'visibilidade') numeros[p.id] = Math.max(0, p.estados.indexOf(String(v)));
+    else if (p.tipo === 'consulta') numeros[p.id] = Math.max(0, (def.tabela ?? []).findIndex((l) => l.id === v));
   };
   for (const p of def.parametros) if (!calculado(p)) numerar(p);
   // fórmulas, na ordem de declaração (uma pode usar as anteriores)
   for (const p of def.parametros) {
     if (p.tipo !== 'linear' || p.formula === undefined) continue;
-    const n = avaliarExpr(p.formula, numeros);
-    if (n === null) avisos.push(`parâmetro "${p.id}": fórmula inválida, usei o padrão`);
-    valores[p.id] = n === null ? p.padrao : limitar(p, n);
+    const n = avaliarExpr(p.formula, { ...numeros, ...extras });
+    if (n === null) {
+      // sem as variáveis da guia (inspetor, regeração parcial) a fórmula não fecha: vale o último valor calculado, se houver
+      const guardado = Object.prototype.hasOwnProperty.call(dados, p.id) ? dados[p.id] : undefined;
+      if (typeof guardado === 'number' && Number.isFinite(guardado)) valores[p.id] = limitar(p, guardado);
+      else {
+        avisos.push(`parâmetro "${p.id}": fórmula inválida, usei o padrão`);
+        valores[p.id] = p.padrao;
+      }
+    } else valores[p.id] = limitar(p, n);
     numerar(p);
   }
   return { valores, numeros, avisos };

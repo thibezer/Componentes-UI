@@ -16,7 +16,10 @@ export type TipoGuia = 'ponto' | 'linha' | 'poligono';
 export type ValorParametro = number | string | boolean;
 export type ValoresParametros = Record<string, ValorParametro>;
 
-/** Número literal ou fórmula (`"=largura * 0,2"`), avaliada com os valores dos parâmetros (ver `formula.ts`). */
+/**
+ * Número literal ou fórmula (`"=largura * 0,2"`), avaliada com os valores dos parâmetros (ver `formula.ts`). Também aceita as
+ * variáveis da guia (`@area`, `@profundidade`...) e condição: `se(@profundidade >= 12; 2; 1)` (separador `;`).
+ */
 export type Expr = string | number;
 
 // ---------- parâmetros (as "paletas" Parameters do CAD) ----------
@@ -69,7 +72,18 @@ export interface ParametroConsulta extends ParametroBase {
   padrao: string;
 }
 
-export type ParametroBloco = ParametroLinear | ParametroRotacao | ParametroInverter | ParametroVisibilidade | ParametroConsulta;
+/**
+ * Texto: valor livre (nome da rua, código da quadra, detalhe da placa...). Entra nos `nome`, nas `propriedades` e nos textos
+ * dos elementos por `{id}`. Não participa das fórmulas.
+ */
+export interface ParametroTexto extends ParametroBase {
+  tipo: 'texto';
+  padrao: string;
+  /** Tamanho máximo (padrão 120, no máximo 500). */
+  maxCaracteres?: number;
+}
+
+export type ParametroBloco = ParametroLinear | ParametroRotacao | ParametroInverter | ParametroVisibilidade | ParametroConsulta | ParametroTexto;
 export type TipoParametro = ParametroBloco['tipo'];
 
 /** Block Properties Table / Lookup: uma variante do bloco. */
@@ -91,13 +105,22 @@ export interface ElementoBloco {
   id: string;
   geometria: GeometriaElemento;
   camadaId?: string;
-  /** Nome do membro; `{chave}` é trocado pela chave do item (`"Lote {chave}"` → `"Lote 03"`). */
+  /**
+   * Nome do membro. `{chave}` vira a chave do item (`"Lote {chave}"` → `"Lote 03"`); `{id}` vira o valor do parâmetro `id`
+   * (`"{nomeRua}"`); `{id:2}` fixa as casas decimais de um número; `{@area:1}` usa uma variável da guia. O mesmo vale para os
+   * textos das `propriedades` e para o `texto` de um elemento `Text`.
+   */
   nome?: string;
   estilo?: EstiloFeicao;
   propriedades?: Record<string, unknown>;
   bloqueada?: boolean;
   /** Aparece só nestes estados de visibilidade (qualquer parâmetro `visibilidade` que o tenha serve). */
   estado?: string[];
+  /**
+   * Elemento de trabalho: existe para as ações (é fonte de um `dividir`, de um `deslocar-paralelo`...) mas NÃO vira feição.
+   * Não gera membro, não ocupa camada e não aparece no mapa.
+   */
+  auxiliar?: boolean;
 }
 
 // ---------- ações (as "paletas" Actions do CAD) ----------
@@ -173,7 +196,23 @@ export interface AcaoDividir {
   gera: string;
 }
 
-export type AcaoBloco = AcaoMover | AcaoEscalar | AcaoGirar | AcaoInverter | AcaoMatriz | AcaoDeslocarParalelo | AcaoDividir;
+/**
+ * Extra do kit: gera um POLÍGONO a partir de uma linha, como uma rua (pista, calçada) a partir do eixo. A faixa tem `largura` m
+ * e fica centrada a `deslocamento` m da linha (positivo = esquerda de quem anda do 1º ao último vértice; negativo = direita;
+ * padrão 0, centrada). Nas quinas a junção é em mitra; se a ponta passar de `limiteMitra` vezes a meia-largura (padrão 4)
+ * vira chanfro. As pontas são retas. Só linhas (a guia linha ou um elemento de linha).
+ */
+export interface AcaoCorredor {
+  tipo: 'corredor';
+  de: '@guia' | string;
+  largura: Expr;
+  deslocamento?: Expr;
+  limiteMitra?: Expr;
+  /** Elemento (geometria `'@acao'`) que recebe o polígono. */
+  gera: string;
+}
+
+export type AcaoBloco = AcaoMover | AcaoEscalar | AcaoGirar | AcaoInverter | AcaoMatriz | AcaoDeslocarParalelo | AcaoDividir | AcaoCorredor;
 
 // ---------- definição ----------
 

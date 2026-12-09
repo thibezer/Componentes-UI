@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.46.0 — 2026-12-09
+
+> No app: `npm install @thibezer/ui-components-kit@2.46.0` (ou `npm run update:kit`).
+
+### Blocos: o que faltava para o app montar blocos de domínio (nada de domínio no kit)
+
+- **Parâmetro `texto`** e **`{marcadores}`** em `nome`, nas `propriedades` (aninhadas) e no `texto` de elementos `Text`: `{id}`, `{id:2}`, `{chave}`, `{@area:1}`. Nome da rua, código da quadra, prefixo do lote, detalhe da placa. O texto é saneado (sem controle, com limite) e nunca vira HTML.
+- **Ação `corredor`:** polígono a partir de uma linha (faixa com `largura`, `deslocamento` lateral, quinas em mitra com `limiteMitra`). Uma ação por faixa (pista, calçadas).
+- **Elemento `auxiliar: true`:** serve de fonte às ações e não vira membro.
+- **Variáveis da guia e condição nas fórmulas:** `@area`, `@perimetro`, `@frente`, `@profundidade`, `@comprimento`, `@vertices` e `se(cond; a; b)` com `<`, `<=`, `>`, `>=`, `==`, `!=`, `&&`, `||`. `visibilidade` e `consulta` entram nas contas pela posição escolhida. Usar uma variável que a guia não tem, ou um `{marcador}` desconhecido, é erro de definição.
+- **Assinatura do bloco:** os parâmetros calculados por fórmula deixaram de entrar nela (derivam do resto). Blocos já gravados com fórmula são regerados uma vez, sem perder edições do usuário.
+- Novas exportações em `./blocos`: `faixaDeLinha`, `variaveisDaGuia`, `VARIAVEIS_DA_GUIA`, `interpolarTexto`, `marcadoresDoTexto`. O inspetor devolve `tipo: 'texto'` para o parâmetro de texto.
+
 ## 2.45.0 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.45.0` (ou `npm run update:kit`).

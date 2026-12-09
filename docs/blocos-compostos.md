@@ -28,7 +28,12 @@ const faixa = {
 
 - **Referencial local:** metros, x leste, y norte; origem = primeiro vértice da guia (ou o `pontoBase` quando a guia é ponto).
 - **Elementos:** `geometria` fixa (local), `'@guia'` (a própria guia) ou `'@acao'` (gerado por uma ação). `estado: [...]` mostra o elemento só em certos estados de um parâmetro de visibilidade.
-- **Fórmulas** (`distancia`, `passo`, `partes`...): texto como `largura / 2 + 1` usando os ids dos parâmetros. Sem variável desconhecida, sem código: valor inválido vira aviso e a ação segue/é ignorada.
+- **`auxiliar: true`:** elemento de trabalho. Serve de fonte para as ações (um `dividir` sobre ele, um `deslocar-paralelo`...) mas **não vira feição**: sem membro, sem camada, sem mapa. É o "construction geometry" do CAD (ex.: a fileira intermediária de um lote).
+- **Fórmulas** (`distancia`, `passo`, `partes`, `largura`...): texto como `largura / 2 + 1` usando os ids dos parâmetros. Sem variável desconhecida, sem código: valor inválido vira aviso e a ação segue/é ignorada.
+  - **Variáveis da guia** (começam com `@`, em metros / m²): guia `linha`: `@comprimento`, `@vertices`; guia `poligono`: `@area` (descontando furos), `@perimetro`, `@frente` (o 1º lado, do 1º ao 2º vértice), `@profundidade` (maior distância dos vértices à reta da frente), `@vertices`. Citar uma que o tipo da guia não tem é erro de definição.
+  - **Condição:** `se(condicao; entao; senao)`, com `;` (a vírgula é a decimal). Comparadores `<`, `<=`, `>`, `>=`, `==`, `!=`; combinações `&&` e `||`; sem comparador vale "diferente de zero". Só o ramo escolhido é avaliado; pode aninhar. Ex.: `partes: "se(@profundidade >= 12; 2; 1)"`, `partes: "max(1; floor(@area / areaLote))"`.
+  - Parâmetros `visibilidade` e `consulta` entram nas fórmulas pela **posição** do estado/linha escolhido (0, 1, 2...): `se(modo == 1; 4; 2)`.
+- **Textos com `{marcadores}`** (em `nome`, em qualquer texto de `propriedades`, mesmo aninhado, e no `texto` de um elemento `Text`): `{chave}` = chave do item; `{id}` = valor do parâmetro `id`; `{id:2}` fixa as casas decimais; `{@area:1}` usa uma variável da guia. Número sem casas sai com até 6 decimais; booleano, "sim"/"não". Marcador que não existe é erro de definição (JSON como `{"a":1}` não conta como marcador).
 
 ### Parâmetros
 
@@ -39,6 +44,7 @@ const faixa = {
 | `inverter` | liga/desliga espelhamento |
 | `visibilidade` | escolhe entre `estados`; elementos com `estado` aparecem conforme o valor |
 | `consulta` | escolhe uma linha da `tabela` (variantes); a linha define os valores dos outros parâmetros |
+| `texto` | texto livre (`padrao`, `maxCaracteres`, até 500): nome da rua, código da quadra, detalhe da placa. Entra nos `{marcadores}`; não entra nas contas. Sem caracteres de controle; o kit nunca o interpreta como HTML |
 
 ### Ações (agora)
 
@@ -51,6 +57,7 @@ const faixa = {
 | `matriz` | cópias `retangular` (grade) ou `ao-longo-da-guia` (a cada `passo`, alinhadas à tangente) |
 | `deslocar-paralelo` | gera paralelas da guia/elemento (`esquerda`/`direita`) |
 | `dividir` | divide um polígono em `partes` iguais ou a cada `comprimento` (opcional `angulo`) |
+| `corredor` | gera um **polígono a partir de uma linha**: faixa de `largura` m, centrada a `deslocamento` m do eixo (positivo = esquerda de quem anda do 1º ao último vértice; negativo = direita; padrão 0). Quinas em mitra, com chanfro quando a ponta passa de `limiteMitra` (padrão 4) vezes a meia-largura; pontas retas. Uma ação por faixa: pista (`deslocamento` 0) e calçadas (`"pista / 2 + calcada / 2"` e o negativo) |
 
 O que ainda não existe (alongar, esticar, pontos de dados, restrições, conjuntos de parâmetros...) está anotado como backlog no plano.
 
