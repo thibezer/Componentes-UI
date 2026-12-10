@@ -66,7 +66,7 @@ export class UITooltip extends SafeHTMLElement {
 
     this.containerElement = shadow.querySelector('.ui-tooltip')!;
     this.bubbleElement = shadow.querySelector('.ui-tooltip__bubble')!;
-    shadow.querySelectorAll('slot').forEach((slot) => slot.addEventListener('slotchange', () => this.sincronizarDescricao()));
+    shadow.querySelectorAll('slot').forEach((slot) => slot.addEventListener('slotchange', () => this.syncState()));
   }
 
   connectedCallback() {
@@ -128,6 +128,16 @@ export class UITooltip extends SafeHTMLElement {
     this.aberto = false;
   }
 
+  private gatilhoPorClique(): boolean {
+    const g = this.lerGatilho();
+    return g === 'clique' || g === 'click';
+  }
+
+  /** Popover rico: abre por clique e tem conteúdo no slot `conteudo` (campos e botões, não só texto). */
+  private ehPopoverRico(): boolean {
+    return this.gatilhoPorClique() && !!this.querySelector(':scope > [slot="conteudo"]');
+  }
+
   private lerGatilho(): string {
     return this.getAttribute('gatilho') || this.getAttribute('trigger') || 'hover';
   }
@@ -165,6 +175,21 @@ export class UITooltip extends SafeHTMLElement {
     if (textoSpan) {
       textoSpan.textContent = texto;
       textoSpan.style.display = texto ? 'inline' : 'none';
+    }
+
+    // Conteúdo interativo é um diálogo não modal, não um tooltip (que só descreve)
+    const rico = this.ehPopoverRico();
+    this.bubbleElement.setAttribute('role', rico ? 'dialog' : 'tooltip');
+    if (rico) {
+      const nome = texto || this.gatilhoElemento()?.textContent?.replace(/\s+/g, ' ').trim() || '';
+      if (nome) this.bubbleElement.setAttribute('aria-label', nome);
+    } else {
+      this.bubbleElement.removeAttribute('aria-label');
+    }
+    const gatilhoEl = this.gatilhoElemento();
+    if (gatilhoEl) {
+      if (this.gatilhoPorClique() && !this.disabled) gatilhoEl.setAttribute('aria-expanded', String(visivel));
+      else gatilhoEl.removeAttribute('aria-expanded');
     }
 
     this.sincronizarDescricao();
@@ -244,15 +269,20 @@ export class UITooltip extends SafeHTMLElement {
    * O balão vive no Shadow DOM, fora do alcance de `aria-describedby` do gatilho (light DOM).
    * O texto é exposto como `aria-description` no gatilho, sem sobrescrever uma descrição do consumidor.
    */
+  private gatilhoElemento(): HTMLElement | undefined {
+    return Array.from(this.children).find((el) => !el.hasAttribute('slot')) as HTMLElement | undefined;
+  }
+
   private sincronizarDescricao() {
     if (!this.isConnected) {
       this.removerDescricao();
       return;
     }
-    const gatilho = Array.from(this.children).find((el) => !el.hasAttribute('slot')) as HTMLElement | undefined;
+    const gatilho = this.gatilhoElemento();
+    // Popover rico é um diálogo: o texto dos campos não vira descrição do gatilho (só o atributo `texto`)
+    const textoConteudo = this.ehPopoverRico() ? '' : (this.querySelector('[slot="conteudo"]')?.textContent || '');
     const descricao = (
-      this.getAttribute('texto') || this.getAttribute('text') ||
-      this.querySelector('[slot="conteudo"]')?.textContent || ''
+      this.getAttribute('texto') || this.getAttribute('text') || textoConteudo
     ).replace(/\s+/g, ' ').trim();
 
     if (this._gatilhoDescrito && this._gatilhoDescrito !== gatilho) this.removerDescricao();

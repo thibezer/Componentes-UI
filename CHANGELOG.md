@@ -8,6 +8,10 @@
 
 - Fontes mínimas de 10px (antes 8,5–9,5px) e texto de camada vazia maior, que orienta: "Camada vazia — desenhe ou arraste feições".
 
+### `ui-popover`/`ui-tooltip`: acessibilidade do popover rico (patch)
+
+- Com `gatilho="clique"` e conteúdo no `slot="conteudo"`, o balão vira `role="dialog"` (com `aria-label` do atributo `texto` ou do texto do gatilho) em vez de `tooltip`, e o gatilho expõe `aria-expanded`. O texto dos campos do conteúdo deixa de ser copiado para o `aria-description` do gatilho (só o atributo `texto` descreve). O tooltip simples não muda. O `slotchange` ressincroniza o estado. Testes: `ui-tooltip.test.ts`.
+
 ## 2.52.0 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.52.0` (ou `npm run update:kit`).
