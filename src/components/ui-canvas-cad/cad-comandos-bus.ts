@@ -15,6 +15,8 @@ export const COMANDOS_CAD = [
   // gestos de mouse sobre blocos
   'inserirBlocoPorMouse', 'moverBlocoPorMouse', 'girarBlocoPorMouse', 'escalarBlocoPorMouse', 'cancelarGestoBloco',
   'moverControleBloco',
+  // mover feições comuns
+  'moverFeicoes', 'moverFeicoesPorMouse', 'cancelarMoverFeicoes',
   // seleção
   'selecionarFeicoes', 'limparSelecaoFeicoes'
 ] as const;

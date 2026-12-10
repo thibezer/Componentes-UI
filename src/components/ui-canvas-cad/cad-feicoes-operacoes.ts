@@ -11,9 +11,15 @@ import {
   clonarFeicao, deslocarGeometria, dividirPoligonoComLinha, gerarBuffer as gerarBufferGeo, juntarLinhas, juntarPoligonos, offsetParalelo, type LadoOffset
 } from '../../gerencigeo-canvas/feature_algoritmos';
 import { lerMarcasDeBloco, semMarcasDeBloco } from '../../gerencigeo-canvas/blocos/marcas';
-import { TIPO_CAMADA_FEICOES } from './cad-feicoes-tipos';
+import {
+  TIPO_CAMADA_FEICOES,
+  type LoteFeicoes, type RecusaMovimento, type ResultadoLote, type ResultadoMoverFeicoes
+} from './cad-feicoes-tipos';
 
 export interface PortasOperacoes {
+  /** Várias gravações numa só transação (um só `aposDados`). */
+  transacao: <T>(fn: () => T) => T;
+  aplicarLote: (camadaId: string, lote: LoteFeicoes) => ResultadoLote;
   emitir: (evento: string, detalhe: unknown) => unknown;
   obterLayerManager: () => CanvasLayerManager;
   buscar: (camadaId: string, id: string) => Feicao | undefined;
@@ -126,6 +132,94 @@ export class OperacoesFeicoes {
     if (opcoes.apagarOrigem) this.p.removerFeicao(camadaId, id);
     this.p.emitir('cad-feicao-offset', { origem: f, criada, lado, metros, origemApagada: !!opcoes.apagarOrigem });
     return criada;
+  }
+
+  /**
+   * Separa o que pode se mover do que não pode: feição inexistente ou excluída, camada ou feição bloqueada, feição de
+   * bloco (o bloco se move pelo `GerenciadorBlocos`). Refs repetidas contam uma vez; refs malformadas são ignoradas.
+   */
+  public classificarMovimento(refs: readonly RefFeicao[]): { moviveis: Feicao[]; recusadas: RecusaMovimento[] } {
+    const moviveis: Feicao[] = [];
+    const recusadas: RecusaMovimento[] = [];
+    const vistos = new Set<string>();
+    const lm = this.p.obterLayerManager();
+    for (const r of Array.isArray(refs) ? refs : []) {
+      if (!r || typeof r !== 'object') continue;
+      const camadaId = String(r.camadaId);
+      const id = String(r.id);
+      const chave = `${camadaId}\u0000${id}`;
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      const f = this.p.buscar(camadaId, id);
+      const motivo = !f || f.excluida ? 'inexistente'
+        : lm.getLayerDef(camadaId)?.bloqueada ? 'camada-bloqueada'
+          : f.bloqueada ? 'feicao-bloqueada'
+            : lerMarcasDeBloco(f) ? 'bloco'
+              : null;
+      if (motivo || !f) recusadas.push({ camadaId, id, motivo: motivo ?? 'inexistente' });
+      else moviveis.push(f);
+    }
+    return { moviveis, recusadas };
+  }
+
+  /** Um `cad-movimento-recusado` por camada e motivo, com os ids afetados. */
+  public emitirRecusasMovimento(recusadas: readonly RecusaMovimento[]): void {
+    const grupos = new Map<string, { camadaId: string; motivo: string; ids: string[] }>();
+    for (const r of recusadas) {
+      const chave = `${r.camadaId}\u0000${r.motivo}`;
+      const g = grupos.get(chave) ?? { camadaId: r.camadaId, motivo: r.motivo, ids: [] };
+      g.ids.push(r.id);
+      grupos.set(chave, g);
+    }
+    for (const g of grupos.values()) this.p.emitir('cad-movimento-recusado', g);
+  }
+
+  /**
+   * Move as feições `lesteM`/`norteM` metros (curvas e alças acompanham), numa só transação: um `cad-feicao-movida` e um
+   * patch `inverso` que desfaz tudo de uma vez (`desfazerBloco`). Camada/feição bloqueada, feição de bloco e feição
+   * inexistente são puladas e reportadas (`recusadas` + `cad-movimento-recusado`); o resto se move. Nunca lança.
+   */
+  public moverFeicoes(refs: readonly RefFeicao[], lesteM: number, norteM: number): ResultadoMoverFeicoes {
+    try {
+      if (!Number.isFinite(lesteM) || !Number.isFinite(norteM)) return { ok: false, motivo: 'deslocamento-invalido', recusadas: [] };
+      const { moviveis, recusadas } = this.classificarMovimento(refs);
+      this.emitirRecusasMovimento(recusadas);
+      if (moviveis.length === 0) return { ok: false, motivo: recusadas[0]?.motivo ?? 'sem-feicoes', recusadas };
+      if (lesteM === 0 && norteM === 0) return { ok: false, motivo: 'sem-deslocamento', recusadas };
+
+      const porCamada = new Map<string, Feicao[]>();
+      for (const f of moviveis) porCamada.set(f.camadaId, [...(porCamada.get(f.camadaId) ?? []), f]);
+
+      const movidas: Feicao[] = [];
+      this.p.transacao(() => {
+        for (const [camadaId, lista] of porCamada) {
+          const r = this.p.aplicarLote(camadaId, {
+            atualizar: lista.map((f) => ({ id: f.id, geometria: deslocarGeometria(f.geometria, lesteM, norteM) }))
+          });
+          const negadas = new Set(r.recusadas);
+          for (const f of lista) if (!negadas.has(f.id)) movidas.push(f);
+        }
+      });
+      if (movidas.length === 0) return { ok: false, motivo: 'geometria-invalida', recusadas };
+
+      const inverso: { camadas: Record<string, { adicionar: Feicao[]; remover: string[] }> } = { camadas: {} };
+      for (const f of movidas) (inverso.camadas[f.camadaId] ??= { adicionar: [], remover: [] }).adicionar.push(f);
+      const refsMovidas = movidas.map((f) => ({ camadaId: f.camadaId, id: f.id }));
+      const camadas = [...new Set(movidas.map((f) => f.camadaId))];
+      this.p.emitir('cad-feicao-movida', {
+        camadaId: camadas.length === 1 ? camadas[0] : null,
+        ids: movidas.map((f) => f.id),
+        refs: refsMovidas,
+        lesteM, norteM,
+        feicoes: movidas.map((f) => this.p.buscar(f.camadaId, f.id)).filter((f): f is Feicao => !!f),
+        recusadas,
+        inverso
+      });
+      return { ok: true, movidas: refsMovidas, recusadas, lesteM, norteM, inverso };
+    } catch (erro) {
+      console.error('[ui-canvas-cad] falha ao mover feições', erro);
+      return { ok: false, motivo: 'geometria-invalida', recusadas: [] };
+    }
   }
 
   /** Copia a feição deslocada (em metros para leste/norte). */

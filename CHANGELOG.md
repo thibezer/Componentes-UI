@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.54.0 — 2026-12-10
+
+> No app: `npm install @thibezer/ui-components-kit@2.54.0` (ou `npm run update:kit`).
+
+### `<ui-canvas-cad>`: ferramenta `mover` para feições comuns
+
+Antes só existiam `moverBlocoPorMouse` (blocos) e o deslocamento numérico (`duplicarFeicao`). Agora a seleção se move com o mouse.
+
+- **`definirFerramenta('mover')`** (ou `moverFeicoesPorMouse(refs?)`): clique na referência, clique no destino, com prévia ao vivo e linha elástica. Vale para uma ou várias feições, de várias camadas desbloqueadas. **Snap** vale nos dois cliques e **Shift** trava a direção em múltiplos de 45°. **Esc** ou botão direito cancela sem gravar. `mover` entra em `FERRAMENTAS` (a barra com `ferramentas="todas"` passa a mostrar o botão **Mover**; são 17 nomes).
+- **Um passo de desfazer:** a gravação é uma transação, com **um** evento `cad-feicao-movida` (`camadaId` — `null` com várias camadas —, `ids`, `refs`, `lesteM`, `norteM`, `feicoes`, `recusadas`, `inverso`). `desfazerBloco(inverso)` desfaz todas as feições de uma vez e devolve o patch que refaz.
+- **`moverFeicoes(refs, lesteM, norteM)`:** o mesmo movimento sem mouse, em metros (curvas e alças acompanham, via `deslocarGeometria`). Nunca lança; `NaN`, `Infinity` e refs malformadas são recusados.
+- **Recusas:** camada bloqueada, feição bloqueada, feição de bloco e feição inexistente são puladas e reportadas (`cad-movimento-recusado` com `camadaId`, `motivo` e `ids`); o resto do pedido se move. Se nada puder se mover, a ferramenta não liga (`{ ok: false, motivo }`).
+- **Com bloco selecionado** a ferramenta usa o gesto de blocos que já existia (`moverBlocoPorMouse`).
+- Novos: `cancelarMoverFeicoes()`, `moverFeicoesAtivo`, eventos `cad-mover-gesto-iniciado`/`-encerrado`, comandos do `ui-bus` `moverFeicoes`, `moverFeicoesPorMouse`, `cancelarMoverFeicoes`. `ResultadoFerramenta.motivo` ganha `sem-selecao`, `feicao-bloqueada`, `bloco`, `inexistente` e `ocupado`.
+- Atalho: o canvas não registra tecla; o item da paleta/ribbon (`icone: 'mover'`) leva `atalho: 'M'`. Ver `docs/canvas-cad-eventos.md`.
+- Código: `cad-mover-gesto.ts` (gesto, modelado em `cad-bloco-gesto.ts`) e `OperacoesFeicoes.moverFeicoes`. Testes: `tests/mover-feicoes-canvas.test.ts` (uma, várias, camada bloqueada, desfazer em um passo, Esc, snap, Shift, bloco).
+
 ## 2.53.0 — 2026-12-10
 
 > Revisão profunda de `<ui-campo-texto>` e `<ui-area-texto>`. Os dois agora compartilham uma base (`src/core/campo-texto-base.ts`), então cada correção vale para ambos.

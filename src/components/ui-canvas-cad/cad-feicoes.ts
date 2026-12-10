@@ -20,6 +20,7 @@ import { RepositorioFeicoes } from './cad-feicoes-dados';
 import { GerenciadorBlocos, type OpcoesInserirBloco, type OpcoesEditarBloco, type PatchBloco, type ResultadoOperacaoBloco, type BlocoDaTela } from './cad-blocos';
 import { GestoBloco, type OpcoesGestoInserir, type ResultadoGestoBloco } from './cad-bloco-gesto';
 import type { TipoGestoBloco } from '../../gerencigeo-canvas/blocos';
+import { GestoMoverFeicoes, type ResultadoGestoMover } from './cad-mover-gesto';
 import { EdicaoFeicoes } from './cad-feicoes-edicao';
 import { ConsultaEspacialFeicoes } from './cad-feicoes-consulta';
 import { PonteiroFeicoes } from './cad-feicoes-ponteiro';
@@ -38,11 +39,12 @@ import type { ModoPopups } from '../../gerencigeo-canvas/popup_gate';
 import {
   TIPO_CAMADA_FEICOES,
   type OpcoesCamadaFeicoes, type OpcoesLote, type AtualizacaoFeicao, type LoteFeicoes, type ResultadoLote,
-  type ResultadoFeicoes, type OpcoesPopup, type ResultadoFerramenta, type ResultadoEdicao
+  type ResultadoFeicoes, type OpcoesPopup, type ResultadoFerramenta, type ResultadoEdicao,
+  type ResultadoMoverFeicoes, type MotivoRecusaMovimento, type RecusaMovimento
 } from './cad-feicoes-tipos';
 
 export { TIPO_CAMADA_FEICOES };
-export type { OpcoesCamadaFeicoes, OpcoesLote, AtualizacaoFeicao, LoteFeicoes, ResultadoLote, ResultadoFeicoes, OpcoesPopup, ResultadoFerramenta, ResultadoEdicao, HudsCad, VisuaisCad };
+export type { OpcoesCamadaFeicoes, OpcoesLote, AtualizacaoFeicao, LoteFeicoes, ResultadoLote, ResultadoFeicoes, OpcoesPopup, ResultadoFerramenta, ResultadoEdicao, HudsCad, VisuaisCad, ResultadoMoverFeicoes, MotivoRecusaMovimento, RecusaMovimento, ResultadoGestoMover };
 
 /*
  * Camadas de feições genéricas. Nada é criado sozinho: a camada só passa a existir quando o
@@ -102,6 +104,7 @@ export class GerenciadorFeicoes {
   private repositorio: RepositorioFeicoes;
   private blocos: GerenciadorBlocos;
   private gesto: GestoBloco;
+  private mover: GestoMoverFeicoes;
   private cursores: CursoresRemotos;
   private alcaEscala: AlcaEscala;
   private margensHud: Partial<MargensHud> = {};
@@ -128,7 +131,7 @@ export class GerenciadorFeicoes {
     this.ponteiro = new PonteiroFeicoes({
       emitir: (evento, detalhe, cancelavel) => this.contexto.emitir(evento, detalhe, cancelavel),
       feicaoSob: (x, y) => this.consulta.feicaoSob(x, y),
-      interacaoAtiva: () => this.ferramentas.ativo || this.edicao.editando || this.gesto.ativo,
+      interacaoAtiva: () => this.ferramentas.ativo || this.edicao.editando || this.gesto.ativo || this.mover.ativo,
       popupNoDuploClique: () => this.modoPopups() !== 'desligado',
       botaoDireitoDaFerramenta: () => {
         if (!this.ferramentas.ativo) return false;
@@ -142,7 +145,7 @@ export class GerenciadorFeicoes {
       obterLayerManager: () => this.contexto.obterLayerManager(),
       lista: (c) => this.lista(c),
       desenhada: (f) => this.desenhada(f),
-      desativarFerramenta: () => { this.gesto.cancelar(); this.ferramentas.desativarFerramenta(); },
+      desativarFerramenta: () => { this.gesto.cancelar(); this.mover.cancelar(); this.ferramentas.desativarFerramenta(); },
       selecionar: (refs) => this.selecao.selecionar(refs),
       adicionar: (refs) => this.selecao.adicionar(refs),
       subtrair: (refs) => this.selecao.subtrair(refs),
@@ -156,7 +159,7 @@ export class GerenciadorFeicoes {
       ehMembroDeBloco: (f) => this.blocos.ehMembro(f),
       previsualizarBloco: (mestre) => this.previsualizarBloco(mestre),
       substituir: (c, f) => this.substituir(c, f),
-      desativarFerramenta: () => this.ferramentas.desativarFerramenta(),
+      desativarFerramenta: () => { this.mover.cancelar(); this.ferramentas.desativarFerramenta(); },
       aplicarMargensHud: () => this.aplicarMargensHud(),
       hudEdicao: () => this.huds.edicao,
       alcasEdicao: () => this.visuais.alcasEdicao,
@@ -175,7 +178,7 @@ export class GerenciadorFeicoes {
       buscarSnapEm: (coord, excluir, referencia) => this.buscarSnapEm(coord, excluir, referencia)
     });
     this.teclado = new TecladoEdicao({
-      ocupado: () => this.edicao.editando || this.ferramentas.ativo,
+      ocupado: () => this.edicao.editando || this.ferramentas.ativo || this.mover.ativo,
       atalhosValem: () => this.atalhosValem(),
       editarSelecionada: () => this.edicao.editarSelecionada()
     });
@@ -195,7 +198,7 @@ export class GerenciadorFeicoes {
       adicionarFeicao: (c, b) => this.adicionarFeicao(c, b),
       buscarSnapEm: (coord, referencia) => this.buscarSnapEm(coord, undefined, referencia),
       snapAtivo: () => this.snap.ativo,
-      prepararDesenho: () => { this.gesto.cancelar(); this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
+      prepararDesenho: () => { this.gesto.cancelar(); this.mover.cancelar(); this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
       hudsDesenho: () => this.huds,
       rotuloOffset: () => this.visuais.rotuloOffset,
       normalizarCoordenada: (b) => normalizarCoordenada(b, this.opcoesNormalizacao()),
@@ -218,6 +221,8 @@ export class GerenciadorFeicoes {
       garantirVisivel: (f) => this.versoes.garantirVisivel(f)
     });
     this.operacoes = new OperacoesFeicoes({
+      transacao: (fn) => this.repositorio.transacao(fn),
+      aplicarLote: (c, l) => this.repositorio.aplicarLote(c, l),
       emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe),
       obterLayerManager: () => this.contexto.obterLayerManager(),
       buscar: (c, i) => this.buscar(c, i),
@@ -246,8 +251,25 @@ export class GerenciadorFeicoes {
       blocos: this.blocos,
       previsualizarMestre: (mestre) => this.previsualizarMestre(mestre),
       restaurarBloco: (grupoId) => this.restaurarBloco(grupoId),
-      ocupado: () => this.edicao.editando || this.ferramentas.ativo,
+      ocupado: () => this.edicao.editando || this.ferramentas.ativo || this.mover.ativo,
       grupoSelecionado: () => this.grupoSelecionado()
+    });
+    this.mover = new GestoMoverFeicoes({
+      obterMapa: () => this.contexto.obterMapa(),
+      emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe),
+      selecionadas: () => this.selecao.obter(),
+      classificar: (refs) => this.operacoes.classificarMovimento(refs),
+      emitirRecusas: (r) => this.operacoes.emitirRecusasMovimento(r),
+      buscar: (c, i) => this.buscar(c, i),
+      buscarSnapEm: (coord, referencia) => this.buscarSnapEm(coord, undefined, referencia),
+      snapAtivo: () => this.snap.ativo,
+      previsualizar: (f) => this.previsualizarFeicao(f),
+      mover: (refs, leste, norte) => this.operacoes.moverFeicoes(refs, leste, norte),
+      ocupado: () => this.edicao.editando || this.ferramentas.ativo || this.gesto.ativo,
+      aoFerramenta: (f) => {
+        this.contexto.emitir('cad-ferramenta', { ferramenta: f });
+        this.contexto.aoFerramenta?.(f);
+      }
     });
     this.snap = new ControleSnap({
       aplica: () => this.atalhosValem(),
@@ -362,7 +384,7 @@ export class GerenciadorFeicoes {
       return 'cad-feicao-atualizada';
     }
     if (acao === 'feicao-clique') {
-      if (this.ferramentas.ativo || this.gesto.ativo) return null; // com uma ferramenta (ou gesto de bloco) ativa, o clique é dela
+      if (this.ferramentas.ativo || this.gesto.ativo || this.mover.ativo) return null; // com uma ferramenta (ou gesto) ativa, o clique é dela
       const ref = { camadaId: detalhe.camadaId, id: detalhe.feicao.id };
       if (detalhe.subtrativo) this.selecao.subtrair([ref]);
       else if (detalhe.aditivo) this.selecao.adicionar([ref]);
@@ -388,7 +410,7 @@ export class GerenciadorFeicoes {
 
   /** Esc ou clique no vazio: durante a edição só encerra a edição; fora dela, limpa a seleção. */
   public aoPedirLimpeza(): void {
-    if (this.ferramentas.ativo || this.gesto.ativo) return; // Esc é tratado pela própria ferramenta
+    if (this.ferramentas.ativo || this.gesto.ativo || this.mover.ativo) return; // Esc é tratado pela própria ferramenta
     if (this.edicao.editando) this.edicao.cancelar();
     else this.selecao.limpar();
   }
@@ -605,6 +627,7 @@ export class GerenciadorFeicoes {
 
   public destruir(): void {
     this.gesto.destruir();
+    this.mover.destruir();
     this.alcaEscala.destruir();
     // o controle guarda o mapa; depois de reconectar o componente o mapa é outro
     this.ferramentas.destruir();
@@ -721,7 +744,7 @@ export class GerenciadorFeicoes {
   }
 
   public get ferramentaAtiva(): Ferramenta | null {
-    return this.ferramentas.ferramentaAtiva;
+    return this.mover.ativo || this.gesto.modo === 'mover' ? 'mover' : this.ferramentas.ferramentaAtiva;
   }
 
   /** Camada que recebe o que for desenhado. Não existe camada padrão: o consumidor escolhe. */
@@ -743,15 +766,60 @@ export class GerenciadorFeicoes {
   }
 
   public alternarFerramenta(nome: string): ResultadoFerramenta {
-    return this.ferramentas.alternarFerramenta(nome);
+    if (nome === 'mover' && this.ferramentaAtiva === 'mover') {
+      this.desativarFerramenta();
+      return { ok: true };
+    }
+    return nome === 'mover' ? this.ativarFerramenta(nome) : this.ferramentas.alternarFerramenta(nome);
   }
 
   public ativarFerramenta(nome: string, opcoes: { fechar?: boolean; iniciarEm?: LatLonPar } = {}): ResultadoFerramenta {
-    return this.ferramentas.ativarFerramenta(nome, opcoes);
+    if (nome !== 'mover') return this.ferramentas.ativarFerramenta(nome, opcoes);
+    const r = this.moverFeicoesPorMouse();
+    return r.ok ? { ok: true } : { ok: false, motivo: r.motivo };
   }
 
   public desativarFerramenta(): void {
+    if (this.gesto.modo === 'mover') this.gesto.cancelar(); // "mover" ligado com um bloco selecionado
+    this.mover.cancelar();
     this.ferramentas.desativarFerramenta();
+  }
+
+  // ---- mover feições ----
+
+  /**
+   * Ferramenta "mover" pelo mouse: clique na referência, depois no destino (snap e Shift valem), com prévia. Alvo: `refs` ou a
+   * seleção. Com um bloco selecionado usa o gesto de blocos (`moverBlocoPorMouse`). Esc ou botão direito cancela.
+   */
+  public moverFeicoesPorMouse(refs?: RefFeicao[]): ResultadoGestoMover {
+    // como ao ligar qualquer ferramenta: encerra a anterior, a edição de vértices e o popup
+    this.ferramentas.desativarFerramenta();
+    this.mover.cancelar();
+    this.gesto.cancelar();
+    if (!Array.isArray(refs) && this.grupoSelecionado()) {
+      const r = this.gesto.iniciarGesto('mover');
+      if (r.ok) return r;
+      return { ok: false, motivo: r.motivo === 'sem-mapa' || r.motivo === 'ocupado' ? r.motivo : 'bloco' };
+    }
+    this.edicao.parar();
+    this.popup.fechar();
+    this.aplicarMargensHud();
+    return this.mover.iniciar(refs);
+  }
+
+  /** Move as feições `lesteM`/`norteM` metros numa só transação. Ver `OperacoesFeicoes.moverFeicoes`. */
+  public moverFeicoes(refs: RefFeicao[], lesteM: number, norteM: number): ResultadoMoverFeicoes {
+    return this.operacoes.moverFeicoes(refs, lesteM, norteM);
+  }
+
+  public cancelarMoverFeicoes(): void { this.mover.cancelar(); }
+  public get moverFeicoesAtivo(): boolean { return this.mover.ativo; }
+
+  /** Mostra a feição com a geometria provisória (prévia do gesto de mover); nada é gravado. */
+  private previsualizarFeicao(f: Feicao): void {
+    const instancia = this.contexto.obterLayerManager().getLayerInstance(f.camadaId);
+    const renderer = LayerRendererFactory.get(TIPO_CAMADA_FEICOES) as IRenderizadorFeicoes | undefined;
+    if (instancia && renderer) renderer.previsualizar(instancia as L.LayerGroup, f);
   }
 
   public limparMedicao(): void {

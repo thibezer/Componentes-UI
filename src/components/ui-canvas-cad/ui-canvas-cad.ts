@@ -696,7 +696,8 @@ export class UICanvasCAD extends SafeHTMLElement {
   public obterLinhaPadrao(): OpcoesLinhaPadrao { return lerLinhaPadrao(this.feicoes.obterEstiloDesenho()); }
   /**
    * Ferramentas: ponto, linha, poligono, retangulo, elipse, poligono-regular, estrela, circulo, texto, caneta,
-   * medir-distancia, medir-area, dividir, selecao-laco, conta-gotas. `iniciarEm` ([lat, lon]) registra o primeiro clique.
+   * medir-distancia, medir-area, dividir, offset, selecao-laco, conta-gotas, mover. `iniciarEm` ([lat, lon]) registra o primeiro clique.
+   * `'mover'` move a seleção pelo mouse (ver `moverFeicoesPorMouse`); sem seleção devolve `{ ok: false, motivo: 'sem-selecao' }`.
    */
   public definirFerramenta(nome: string | null, opcoes?: { fechar?: boolean; iniciarEm?: [number, number] }): ResultadoFerramenta {
     if (nome === null) { this.feicoes.desativarFerramenta(); return { ok: true }; }
@@ -727,6 +728,19 @@ export class UICanvasCAD extends SafeHTMLElement {
   public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes?: { camadaDestino?: string; id?: string; apagarOrigem?: boolean }): Feicao | null { return this.feicoes.offsetFeicao(camadaId, id, metros, lado, opcoes); }
   public duplicarFeicao(camadaId: string, id: string, deslocamento?: { lesteM?: number; norteM?: number }, opcoes?: { id?: string }): Feicao | null { return this.feicoes.duplicarFeicao(camadaId, id, deslocamento, opcoes); }
   public juntarFeicoes(camadaId: string, ids: string[], opcoes?: { toleranciaM?: number; id?: string }): Feicao | null { return this.feicoes.juntarFeicoes(camadaId, ids, opcoes); }
+  /**
+   * Move feições comuns `lesteM`/`norteM` metros (curvas e alças acompanham) numa só transação: um evento `cad-feicao-movida`
+   * e um patch `inverso` que `desfazerBloco(inverso)` aplica de uma vez. Camada ou feição bloqueada e feição de bloco são
+   * puladas (`cad-movimento-recusado`); o resto se move. Para mover um bloco, use `moverBloco`.
+   */
+  public moverFeicoes(refs: Array<{ camadaId: string; id: string }>, lesteM: number, norteM: number) { return this.feicoes.moverFeicoes(refs, lesteM, norteM); }
+  /**
+   * Ferramenta mover pelo mouse: clique na referência, depois no destino (snap e Shift valem), com prévia ao vivo; Esc ou botão
+   * direito cancela. Alvo: `refs` ou a seleção. Com um bloco selecionado usa o gesto de `moverBlocoPorMouse`.
+   */
+  public moverFeicoesPorMouse(refs?: Array<{ camadaId: string; id: string }>) { return this.feicoes.moverFeicoesPorMouse(refs); }
+  public cancelarMoverFeicoes() { this.feicoes.cancelarMoverFeicoes(); }
+  public get moverFeicoesAtivo(): boolean { return this.feicoes.moverFeicoesAtivo; }
   // ---- blocos paramétricos (docs/blocos-compostos.md) ----
   /** Registra a definição de um bloco (JSON). Definição inválida é recusada com `erros`; nunca lança. */
   public registrarBloco(definicao: unknown) { return this.feicoes.registrarBloco(definicao); }

@@ -28,6 +28,9 @@ Nomes novos usam o prefixo `cad-`; os eventos já existentes no componente não 
 | `onSplitFailed` | `cad-divisao-falhou` | `{ motivo: 'nenhum-poligono' \| 'sem-intersecao' \| 'bloqueada' \| 'poligono-com-furos' \| 'multiparte' \| 'geometria-invalida' }` | Fase 6 / 2.1.0 |
 | `onFeatureSplit` | `cad-feicao-dividida` | `{ origem: Feicao, partes: Feicao[] }` | Fase 6 |
 | (offset paralelo) | `cad-feicao-offset` | `{ origem: Feicao, criada: Feicao, lado: 'esquerda' \| 'direita', metros: number, origemApagada: boolean }` — vem **depois** de `cad-feicao-criada` (que também é emitido); `origem` é a feição de partida, para o consumidor herdar estilo e nome | 2.35.0 |
+| (mover feições) | `cad-feicao-movida` | `{ camadaId: string \| null, ids: string[], refs: {camadaId, id}[], lesteM, norteM, feicoes: Feicao[], recusadas: {camadaId, id, motivo}[], inverso: PatchBloco }` — **um** evento por movimento, mesmo com várias feições e camadas (`camadaId` é `null` quando há mais de uma); `desfazerBloco(inverso)` desfaz tudo de uma vez e devolve o patch que refaz | 2.54.0 |
+| (movimento recusado) | `cad-movimento-recusado` | `{ camadaId, motivo: 'camada-bloqueada' \| 'feicao-bloqueada' \| 'bloco' \| 'inexistente', ids: string[] }` — um por camada e motivo; as demais feições do pedido se movem normalmente | 2.54.0 |
+| (gesto de mover) | `cad-mover-gesto-iniciado` / `cad-mover-gesto-encerrado` | `{ refs }` / `{ refs, motivo: 'concluido' \| 'cancelado' \| 'substituido' \| 'desconectado' \| 'erro' }` (a ferramenta também emite `cad-ferramenta` `'mover'` e `null`) | 2.54.0 |
 | `onEyedropperSampled` | `cad-conta-gotas` | `{ cor: string, feicao: Feicao \| null, estilo }` (`cor` vazia e `feicao` nula se clicou no vazio) | Fase 6 |
 | (ferramenta ativa mudou) | `cad-ferramenta` | `{ ferramenta: string \| null }` | Fase 6 |
 | (feição desenhada, buffer ou cópia) | `cad-feicao-criada` | `{ camadaId, feicao }` | Fase 6 |
@@ -46,7 +49,8 @@ com nomes em português seguindo o restante da API; o mapeamento exato está em 
 ## Ordem dos eventos nas ferramentas de desenho (garantias)
 
 Vale para **todas** as ferramentas (`ponto`, `linha`, `poligono`, `retangulo`, `elipse`, `poligono-regular`, `estrela`,
-`circulo`, `texto`, `caneta`, `medir-distancia`, `medir-area`, `dividir`, `offset`, `selecao-laco`, `conta-gotas`); há um teste
+`circulo`, `texto`, `caneta`, `medir-distancia`, `medir-area`, `dividir`, `offset`, `selecao-laco`, `conta-gotas`; `mover` tem a
+seção própria abaixo); há um teste
 parametrizado para cada uma (`tests/feicoes-ferramentas-lacunas.test.ts`).
 
 1. Quando o evento de conclusão sai (`cad-feicao-criada`, `cad-medicao`, `cad-feicao-dividida`, `cad-selecao` do laço,
@@ -61,6 +65,30 @@ parametrizado para cada uma (`tests/feicoes-ferramentas-lacunas.test.ts`).
    - `dividir`, quando a feição cortada estava selecionada (ela sai e a seleção muda), encerra a ferramenta antes de
      remover a original. Sem seleção envolvida, `dividir` continua ativa para o próximo corte.
 4. As demais ferramentas não mexem na seleção (criar uma feição não a seleciona).
+
+## Ferramenta `mover` (feições comuns pelo mouse)
+
+Move a **seleção** (uma ou várias feições, de uma ou várias camadas desbloqueadas). Gesto igual ao dos blocos:
+
+1. Ligar: `definirFerramenta('mover')` ou `moverFeicoesPorMouse(refs?)` (sem `refs`, usa a seleção). Sem seleção devolve
+   `{ ok: false, motivo: 'sem-selecao' }`; sem nada movível, o motivo da recusa (`camada-bloqueada`, `feicao-bloqueada`, `bloco`)
+   e o evento `cad-movimento-recusado`.
+2. Clique no **ponto de referência**, depois clique no **destino**. O cursor mostra a prévia ao vivo (nada é gravado) e uma linha
+   elástica da referência ao cursor. **Snap** vale nos dois cliques (como nas demais ferramentas) e **Shift** trava a direção em
+   múltiplos de 45° (ortogonal) a partir da referência. Destino igual à referência é ignorado.
+3. **Esc** ou **botão direito** cancela: nada é gravado e a tela volta ao gravado.
+4. Confirmou: **uma** transação, **um** `cad-feicao-movida` e **um** patch `inverso` (`desfazerBloco(inverso)` desfaz todas as feições de
+   uma vez e devolve o patch que refaz). O kit não guarda histórico: o app registra o `inverso` na própria pilha de desfazer.
+5. Com um **bloco** selecionado, a ferramenta usa o gesto de blocos (`moverBlocoPorMouse`, evento `cad-bloco-regerado`); feições de bloco
+   misturadas a feições comuns são recusadas (`motivo: 'bloco'`).
+
+Sem o mouse: `moverFeicoes(refs, lesteM, norteM)` (metros para leste e norte; curvas e alças acompanham, como em `deslocarGeometria`).
+Camada ou feição bloqueada, bloco e feição inexistente são **puladas e reportadas** (`recusadas` e `cad-movimento-recusado`); o resto se move.
+Entrada inválida (`NaN`, `Infinity`, refs malformadas) é recusada sem lançar. Pelo `ui-bus`: `moverFeicoes`, `moverFeicoesPorMouse`, `cancelarMoverFeicoes`.
+
+**Atalho e ícone:** o ícone é `mover` (`ICONES_FERRAMENTAS.mover` / `icone: 'mover'` na paleta) e o atalho sugerido é **M** (como o `MOVE` do CAD).
+Quem registra a tecla é o item da paleta ou da ribbon (`{ id: 'mover', icone: 'mover', atalho: 'M' }`, e `ui-change` → `definirFerramenta('mover')`);
+o canvas em si só trata Esc e o botão direito durante o gesto. No botão da barra rápida (`ferramentas="mover"` ou `todas`) o botão é marcado enquanto o gesto está ativo.
 
 ### `cad-texto-solicitado` (texto com modal próprio)
 

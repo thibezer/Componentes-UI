@@ -15,7 +15,7 @@ import {
 
 export const FERRAMENTAS = [
   'ponto', 'linha', 'poligono', 'retangulo', 'elipse', 'poligono-regular', 'estrela', 'circulo', 'texto', 'caneta',
-  'medir-distancia', 'medir-area', 'dividir', 'offset', 'selecao-laco', 'conta-gotas'
+  'medir-distancia', 'medir-area', 'dividir', 'offset', 'selecao-laco', 'conta-gotas', 'mover'
 ] as const;
 
 export type Ferramenta = (typeof FERRAMENTAS)[number];

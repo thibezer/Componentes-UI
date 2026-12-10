@@ -3,6 +3,7 @@
  * Responsabilidade única: tipos de entrada/saída (opções, lotes, resultados) sem lógica.
  */
 import type { LayerStyleDef } from '../../gerencigeo-canvas/types';
+import type { Feicao } from '../../gerencigeo-canvas/feature_types';
 import type { MotivoRecusaEdicao } from '../../gerencigeo-canvas/feature_edicao_ops';
 import type { OpcaoHud } from '../../gerencigeo-canvas/feature_hud';
 import type { OpcaoVisual } from '../../gerencigeo-canvas/feature_visuais';
@@ -89,8 +90,30 @@ export interface VisuaisCad {
 
 export interface ResultadoFerramenta {
   ok: boolean;
-  motivo?: 'ferramenta-invalida' | 'sem-mapa' | 'sem-camada' | 'camada-invalida' | 'camada-bloqueada';
+  motivo?: 'ferramenta-invalida' | 'sem-mapa' | 'sem-camada' | 'camada-invalida' | 'camada-bloqueada'
+    | 'sem-selecao' | 'feicao-bloqueada' | 'bloco' | 'inexistente' | 'ocupado';
 }
+
+/** Por que uma feição não se move (`cad-movimento-recusado`, `ResultadoMoverFeicoes`). */
+export type MotivoRecusaMovimento = 'camada-bloqueada' | 'feicao-bloqueada' | 'bloco' | 'inexistente';
+
+export interface RecusaMovimento {
+  camadaId: string;
+  id: string;
+  motivo: MotivoRecusaMovimento;
+}
+
+/** Contagem do que mudou de lugar: feições comuns (`moverFeicoes`); o patch `inverso` desfaz tudo de uma vez (`desfazerBloco`). */
+export type ResultadoMoverFeicoes =
+  | {
+    ok: true;
+    movidas: Array<{ camadaId: string; id: string }>;
+    recusadas: RecusaMovimento[];
+    lesteM: number;
+    norteM: number;
+    inverso: { camadas: Record<string, { adicionar: Feicao[]; remover: string[] }> };
+  }
+  | { ok: false; motivo: MotivoRecusaMovimento | 'sem-feicoes' | 'deslocamento-invalido' | 'sem-deslocamento' | 'geometria-invalida'; recusadas: RecusaMovimento[] };
 
 export interface ResultadoEdicao {
   ok: boolean;

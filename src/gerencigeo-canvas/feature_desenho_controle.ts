@@ -116,7 +116,8 @@ const NOME: Record<Ferramenta, string> = {
   ponto: 'Ponto', linha: 'Linha', poligono: 'Polígono', retangulo: 'Retângulo', elipse: 'Elipse',
   'poligono-regular': 'Polígono regular (hexágono)', estrela: 'Estrela', circulo: 'Círculo',
   texto: 'Texto', caneta: 'Caneta (Bézier)', 'medir-distancia': 'Medir distância', 'medir-area': 'Medir área',
-  dividir: 'Dividir polígono', offset: 'Offset', 'selecao-laco': 'Seleção por laço', 'conta-gotas': 'Conta-gotas'
+  dividir: 'Dividir polígono', offset: 'Offset', 'selecao-laco': 'Seleção por laço', 'conta-gotas': 'Conta-gotas',
+  mover: 'Mover'
 };
 
 const DICA: Record<Ferramenta, string> = {
@@ -127,7 +128,8 @@ const DICA: Record<Ferramenta, string> = {
   caneta: 'Clique = reta · arraste = curva · arraste as alças já colocadas para ajustar (Shift solta a simetria) · Enter conclui · 1º ponto fecha', 'medir-distancia': 'Clique nos pontos · Enter conclui',
   'medir-area': 'Clique nos vértices · Enter conclui', dividir: 'Desenhe a linha de corte · Enter aplica', offset: 'Clique no objeto e depois do lado do offset',
   'selecao-laco': 'Desenhe o laço · Enter ou 1º ponto fecha e seleciona',
-  'conta-gotas': 'Clique numa feição para copiar o estilo'
+  'conta-gotas': 'Clique numa feição para copiar o estilo',
+  mover: 'Clique na referência e depois no destino · Shift trava a direção · Esc cancela'
 };
 
 export class ControleDesenho {
