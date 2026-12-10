@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.52.1 — 2026-12-10
+
+> No app: `npm install @thibezer/ui-components-kit@2.52.1` (ou `npm run update:kit`).
+
+### Usabilidade (`ui-camadas`)
+
+- Fontes mínimas de 10px (antes 8,5–9,5px) e texto de camada vazia maior, que orienta: "Camada vazia — desenhe ou arraste feições".
+
 ## 2.52.0 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.52.0` (ou `npm run update:kit`).

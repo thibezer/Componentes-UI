@@ -92,7 +92,7 @@ export function renderizarAvisoTruncamento(camadaIdSeguro: string, exibidas: num
 }
 
 export function renderizarLinhaVazia(ehGrupo: boolean): string {
-  return `<div class="ui-empty-row"><span>${ehGrupo ? 'Grupo vazio (adicione subcamadas ou feições)' : 'Camada vazia'}</span></div>`;
+  return `<div class="ui-empty-row"><span>${ehGrupo ? 'Grupo vazio (adicione subcamadas ou feições)' : 'Camada vazia — desenhe ou arraste feições'}</span></div>`;
 }
 
 /** Campos da feição que aparecem na linha: se nenhum mudou, a linha desenhada continua válida. */

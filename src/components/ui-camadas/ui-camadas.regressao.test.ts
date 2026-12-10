@@ -1270,7 +1270,7 @@ describe('UICamadas - revisão profunda (falhavam antes)', () => {
   describe('textos e tokens', () => {
     it('camada sem itens diz "Camada vazia", não fala em grupo', () => {
       const el = criarPainel([{ id: 'v', name: 'V' }], []);
-      expect(q(el, '.ui-empty-row').textContent!.trim()).toBe('Camada vazia');
+      expect(q(el, '.ui-empty-row').textContent!.trim()).toBe('Camada vazia — desenhe ou arraste feições');
     });
 
     it('o aviso de feições truncadas usa classe, sem estilo inline', () => {

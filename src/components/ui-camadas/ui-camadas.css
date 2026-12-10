@@ -198,7 +198,7 @@
 }
 
 .ui-tree-count-badge {
-  font-size: 9px;
+  font-size: 10px;
   font-family: var(--ui-fonte-codigo, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 7%, transparent);
@@ -654,7 +654,7 @@
 }
 
 .ui-count-chip {
-  font-size: 9px;
+  font-size: 10px;
   font-family: var(--ui-fonte-codigo, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-variant-numeric: tabular-nums;
   color: var(--ui-cor-texto-secundario, #888899);
@@ -809,7 +809,7 @@
 }
 
 .ui-drawer-layer-chip {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--ui-cor-texto-secundario, #888899);
   background: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 7%, transparent);
@@ -968,7 +968,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 6px;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.45px;
@@ -1030,7 +1030,7 @@
 }
 
 .ui-drawer-badge {
-  font-size: 9.5px;
+  font-size: 10px;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -1183,7 +1183,7 @@
 }
 
 .ui-drawer-meta-info {
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--ui-cor-texto-secundario, #888899);
 }
 
@@ -1200,7 +1200,7 @@
   border-radius: var(--ui-raio-sm, 4px);
   height: 19px;
   padding: 0 7px;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -1418,7 +1418,7 @@
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   color: var(--ui-cor-texto, #e1e1e6);
   height: 19px;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 500;
   padding: 0 7px;
   border-radius: 4px;
@@ -1585,7 +1585,7 @@
 }
 
 .ui-basemap-card span {
-  font-size: 9.5px;
+  font-size: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1623,7 +1623,7 @@
   display: flex;
   align-items: center;
   padding-left: 36px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ui-cor-texto-secundario, #666677);
   font-style: italic;
   background: var(--ui-cor-fundo-recuado, rgba(0, 0, 0, 0.15));
@@ -1820,7 +1820,7 @@
   margin-left: 6px;
   padding: 0 5px;
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   line-height: 14px;
   border-radius: var(--ui-raio-sm, 4px);
@@ -1830,7 +1830,7 @@
 .ui-bloco-derivado {
   margin-left: 6px;
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.02em;
   font-style: italic;
   color: var(--ui-cor-texto-secundario, #888899);
