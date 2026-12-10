@@ -103,6 +103,8 @@ const PUROS_SEM_DOM = [
     'gerencigeo-canvas/prancha',
     // blocos paramétricos (definição, avaliação, reconciliação): docs/blocos-compostos.md
     'gerencigeo-canvas/blocos',
+    // rede de corredores (cruzamentos e esquinas de corredores unidos): docs/rede-corredores.md
+    'gerencigeo-canvas/rede-corredores',
     'gerencigeo-canvas/feature_types.ts',
     'gerencigeo-canvas/feature_metricas.ts',
     'gerencigeo-canvas/feature_formas.ts',
