@@ -1,8 +1,8 @@
 # Changelog
 
-## 2.50.0 — 2026-12-09
+## 2.51.0 — 2026-12-09
 
-> No app: `npm install @thibezer/ui-components-kit@2.50.0` (ou `npm run update:kit`). Nada muda para quem não usar `data-densidade` nem `definirTemaMedidas`.
+> No app: `npm install @thibezer/ui-components-kit@2.51.0` (ou `npm run update:kit`).
 
 ### `solicitarTexto`: o `window.prompt()` acessível (minor)
 
@@ -14,6 +14,10 @@
 - **`<optgroup label>`:** cabeçalho não selecionável por grupo (`role="group"`, `::part(grupo)`/`grupo-rotulo`), ordem preservada, teclado pula cabeçalhos, `optgroup[disabled]`/`option[disabled]` desabilitam itens. `ItemLista` ganhou `grupo`, `grupoId`, `desabilitado`. Sem optgroup, a saída é a mesma de antes.
 - **Valor inicial:** sem `selected`, `value` e `texto-padrao`/`placeholder`, vale a 1ª opção habilitada (sem disparar `input`/`change`); `form.reset()` volta a ela. Com `texto-padrao` o valor segue `''`. Atenção: `ui-select obrigatorio` sem `texto-padrao` agora nasce válido.
 - Guia: `docs/ui-select.md`. Testes: `ui-lista-flutuante.optgroup.test.ts`.
+
+## 2.50.0 — 2026-12-09
+
+> No app: `npm install @thibezer/ui-components-kit@2.50.0` (ou `npm run update:kit`). Nada muda para quem não usar `data-densidade` nem `definirTemaMedidas`.
 
 ### Tema de medidas (densidade, altura e raio em um só ponto)
 
