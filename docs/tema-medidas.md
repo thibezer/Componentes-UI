@@ -27,4 +27,6 @@ Escuta `ui-tema-medidas` (`detail`: densidade, altura, raio). Entradas inválida
 | padrao | 26 / 34 / 42 | 4 / 8 / 16 / 24 |
 | confortavel | 32 / 40 / 48 | 6 / 10 / 20 / 30 |
 
+`ui-tabela` segue o preset pelo respiro das células (atributo `densidade` próprio da tabela vence); `ui-ribbon` deriva os botões pequenos de `--ui-altura-sm` (`sm - 2px`; sobrescreva com `--ui-ferr-altura-pequena`).
+
 Fora do contrato por projeto: `ui-camadas` (árvore densa, 22px próprios).

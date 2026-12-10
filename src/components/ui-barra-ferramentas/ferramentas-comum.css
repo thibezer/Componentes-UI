@@ -283,7 +283,7 @@
 
 .ui-ferr-split--pequeno .ui-ferr-split__gatilho {
   width: 16px;
-  height: 24px;
+  height: var(--ui-ferr-altura-pequena, calc(var(--ui-altura-sm, 26px) - 2px));
   padding: 0;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;

@@ -41,6 +41,7 @@
   --ui-espaco-sm: 6px;
   --ui-espaco-md: 12px;
   --ui-espaco-lg: 18px;
+  --ui-tabela-padding-normal: 4px 8px;
 }
 
 [data-densidade="padrao"] {
@@ -52,6 +53,7 @@
   --ui-espaco-sm: 8px;
   --ui-espaco-md: 16px;
   --ui-espaco-lg: 24px;
+  --ui-tabela-padding-normal: 10px 16px;
 }
 
 [data-densidade="confortavel"] {
@@ -63,6 +65,7 @@
   --ui-espaco-sm: 10px;
   --ui-espaco-md: 20px;
   --ui-espaco-lg: 30px;
+  --ui-tabela-padding-normal: 16px 20px;
 }
 
 /* Customização de Formato: Squarecircles / Squircle (Cantos Suaves / Superelipse)

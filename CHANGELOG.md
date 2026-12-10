@@ -4,7 +4,7 @@
 
 ### Tema de medidas (densidade, altura e raio em um só ponto)
 
-- **`definirTemaMedidas({ densidade, altura, raio }, alvo?)`**, `lerTemaMedidas`, `limparTemaMedidas`, `normalizarDensidade` (L1, `core/tema-medidas.ts`) e o evento `ui-tema-medidas`. Presets CSS `data-densidade="compacta|padrao|confortavel"` ajustam alturas sm/md/lg e a escala de espaço, sem JS. `ui-texto-editavel` passou a seguir `--ui-altura-sm/lg`. Guia: `docs/tema-medidas.md`.
+- **`definirTemaMedidas({ densidade, altura, raio }, alvo?)`**, `lerTemaMedidas`, `limparTemaMedidas`, `normalizarDensidade` (L1, `core/tema-medidas.ts`) e o evento `ui-tema-medidas`. Presets CSS `data-densidade="compacta|padrao|confortavel"` ajustam alturas sm/md/lg e a escala de espaço, sem JS. `ui-texto-editavel` passou a seguir `--ui-altura-sm/lg`. `ui-tabela` (respiro das células) e `ui-ribbon` (botões pequenos, abas auxiliares e split: `sm - 2px`, 24px no padrão) também seguem `data-densidade`; o ribbon aceita `--ui-ferr-altura-pequena`. Guia: `docs/tema-medidas.md`.
 
 ## 2.49.0 — 2026-12-09
 
