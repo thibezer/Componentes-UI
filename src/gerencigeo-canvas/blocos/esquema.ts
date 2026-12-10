@@ -5,7 +5,7 @@
  * nunca lança e sempre devolve valores utilizáveis (padrão no lugar do que for inválido).
  */
 import type { GeometriaFeicao, Par } from '../feature_types';
-import { avaliarExpr, marcadoresDoTexto, NOMES_RESERVADOS } from './formula';
+import { avaliarExpr, deslocamentosDeIndice, marcadoresDoTexto, NOMES_RESERVADOS } from './formula';
 import { VARIAVEIS_DA_GUIA } from './medidas';
 import { sanearValores } from './marcas';
 import { expandirParametrosCompostos } from './compostos';
@@ -399,12 +399,13 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
           const de = ba.de === '@guia' ? (guia === 'poligono' ? '@guia' : null) : (typeof ba.de === 'string' && elPorId.has(ba.de) ? ba.de : null);
           const g = gera(ba.gera);
           const temQtd = ba.partes !== undefined || ba.comprimento !== undefined;
-          const ok = de && g && temQtd && [ba.partes, ba.comprimento, ba.angulo].every((x) => x === undefined || exprValida(x));
+          const ok = de && g && temQtd && [ba.partes, ba.comprimento, ba.angulo, ba.maximo].every((x) => x === undefined || exprValida(x));
           if (!ok) return void erros.push(`${onde} (dividir): de ("@guia" com guia poligono, ou elemento), partes ou comprimento, e gera (elemento "@acao")`);
           const a: AcaoBloco = { tipo: 'dividir', de: de as string, gera: g as string };
           if (ba.partes !== undefined) a.partes = ba.partes as Expr;
           if (ba.comprimento !== undefined) a.comprimento = ba.comprimento as Expr;
           if (ba.angulo !== undefined) a.angulo = ba.angulo as Expr;
+          if (ba.maximo !== undefined) a.maximo = ba.maximo as Expr;
           acoes.push(a);
           break;
         }
@@ -463,14 +464,20 @@ function validar(bruta: unknown, erros: string[]): ResultadoValidacao {
     if (p.tipo === 'linear') confereVariaveis(`parametros[${i}].formula`, p.formula);
   });
   acoes.forEach((a, i) => {
-    const campos: string[] = ['passo', 'contagem', 'linhas', 'passoLinha', 'inicio', 'distancia', 'partes', 'comprimento', 'angulo', 'largura', 'dx', 'dy', 'deslocamento', 'limiteMitra'];
+    const campos: string[] = ['passo', 'contagem', 'linhas', 'passoLinha', 'inicio', 'distancia', 'partes', 'comprimento', 'angulo', 'maximo', 'largura', 'dx', 'dy', 'deslocamento', 'limiteMitra'];
     for (const k of campos) confereVariaveis(`acoes[${i}].${k}`, (a as unknown as Record<string, unknown>)[k]);
   });
-  const marcadoresPermitidos = new Set<string>(['chave', ...porId.keys(), ...doTipoDaGuia]);
+  const marcadoresPermitidos = new Set<string>(['chave', 'n', ...porId.keys(), ...doTipoDaGuia]);
   const confereMarcadores = (onde: string, texto: unknown): void => {
     if (typeof texto !== 'string') return;
     for (const nomeM of marcadoresDoTexto(texto)) {
-      if (!marcadoresPermitidos.has(nomeM)) erros.push(`${onde}: "{${nomeM}}" não é a chave, um parâmetro nem uma variável da guia`);
+      if (!marcadoresPermitidos.has(nomeM)) erros.push(`${onde}: "{${nomeM}}" não é a chave, n, um parâmetro nem uma variável da guia`);
+    }
+    for (const d of deslocamentosDeIndice(texto)) {
+      const p = porId.get(d);
+      if (p && (p.tipo === 'texto' || p.tipo === 'inverter')) {
+        erros.push(`${onde}: deslocamento "{n+...}" exige parâmetro numérico, mas "${d}" é "${p.tipo}"`);
+      }
     }
   };
   const percorrer = (onde: string, v: unknown, nivel: number): void => {

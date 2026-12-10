@@ -12,7 +12,7 @@ import { dividirPoligonoComLinha, offsetParalelo } from '../feature_algoritmos';
 import { faixaDeLinha } from './corredor';
 import { sanearParametros } from './esquema';
 import { avaliarExpr, interpolarTexto } from './formula';
-import { variaveisDaGuia } from './medidas';
+import { direcaoMaiorLado, variaveisDaGuia } from './medidas';
 import { metrosPorUnidade } from './unidade';
 import { fatorDaMatriz, localParaMapa, mapaParaLocal, mapearGeometria, matrizDaInstancia, rotacaoDaInstancia } from './transformacao';
 import type {
@@ -360,35 +360,32 @@ function acaoDividir(x: Execucao, a: Extract<AcaoBloco, { tipo: 'dividir' }>): v
     x.avisos.push('dividir: partes ou comprimento inválido, ignorei a ação');
     return;
   }
+  let maximo: number | null = null;
+  if (a.maximo !== undefined) {
+    const m = x.expr(a.maximo, null, 'dividir.maximo');
+    if (m !== null) {
+      if (Number.isFinite(m) && m >= 1) maximo = Math.floor(m);
+      else x.avisos.push('dividir: maximo inválido (< 1), ignorei o teto');
+    }
+  }
   const fontes = fontesDe(x, a.de);
   const novos: Item[] = [];
   for (const f of fontes) {
+    if (maximo !== null && novos.length >= maximo) break;
     if (f.geo.tipo !== 'Polygon') {
       x.avisos.push('dividir: só polígonos podem ser divididos');
       continue;
     }
     const anel = f.geo.aneis[0];
-    let u: Par;
     const ang = a.angulo !== undefined ? x.expr(a.angulo, null, 'dividir.angulo') : null;
-    if (ang !== null) u = [Math.cos(ang * GRAU), Math.sin(ang * GRAU)];
-    else {
-      let melhor = -1;
-      u = [1, 0];
-      for (let i = 0; i < anel.length; i++) {
-        const p = anel[i];
-        const q = anel[(i + 1) % anel.length];
-        const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        if (len > melhor) {
-          melhor = len;
-          u = len > 0 ? [(q[0] - p[0]) / len, (q[1] - p[1]) / len] : [1, 0];
-        }
-      }
-    }
+    const u: Par = ang !== null ? [Math.cos(ang * GRAU), Math.sin(ang * GRAU)] : direcaoMaiorLado(anel);
     const pecas = dividirAnel(x, anel, u, partes !== null && partes >= 1 ? partes : null, comprimento);
-    pecas.forEach((p, i) => {
-      const k = pad(i + 1, pecas.length);
-      novos.push({ chave: fontes.length === 1 ? k : `${f.chave}.${k}`, geo: { tipo: 'Polygon', aneis: [p] } });
-    });
+    const total = pecas.length;
+    const limiteFonte = maximo !== null ? Math.min(total, maximo - novos.length) : total;
+    for (let i = 0; i < limiteFonte; i++) {
+      const k = pad(i + 1, total);
+      novos.push({ chave: fontes.length === 1 ? k : `${f.chave}.${k}`, geo: { tipo: 'Polygon', aneis: [pecas[i]] } });
+    }
   }
   x.itens.set(a.gera, novos);
 }
@@ -476,13 +473,18 @@ const EXECUTORES: { [K in AcaoBloco['tipo']]: (x: Execucao, a: Extract<AcaoBloco
 };
 
 /** Cópia de `v` com os textos interpolados (objetos e listas aninhados, até 6 níveis). */
-function interpolarProfundo(v: unknown, valorDe: (nome: string) => ValorParametro | undefined, nivel: number): unknown {
-  if (typeof v === 'string') return interpolarTexto(v, valorDe);
+function interpolarProfundo(
+  v: unknown,
+  valorDe: (nome: string) => ValorParametro | undefined,
+  nivel: number,
+  opcoes?: { parametroN?: boolean }
+): unknown {
+  if (typeof v === 'string') return interpolarTexto(v, valorDe, opcoes);
   if (nivel >= 6) return v;
-  if (Array.isArray(v)) return v.map((x) => interpolarProfundo(x, valorDe, nivel + 1));
+  if (Array.isArray(v)) return v.map((x) => interpolarProfundo(x, valorDe, nivel + 1, opcoes));
   if (v && typeof v === 'object') {
     const saida: Record<string, unknown> = {};
-    for (const k of Object.keys(v)) saida[k] = interpolarProfundo((v as Record<string, unknown>)[k], valorDe, nivel + 1);
+    for (const k of Object.keys(v)) saida[k] = interpolarProfundo((v as Record<string, unknown>)[k], valorDe, nivel + 1, opcoes);
     return saida;
   }
   return v;
@@ -544,8 +546,11 @@ function avaliar(def: DefinicaoBloco, entrada: EntradaAvaliacao, opcoes: OpcoesA
     x.limite(x.total(), a.tipo);
   }
 
-  const textoDe = (it: Item): ((nome: string) => ValorParametro | undefined) => (nome) => {
+  const temParametroN = Object.prototype.hasOwnProperty.call(valores, 'n');
+  const opcoesTexto = temParametroN ? { parametroN: true } : undefined;
+  const textoDe = (it: Item, indice: number): ((nome: string) => ValorParametro | undefined) => (nome) => {
     if (nome === 'chave') return it.chave;
+    if (nome === 'n' && !temParametroN) return indice;
     if (nome.startsWith('@')) return Object.prototype.hasOwnProperty.call(medidas, nome) ? medidas[nome] : undefined;
     return Object.prototype.hasOwnProperty.call(valores, nome) ? valores[nome] : undefined;
   };
@@ -553,21 +558,23 @@ function avaliar(def: DefinicaoBloco, entrada: EntradaAvaliacao, opcoes: OpcoesA
   for (const el of def.elementos) {
     if (el.auxiliar) continue; // elemento de trabalho: serviu às ações, não vira feição
     const vistas = new Set<string>();
+    let indice = 0;
     for (const it of x.itens.get(el.id) ?? []) {
+      indice++;
       x.checar();
       if (vistas.has(it.chave)) throw new FalhaBloco('chave-duplicada', `elemento "${el.id}": chave "${it.chave}" repetida`);
       vistas.add(it.chave);
-      const valorDe = textoDe(it);
+      const valorDe = textoDe(it, indice);
       const emMetros = fm === 1 ? it.geo : mapearGeometria(it.geo, (p) => [p[0] * fm, p[1] * fm], fm);
       let geometria = localParaMapa(emMetros, origem, espaco);
-      if (geometria.tipo === 'Text') geometria = { ...geometria, texto: interpolarTexto(geometria.texto, valorDe) };
+      if (geometria.tipo === 'Text') geometria = { ...geometria, texto: interpolarTexto(geometria.texto, valorDe, opcoesTexto) };
       if (!saidaValida(geometria)) throw new FalhaBloco('saida-invalida', `elemento "${el.id}", chave "${it.chave}": geometria inválida`);
       const m: MembroGerado = { elemento: el.id, chave: it.chave, geometria };
       if (el.camadaId) m.camadaId = el.camadaId;
-      const nomeFinal = el.nome ? interpolarTexto(el.nome, valorDe).trim() : '';
+      const nomeFinal = el.nome ? interpolarTexto(el.nome, valorDe, opcoesTexto).trim() : '';
       if (nomeFinal) m.nome = nomeFinal;
       if (el.estilo) m.estilo = { ...el.estilo };
-      if (el.propriedades) m.propriedades = interpolarProfundo(el.propriedades, valorDe, 0) as Record<string, unknown>;
+      if (el.propriedades) m.propriedades = interpolarProfundo(el.propriedades, valorDe, 0, opcoesTexto) as Record<string, unknown>;
       if (el.bloqueada) m.bloqueada = true;
       membros.push(m);
     }

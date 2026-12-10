@@ -183,12 +183,28 @@ export function avaliarExpr(expr: Expr | undefined | null, variaveis: Readonly<R
 
 // ---------- textos com {parametro} ----------
 
-const MARCADOR = /\{(@?[A-Za-z_][A-Za-z0-9_]*)(?::(\d{1,2}))?\}/g;
+const MARCADOR = /\{(?:(n)(?:\s*([+-])\s*(@?[A-Za-z_][A-Za-z0-9_]*|\d+))?|(@?[A-Za-z_][A-Za-z0-9_]*))(?::(\d{1,2}))?\}/g;
 
-/** Os nomes citados como `{nome}` / `{nome:2}` no texto (sem repetir). */
+/** Os nomes citados como `{nome}` / `{nome:2}` / `{n+inicio}` no texto (sem repetir). */
 export function marcadoresDoTexto(texto: string): string[] {
   const nomes = new Set<string>();
-  for (const m of texto.matchAll(MARCADOR)) nomes.add(m[1]);
+  for (const m of texto.matchAll(MARCADOR)) {
+    if (m[1]) {
+      nomes.add(m[1]);
+      if (m[3] && !/^\d+$/.test(m[3])) nomes.add(m[3]);
+    } else if (m[4]) {
+      nomes.add(m[4]);
+    }
+  }
+  return [...nomes];
+}
+
+/** Nomes de parâmetros/variáveis usados como deslocamento em `{n+nome}` ou `{n-nome}`. */
+export function deslocamentosDeIndice(texto: string): string[] {
+  const nomes = new Set<string>();
+  for (const m of texto.matchAll(MARCADOR)) {
+    if (m[1] && m[3] && !/^\d+$/.test(m[3])) nomes.add(m[3]);
+  }
   return [...nomes];
 }
 
@@ -199,10 +215,36 @@ export function valorComoTexto(v: ValorParametro, casas?: number): string {
   return v;
 }
 
-/** Troca `{nome}` e `{nome:casas}` pelo valor que `valorDe` der; o que ele não conhecer (`undefined`) fica como está. */
-export function interpolarTexto(texto: string, valorDe: (nome: string) => ValorParametro | undefined): string {
-  return texto.replace(MARCADOR, (inteiro, nome: string, casas: string | undefined) => {
-    const v = valorDe(nome);
-    return v === undefined ? inteiro : valorComoTexto(v, casas === undefined ? undefined : Number(casas));
+function formatarIndice(v: number, digitos?: number): string {
+  const n = Math.trunc(v);
+  if (digitos === undefined) return String(n);
+  return n < 0 ? `-${String(-n).padStart(digitos, '0')}` : String(n).padStart(digitos, '0');
+}
+
+/** Troca `{nome}`, `{nome:casas}`, `{n}`, `{n:digitos}` e `{n+inicio:digitos}` pelo valor que `valorDe` der. */
+export function interpolarTexto(
+  texto: string,
+  valorDe: (nome: string) => ValorParametro | undefined,
+  opcoes?: { parametroN?: boolean }
+): string {
+  return texto.replace(MARCADOR, (inteiro, nNome: string | undefined, op: string | undefined, desloc: string | undefined, outro: string | undefined, casas: string | undefined) => {
+    const numCasas = casas === undefined ? undefined : Number(casas);
+    if (nNome) {
+      const base = valorDe('n');
+      if (op && desloc) {
+        if (typeof base !== 'number' || !Number.isFinite(base)) return inteiro;
+        const delta = /^\d+$/.test(desloc) ? Number(desloc) : valorDe(desloc);
+        if (typeof delta !== 'number' || !Number.isFinite(delta)) return inteiro;
+        const res = op === '+' ? base + delta : base - delta;
+        return formatarIndice(res, numCasas);
+      }
+      if (base === undefined) return inteiro;
+      if (!opcoes?.parametroN && typeof base === 'number' && Number.isFinite(base)) {
+        return formatarIndice(base, numCasas);
+      }
+      return valorComoTexto(base, numCasas);
+    }
+    const v = outro ? valorDe(outro) : undefined;
+    return v === undefined ? inteiro : valorComoTexto(v, numCasas);
   });
 }

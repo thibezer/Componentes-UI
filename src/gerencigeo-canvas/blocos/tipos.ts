@@ -138,9 +138,10 @@ export interface ElementoBloco {
   geometria: GeometriaElemento;
   camadaId?: string;
   /**
-   * Nome do membro. `{chave}` vira a chave do item (`"Lote {chave}"` → `"Lote 03"`); `{id}` vira o valor do parâmetro `id`
-   * (`"{nomeRua}"`); `{id:2}` fixa as casas decimais de um número; `{@area:1}` usa uma variável da guia. O mesmo vale para os
-   * textos das `propriedades` e para o `texto` de um elemento `Text`.
+   * Nome do membro. `{chave}` vira a chave do item (`"Lote {chave}"` → `"Lote 03"`); `{n}` vira a posição sequencial (1..N)
+   * dentro do elemento (`{n:3}` com zeros à esquerda, `{n+inicio}` ou `{n+10}` com deslocamento); `{id}` vira o valor do
+   * parâmetro `id` (`"{nomeRua}"`); `{id:2}` fixa as casas decimais de um número; `{@area:1}` / `{@angulo:1}` usa uma variável
+   * da guia. O mesmo vale para os textos das `propriedades` e para o `texto` de um elemento `Text`.
    */
   nome?: string;
   estilo?: EstiloFeicao;
@@ -230,6 +231,8 @@ export interface AcaoDividir {
   comprimento?: Expr;
   /** Direção do eixo de divisão em graus (anti-horário do leste). Padrão: a do maior lado. */
   angulo?: Expr;
+  /** Teto opcional de peças geradas pela ação (somando todas as fontes). */
+  maximo?: Expr;
   gera: string;
 }
 

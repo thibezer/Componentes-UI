@@ -9,7 +9,7 @@ import type { TipoGuia } from './tipos';
 export const VARIAVEIS_DA_GUIA: Readonly<Record<TipoGuia, readonly string[]>> = Object.freeze({
   ponto: [],
   linha: ['@comprimento', '@vertices'],
-  poligono: ['@area', '@perimetro', '@frente', '@profundidade', '@vertices']
+  poligono: ['@area', '@perimetro', '@frente', '@profundidade', '@angulo', '@vertices']
 });
 
 const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
@@ -29,11 +29,28 @@ function areaAnel(a: readonly Par[]): number {
   return Math.abs(s) / 2;
 }
 
+/** Direção unitária `[ux, uy]` do maior lado do anel (ou `[1, 0]` se degenerado). */
+export function direcaoMaiorLado(anel: readonly Par[]): Par {
+  let melhor = -1;
+  let u: Par = [1, 0];
+  for (let i = 0; i < anel.length; i++) {
+    const p = anel[i];
+    const q = anel[(i + 1) % anel.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len > melhor) {
+      melhor = len;
+      u = len > 0 ? [(q[0] - p[0]) / len, (q[1] - p[1]) / len] : [1, 0];
+    }
+  }
+  return u;
+}
+
 /**
  * Variáveis da guia, no referencial local em metros:
  * - linha: `@comprimento` (soma dos trechos), `@vertices`;
  * - polígono: `@area` (anel externo menos os furos), `@perimetro` (anel externo), `@frente` (1º lado, do 1º ao 2º vértice),
- *   `@profundidade` (maior distância dos vértices à reta da frente), `@vertices`.
+ *   `@profundidade` (maior distância dos vértices à reta da frente), `@angulo` (direção do maior lado em graus,
+ *   anti-horário do leste), `@vertices`.
  * O que não puder ser medido (guia degenerada) fica de fora, e a fórmula que o usar cai no valor padrão.
  */
 export function variaveisDaGuia(tipo: TipoGuia, guia: GeometriaFeicao): Record<string, number> {
@@ -72,6 +89,18 @@ export function variaveisDaGuia(tipo: TipoGuia, guia: GeometriaFeicao): Record<s
         for (const r of anel) prof = Math.max(prof, Math.abs(ux * (r[1] - p[1]) - uy * (r[0] - p[0])));
         v['@profundidade'] = prof;
         break;
+      }
+      if (anel.length >= 2) {
+        const u = direcaoMaiorLado(anel);
+        // só expõe @angulo se houver ao menos um lado não degenerado
+        for (let i = 0; i < anel.length; i++) {
+          const p = anel[i];
+          const q = anel[(i + 1) % anel.length];
+          if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9) {
+            v['@angulo'] = Math.atan2(u[1], u[0]) * (180 / Math.PI);
+            break;
+          }
+        }
       }
     }
   } catch {
