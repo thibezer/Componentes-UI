@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.55.0 — 2026-12-10
+
+> No app: `npm install @thibezer/ui-components-kit@2.55.0` (ou `npm run update:kit`).
+
+### Blocos paramétricos (`@thibezer/ui-components-kit/blocos`) e `<ui-editor-bloco>` (minor)
+
+- **Ângulo relativo em `dividir` (`@angulo`):** nova variável da guia `poligono` em `VARIAVEIS_DA_GUIA` (`@angulo`, em graus, anti-horário do leste — calculada pela mesma função `direcaoMaiorLado` usada quando `angulo` é omitido). Permite fórmulas como `angulo: "@angulo + 90"` para dividir perpendicularmente ao maior lado em qualquer rotação. Citar `@angulo` em guia `linha` ou `ponto` é erro de definição.
+- **Índice sequencial `{n}` nos textos:** novo marcador `{n}` com a posição `1..N` do membro dentro do mesmo elemento, na ordem de geração (estável entre regerações). Suporta zeros à esquerda (`{n:3}`) e deslocamento opcional por parâmetro numérico ou inteiro (`{n+inicio}`, `{n+10}`, `{n-1}`, `{n+inicio:3}`). Deslocamento desconhecido ou não numérico é erro de definição.
+- **Teto de peças em `dividir` (`maximo`):** novo campo opcional `maximo` (`Expr`) em `AcaoDividir`. Quando a ação gera mais que `maximo` peças (somando todas as fontes), mantém apenas as primeiras `maximo` na ordem de geração. Valor inválido (`< 1` ou não finito) gera aviso e é ignorado.
+- **`<ui-editor-bloco>`:** campo `maximo` ("Máximo de peças") adicionado ao formulário da ação `dividir`, e dicas atualizadas com `@angulo + 90`, `{n}`, `{n:3}` e `{n+inicio}`.
+- **Retrocompatibilidade:** definições existentes preservam exatamente os mesmos membros e assinatura (`grupo_sig`).
+
+### Rede de corredores (`@thibezer/ui-components-kit/blocos`) (minor)
+
+- **`montarRedeCorredores(eixos, opcoes)`:** novo módulo L2 puro (`gerencigeo-canvas/rede-corredores`). Une as faixas de vários eixos por papel, cola pontas no eixo vizinho (T e cruzamentos), concorda as esquinas (arco, chanfro ou vivo, com ajuste por esquina) e devolve as superfícies, as esquinas e os nós (cruzamentos com seus braços). Ver `docs/rede-corredores.md`.
+- Peças soltas exportadas: `concordarAnel`, `limparAnel`, `colarPontas`, `limparEixo`, `nosDaRede`.
+
 ## 2.54.0 — 2026-12-10
 
 > No app: `npm install @thibezer/ui-components-kit@2.54.0` (ou `npm run update:kit`).
