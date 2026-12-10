@@ -163,3 +163,17 @@ describe('ponto sem ícone: contorno próprio', () => {
     expect(o.weight).toBe(2);
   });
 });
+
+describe('ponto: teto do diâmetro em metros (tamanhoIconeMaxM), caminho Leaflet', () => {
+  it('de perto vale o tamanho em px; ao afastar o zoom o círculo encolhe junto com o desenho', async () => {
+    const { g, camada, lm } = novo();
+    g.definirFeicoes('c', [ponto({ tamanhoIcone: 8, tamanhoIconeMaxM: 20 })]);
+    expect((camada() as L.CircleMarker).getRadius()).toBeCloseTo(4, 6); // zoom 17: 20 m ≈ 18 px, vale o tamanho em px
+    const map = (lm as unknown as { map: L.Map }).map;
+    map.setZoom(12, { animate: false });
+    await new Promise((r) => setTimeout(r, 40));
+    const r = (camada() as L.CircleMarker).getRadius();
+    expect(r).toBeLessThan(0.5); // zoom 12: 20 m ≈ 0,6 px
+    expect(r).toBeGreaterThan(0);
+  });
+});

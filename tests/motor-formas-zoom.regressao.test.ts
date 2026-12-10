@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { MotorFormas } from '../src/gerencigeo-canvas/motor/motor-formas';
-import { distSegmentoPx, projetarSimplificado, projetarVertices, simplificarPx } from '../src/gerencigeo-canvas/motor/geometria-px';
+import { distSegmentoPx, metrosPorPixel, projetarSimplificado, projetarVertices, simplificarPx } from '../src/gerencigeo-canvas/motor/geometria-px';
 import { LIMITE_MIUDA_PX, ZOOM_MAX_MIUDA, nivelDetalhe, projetarMercator } from '../src/gerencigeo-canvas/feature_lod';
 import { IndiceEspacial } from '../src/gerencigeo-canvas/feature_indice';
 import { PintorCanvas2D, type ContextoFormas2D } from '../src/gerencigeo-canvas/renderers/renderizador_formas';
@@ -276,5 +276,28 @@ describe('índice: envelope', () => {
     expect(e1.maxLat).toBeGreaterThan(1);
     ix.atualizar(redondo('c', 5, 5, 100));
     expect(ix.envelope()!.maxLat).toBeGreaterThan(5);
+  });
+});
+
+describe('ponto com teto em metros (tamanhoIconeMaxM)', () => {
+  const ponto = (estilo: Record<string, unknown>): Feicao =>
+    ({ id: 't', camadaId: 'c', propriedades: {}, geometria: { tipo: 'Point', coordenada: CENTRO }, estilo } as Feicao);
+  const raio = (m: MotorFormas, z: number): number => item(m.listaDesenho(vistaEm(z)), 't')!.raioPx;
+
+  it('de perto mantém o tamanho em px; de longe encolhe junto com o desenho (não cobre a forma ao redor)', () => {
+    const m = motorCom([ponto({ tamanhoIcone: 8, tamanhoIconeMaxM: 1 })]);
+    expect(raio(m, 22)).toBeCloseTo(4, 6); // 1 m ocupa muitos px: vale o tamanho em px
+    const longe = raio(m, 14);
+    expect(longe).toBeLessThan(4);
+    expect(longe).toBeCloseTo(0.5 / metrosPorPixel(CENTRO[0], 14), 6);
+    expect(raio(m, 13)).toBeCloseTo(longe / 2, 6); // cache por zoom: cada zoom tem o seu raio
+  });
+
+  it('sem teto, ou com teto inválido, o ponto fica do mesmo tamanho em px em qualquer zoom', () => {
+    for (const teto of [undefined, 0, -3, Number.NaN, Infinity, '2' as unknown as number]) {
+      const m = motorCom([ponto({ tamanhoIcone: 8, tamanhoIconeMaxM: teto })]);
+      expect(raio(m, 22)).toBeCloseTo(4, 6);
+      expect(raio(m, 10)).toBeCloseTo(4, 6);
+    }
   });
 });

@@ -100,6 +100,11 @@ export interface EstiloFeicao {
   alcaEscala?: { centro: LatLonPar; raioM: number; minM?: number; maxM?: number };
   icone?: string;
   tamanhoIcone?: number;
+  /**
+   * Ponto sem ícone: teto do diâmetro em metros. De perto vale `tamanhoIcone` (px); de longe, quando esses metros
+   * ocupam menos px, o ponto encolhe junto com o desenho (ex.: o tronco no centro de uma copa).
+   */
+  tamanhoIconeMaxM?: number;
   rotacaoIcone?: number;
   mostrarRotulo?: boolean;
   campoRotulo?: string;

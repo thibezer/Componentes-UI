@@ -197,7 +197,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     const entrada = estado?.entradas.get(f.id);
     if (!estado || !entrada) return;
     const zoom = (estado.map as unknown as { _loaded?: boolean })._loaded ? estado.map.getZoom() : 0;
-    this.remendar(entrada.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, !!this.selecionadas.get(estado.layerDef)?.has(f.id));
+    this.remendar(entrada.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, !!this.selecionadas.get(estado.layerDef)?.has(f.id), zoom);
   }
 
   /** Várias geometrias provisórias de uma vez; feições que a camada não tem são ignoradas. */
@@ -589,11 +589,16 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     if (atual && atual.forma === forma) {
       const geometriaMudou = atual.feicao !== f || this.ressimplificar(atual, zoom);
       if (repatch === true || geometriaMudou) {
-        this.remendar(atual.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, selecionada);
+        this.remendar(atual.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, selecionada, zoom);
         atual.feicao = f;
         atual.zoomDesenho = zoom;
       } else if (repatch === 'estilo') {
         this.restilizar(atual.layer, f, estado.layerDef, estado.interativo, selecionada);
+      }
+      // ponto com teto em metros: o raio depende do zoom
+      if (atual.zoomDesenho !== zoom && f.geometria.tipo === 'Point' && f.estilo?.tamanhoIconeMaxM !== undefined && atual.layer instanceof L.CircleMarker) {
+        atual.layer.setRadius(raioPontoPx(f, estado.layerDef.estilo, f.geometria.coordenada[0], zoom));
+        atual.zoomDesenho = zoom;
       }
       return;
     }
@@ -981,7 +986,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
         }
         return L.circleMarker(g.coordenada, {
           ...estilo,
-          radius: raioPontoPx(f, layerDef.estilo),
+          radius: raioPontoPx(f, layerDef.estilo, g.coordenada[0], this.estaCarregado(map) ? map.getZoom() : undefined),
           pane
         });
       }
@@ -995,7 +1000,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     }
   }
 
-  private remendar(layer: L.Layer, f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada: boolean): void {
+  private remendar(layer: L.Layer, f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada: boolean, zoom?: number): void {
     const g = f.geometria;
     const estilo = this.estiloVetor(f, layerDef, interativo, selecionada);
 
@@ -1014,7 +1019,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
       (layer as L.Circle).setStyle(estilo);
     } else if (g.tipo === 'Point' && layer instanceof L.CircleMarker) {
       layer.setLatLng(g.coordenada);
-      layer.setRadius(raioPontoPx(f, layerDef.estilo));
+      layer.setRadius(raioPontoPx(f, layerDef.estilo, g.coordenada[0], zoom));
       layer.setStyle(estilo);
     } else if (layer instanceof L.Marker) {
       layer.setLatLng(g.tipo === 'Point' || g.tipo === 'Text' ? g.coordenada : layer.getLatLng());

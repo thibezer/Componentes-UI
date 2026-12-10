@@ -686,7 +686,7 @@ export class MotorFormas {
       return { rev, partes: [centro], raioPx: raioCirculoPx(c[0], g.raioMetros, zoom), marca: false };
     }
     if (g.tipo === 'Point' || g.tipo === 'Text') {
-      return { rev, partes: [projetarCentro(g.coordenada[0], g.coordenada[1], zoom)], raioPx: g.tipo === 'Point' ? raioPontoPx(f, est.def.estilo) : 0, marca: false };
+      return { rev, partes: [projetarCentro(g.coordenada[0], g.coordenada[1], zoom)], raioPx: g.tipo === 'Point' ? raioPontoPx(f, est.def.estilo, g.coordenada[0], zoom) : 0, marca: false };
     }
     return null;
   }

@@ -2,6 +2,7 @@ import type { Feicao } from '../feature_types';
 import type { LayerStyleDef } from '../types';
 import { statusDe } from '../feature_versoes';
 import { dashTipoLinha, juncaoCanvas, normalizarTipoLinha, terminacaoCanvas } from './tipos-linha';
+import { metrosPorPixel } from './geometria-px';
 
 /*
  * Estilo visual de uma feição, resolvido em valores simples (sem Leaflet). O renderizador Leaflet monta as opções de
@@ -87,10 +88,17 @@ function dashDe(f: Feicao, camada: LayerStyleDef, peso: number, terminacao: Canv
   return dashTipoLinha(camada.tipoLinha, peso, camada.escalaTipoLinha, terminacao);
 }
 
-/** Raio, em px, do círculo de um ponto sem ícone. */
-export function raioPontoPx(f: Feicao, camada: LayerStyleDef): number {
+/**
+ * Raio, em px, do círculo de um ponto sem ícone. Com `estilo.tamanhoIconeMaxM` e o zoom da vista, o diâmetro nunca passa
+ * desses metros: de longe o ponto encolhe junto com o desenho em vez de cobrir o que está em volta.
+ */
+export function raioPontoPx(f: Feicao, camada: LayerStyleDef, lat?: number, zoom?: number): number {
   const bruto = f.estilo?.tamanhoIcone ?? camada.tamanhoMarcador ?? 8;
-  return (numeroFinito(bruto) && bruto > 0 ? bruto : 8) / 2;
+  const raio = (numeroFinito(bruto) && bruto > 0 ? bruto : 8) / 2;
+  const tetoM = f.estilo?.tamanhoIconeMaxM;
+  if (!numeroFinito(tetoM) || tetoM <= 0 || !numeroFinito(lat) || !numeroFinito(zoom)) return raio;
+  const tetoPx = tetoM / 2 / metrosPorPixel(lat, zoom);
+  return numeroFinito(tetoPx) && tetoPx >= 0 ? Math.min(raio, tetoPx) : raio;
 }
 
 /** Interna estilos iguais: o renderizador agrupa por identidade do objeto (um fill/stroke por estilo). */
