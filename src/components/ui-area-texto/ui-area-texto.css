@@ -51,13 +51,18 @@
 /* Foco: o realce vem do invólucro, pois o textarea nativo não tem borda própria */
 .ui-area-texto__wrapper:focus-within {
   border-color: var(--ui-cor-primaria, #00E08A);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 18%, transparent);
+  /* Anel sólido de 1px (contraste mínimo de 3:1 com o fundo) + halo suave */
+  box-shadow:
+    0 0 0 1px var(--ui-cor-primaria, #00E08A),
+    0 0 0 4px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 22%, transparent);
   background: var(--ui-degrade-interno, var(--ui-area-texto-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-menu, #18181c))));
 }
 
 .ui-area-texto__wrapper--erro {
-  border-color: var(--ui-cor-texto-erro, #ff5555) !important;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 18%, transparent) !important;
+  border-color: var(--ui-cor-texto-erro, #ff5555);
+  box-shadow:
+    0 0 0 1px var(--ui-cor-texto-erro, #ff5555),
+    0 0 0 4px color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 22%, transparent);
 }
 
 .ui-area-texto__wrapper--disabled {
@@ -73,7 +78,7 @@
   min-width: 0;
   /* Teto da altura automática: `linhas-max` linhas de 1.5em + o respiro vertical */
   max-height: calc(var(--ui-area-linhas-max) * 1.5em + 12px);
-  background: transparent;
+  background: transparent !important;
   border: none;
   outline: none;
   color: var(--ui-cor-texto, #e1e1e6);
@@ -143,8 +148,9 @@
   font-weight: 600;
 }
 
-/* Região viva só para leitores de tela */
-.ui-area-texto__anuncio {
+/* Regiões vivas só para leitores de tela (contador e erro) */
+.ui-area-texto__anuncio,
+.ui-area-texto__anuncio-erro {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -164,6 +170,34 @@
 
   .ui-area-texto__label {
     font-size: 13px;
+  }
+}
+
+/* Alto contraste (Windows): sombras somem, então o foco e o erro viram contorno e estilo de borda */
+@media (forced-colors: active) {
+  .ui-area-texto__wrapper {
+    border-color: CanvasText;
+  }
+
+  .ui-area-texto__wrapper:focus-within {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .ui-area-texto__wrapper--erro {
+    border-style: double;
+    border-width: 3px;
+  }
+
+  .ui-area-texto__wrapper--disabled {
+    border-color: GrayText;
+    opacity: 1;
+  }
+
+  .ui-area-texto__input:disabled,
+  .ui-area-texto__input::placeholder {
+    color: GrayText;
   }
 }
 
@@ -219,8 +253,8 @@
 :host([variante="linha"]) .ui-area-texto__wrapper--erro,
 :host([variante="sublinhado"]) .ui-area-texto__wrapper--erro,
 :host([variante="underline"]) .ui-area-texto__wrapper--erro {
-  border-bottom-color: var(--ui-cor-texto-erro, #ff5555) !important;
-  box-shadow: 0 1px 0 0 var(--ui-cor-texto-erro, #ff5555) !important;
+  border-bottom-color: var(--ui-cor-texto-erro, #ff5555);
+  box-shadow: 0 1px 0 0 var(--ui-cor-texto-erro, #ff5555);
 }
 
 :host([variante="linha"]) .ui-area-texto__wrapper--disabled,

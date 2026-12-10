@@ -15,6 +15,22 @@ const TIPOS_DAS_CLASSES = './index.js';
 /** Strings entre aspas simples/duplas/crase dentro de um trecho de código. */
 const literais = (trecho) => Array.from(trecho.matchAll(/(['"`])([^'"`]+)\1/g), (m) => m[2]);
 
+/**
+ * Nomes de atributos de uma constante, resolvendo `...OUTRA_CONSTANTE` (spread) entre módulos
+ * (ex.: `ATRIBUTOS_OBSERVADOS_CAMPO_BASE` do núcleo reaproveitada por `<ui-campo-texto>` e `<ui-area-texto>`).
+ */
+function atributosDaConstante(valor, variaveis, vistos = new Set()) {
+  const nomes = literais(valor);
+  for (const m of valor.matchAll(/\.\.\.\s*([A-Z_][A-Z0-9_]*)/g)) {
+    const nome = m[1];
+    if (vistos.has(nome)) continue;
+    vistos.add(nome);
+    const outro = variaveis.get(nome)?.default;
+    if (outro) nomes.push(...atributosDaConstante(outro, variaveis, vistos));
+  }
+  return nomes;
+}
+
 function lerFontesDaPasta(pasta) {
   return fs.readdirSync(pasta)
     .filter((arquivo) => arquivo.endsWith('.ts') && !arquivo.endsWith('.test.ts'))
@@ -80,7 +96,7 @@ function convencoesDoKit() {
         const valor = constante && variaveis.get(constante)?.default;
         if (!valor) continue;
         const existentes = new Set((d.attributes ?? []).map((a) => a.name));
-        const extras = literais(valor)
+        const extras = [...new Set(atributosDaConstante(valor, variaveis))]
           .filter((name) => !existentes.has(name))
           .map((name) => ({ name }));
         if (extras.length === 0) continue;

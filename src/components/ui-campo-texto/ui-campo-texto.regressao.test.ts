@@ -52,9 +52,11 @@ describe('acessibilidade do rodapé', () => {
     expect(input(el).hasAttribute('aria-describedby')).toBe(false);
   });
 
-  it('a ajuda é uma região viva educada para que o erro seja anunciado', () => {
+  it('o erro é anunciado por uma região viva educada sempre presente', () => {
     const el = montar();
-    expect(el.shadowRoot!.querySelector('.ui-campo-texto__helper')?.getAttribute('aria-live')).toBe('polite');
+    const regiao = el.shadowRoot!.querySelector('.ui-campo-texto__anuncio-erro');
+    expect(regiao?.getAttribute('aria-live')).toBe('polite');
+    expect(regiao?.getAttribute('role')).toBe('status');
   });
 
   it('campo obrigatório expõe aria-required no input interno', () => {
@@ -86,27 +88,6 @@ describe('ciclo de vida', () => {
     el.remove();
     input(el).dispatchEvent(new Event('input', { bubbles: true }));
     expect(spy).not.toHaveBeenCalled();
-  });
-
-  it('desconectar cancela a sincronização agendada no connectedCallback', () => {
-    vi.useFakeTimers();
-    const el = montar();
-    const sync = vi.spyOn(el as unknown as { syncState: () => void }, 'syncState');
-    el.remove();
-    vi.advanceTimersByTime(500);
-    expect(sync).not.toHaveBeenCalled();
-  });
-
-  it('reconexões rápidas deixam um único temporizador pendente', () => {
-    vi.useFakeTimers();
-    const el = montar();
-    for (let i = 0; i < 5; i++) {
-      el.remove();
-      document.body.appendChild(el);
-    }
-    const sync = vi.spyOn(el as unknown as { syncState: () => void }, 'syncState');
-    vi.advanceTimersByTime(500);
-    expect(sync).toHaveBeenCalledTimes(1);
   });
 });
 

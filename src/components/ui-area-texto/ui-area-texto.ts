@@ -3,17 +3,11 @@ import { calcularContador } from './area-texto-contador';
 import { ajustarAlturaAutomatica, limparAlturaAutomatica } from './area-texto-altura';
 import type {
   DetalheEnviarAreaTexto,
-  DetalheValorAreaTexto,
   NivelContador,
   RedimensionamentoAreaTexto
 } from './tipos';
-import { sincronizarFeedbackErro } from '../ui-campo-texto/campo-texto-estados';
-import { ListenerBag } from '../../core/listener-bag';
-import { aplicarDegradeNoElemento } from '../../core/degrade';
+import { CampoTextoBase } from '../../core/campo-texto-base';
 import { definirCustomElement } from '../../core/ssr-safe';
-import { gerarIdUnico, obterRotuloExterno, cliqueVeioDeRotuloExterno } from '../../core/acessibilidade';
-import { FormAssociatedElement } from '../../core/form-associated-element';
-import { validarRestricoesCampoTexto, aplicarValidadeInternals } from '../../core/form-validacao';
 import { renderizarRotulo } from '../../core/rotulo';
 import { escolherInteiro, escolherOpcao, inteiroOuNulo } from '../../core/opcoes';
 
@@ -53,6 +47,7 @@ const LINHAS_MAX_AUTO = 200;
  * @attr {number} linhas-max - Com `auto-altura`, limite de linhas antes de rolar.
  * @attr {string} redimensionar - `nenhum` | `vertical` (padrão) | `horizontal` | `ambos`.
  * @attr {boolean} contador - Exibe o contador de caracteres.
+ * @attr {boolean} mostrar-validacao - Mostra a mensagem de validação nativa depois que o usuário sai do campo ou que o envio do formulário falha.
  *
  * @fires ui-input - A cada edição. `detail: { value }`.
  * @fires ui-change - Ao confirmar a edição (blur). `detail: { value }`.
@@ -70,22 +65,15 @@ const LINHAS_MAX_AUTO = 200;
 /**
  * @attr {'linha'|'sublinhado'|'underline'} variante - Só a linha inferior, sem preenchimento nem borda lateral.
  */
-export class UIAreaTexto extends FormAssociatedElement {
+export class UIAreaTexto extends CampoTextoBase<HTMLTextAreaElement> {
   static get observedAttributes() {
     return ATRIBUTOS_OBSERVADOS_AREA_TEXTO;
   }
 
-  private labelElement: HTMLLabelElement;
-  private wrapperElement: HTMLDivElement;
-  private textareaElement: HTMLTextAreaElement;
-  private helperElement: HTMLDivElement;
+  protected readonly prefixo = 'ui-area-texto';
+
   private contadorElement: HTMLSpanElement;
   private anuncioElement: HTMLSpanElement;
-
-  private listeners = new ListenerBag();
-  private _focado = false;
-  private _textareaId: string;
-  private _defaultValue = '';
   private _nivelAnunciado: NivelContador = 'normal';
 
   constructor() {
@@ -93,69 +81,23 @@ export class UIAreaTexto extends FormAssociatedElement {
     const shadow = this.attachShadow({ mode: 'open', delegatesFocus: true });
     shadow.innerHTML = criarTemplateAreaTexto();
 
-    this.labelElement = shadow.querySelector('.ui-area-texto__label')!;
-    this.wrapperElement = shadow.querySelector('.ui-area-texto__wrapper')!;
-    this.textareaElement = shadow.querySelector('.ui-area-texto__input')!;
-    this.helperElement = shadow.querySelector('.ui-area-texto__helper')!;
+    this.registrarElementos(
+      {
+        controle: shadow.querySelector('.ui-area-texto__input')!,
+        rotulo: shadow.querySelector('.ui-area-texto__label')!,
+        wrapper: shadow.querySelector('.ui-area-texto__wrapper')!,
+        ajuda: shadow.querySelector('.ui-area-texto__helper')!,
+        anuncioErro: shadow.querySelector('.ui-area-texto__anuncio-erro')!
+      },
+      'ui-area'
+    );
     this.contadorElement = shadow.querySelector('.ui-area-texto__contador')!;
     this.anuncioElement = shadow.querySelector('.ui-area-texto__anuncio')!;
-
-    // Associação rótulo ↔ textarea gerada internamente: o consumidor não gerencia IDs
-    this._textareaId = gerarIdUnico('ui-area');
-    this.textareaElement.id = this._textareaId;
-    this.labelElement.htmlFor = this._textareaId;
-    this.helperElement.id = `${this._textareaId}-ajuda`;
   }
 
-  connectedCallback() {
-    this.listeners.cleanup();
-    this.listeners.add(this.textareaElement, 'input', this.handleInput);
-    this.listeners.add(this.textareaElement, 'change', this.handleChange);
-    this.listeners.add(this.textareaElement, 'focus', this.handleFocus);
-    this.listeners.add(this.textareaElement, 'blur', this.handleBlur);
-    this.listeners.add(this.textareaElement, 'keydown', this.handleKeyDown);
-    this.listeners.add(this, 'click', this.handleHostClick);
+  protected override aoConectar() {
+    this.listeners.add(this.controle, 'keydown', this.handleKeyDown);
     this.listeners.add(typeof window !== 'undefined' ? window : null, 'resize', this.handleResize);
-
-    this._defaultValue = this.getAttribute('value') ?? '';
-    if (this.hasAttribute('value') && !this.textareaElement.value) {
-      this.textareaElement.value = this._defaultValue;
-    }
-    this.syncState();
-  }
-
-  disconnectedCallback() {
-    this.listeners.cleanup();
-  }
-
-  attributeChangedCallback(name: string, _old: string | null, value: string | null) {
-    if (name === 'value' && value !== this.textareaElement.value && !this._focado) {
-      this.textareaElement.value = value ?? '';
-    }
-    this.syncState();
-  }
-
-  // === API pública ===
-  public override focus(options?: FocusOptions) {
-    this.textareaElement.focus(options);
-  }
-
-  public override blur() {
-    this.textareaElement.blur();
-  }
-
-  /** Seleciona todo o texto. */
-  public select(): void {
-    this.textareaElement.select();
-  }
-
-  /** Define a seleção; índices inválidos são ignorados pelo navegador, nunca lançam. */
-  public setSelectionRange(inicio: number, fim: number, direcao?: 'forward' | 'backward' | 'none'): void {
-    try {
-      this.textareaElement.setSelectionRange(inicio, fim, direcao);
-    } catch {
-      // Seleção indisponível (elemento desconectado ou implementação parcial)
-    }
   }
 
   /** Apaga o texto programaticamente (sem disparar eventos de edição). */
@@ -163,165 +105,32 @@ export class UIAreaTexto extends FormAssociatedElement {
     this.value = '';
   }
 
-  get value(): string {
-    return this.textareaElement ? this.textareaElement.value : (this.getAttribute('value') ?? '');
-  }
-
-  set value(val: string) {
-    const texto = val === null || val === undefined ? '' : String(val);
-    this.setAttribute('value', texto);
-    try {
-      this.textareaElement.value = texto;
-    } catch {
-      // Ignora valores que o navegador não aceite
-    }
-    this.syncState();
-  }
-
-  get name(): string {
-    return this.getAttribute('name') || '';
-  }
-
-  set name(val: string) {
-    this.setAttribute('name', val);
-  }
-
   get type(): string {
     return 'textarea';
   }
 
-  get disabled(): boolean {
-    return this.hasAttribute('disabled') || this._formDisabled;
-  }
-
-  set disabled(val: boolean) {
-    if (val) this.setAttribute('disabled', '');
-    else this.removeAttribute('disabled');
-  }
-
-  get readOnly(): boolean {
-    return this.hasAttribute('readonly');
-  }
-
-  set readOnly(val: boolean) {
-    if (val) this.setAttribute('readonly', '');
-    else this.removeAttribute('readonly');
-  }
-
-  get minLength(): number {
-    return inteiroOuNulo(this.getAttribute('minlength') ?? this.getAttribute('min-length')) ?? -1;
-  }
-
-  set minLength(val: number) {
-    if (val >= 0) this.setAttribute('minlength', String(val));
-    else this.removeAttribute('minlength');
-  }
-
-  get maxLength(): number {
-    return inteiroOuNulo(this.getAttribute('maxlength') ?? this.getAttribute('max-length')) ?? -1;
-  }
-
-  set maxLength(val: number) {
-    if (val >= 0) this.setAttribute('maxlength', String(val));
-    else this.removeAttribute('maxlength');
-  }
-
-  // === Ciclo de Vida Form-Associated Custom Elements (W3C FACE) ===
-  public formResetCallback(): void {
-    this.textareaElement.value = this._defaultValue;
-    this.syncState();
-  }
-
-  public formStateRestoreCallback(state: unknown, _mode: 'restore' | 'autocomplete'): void {
-    if (typeof state === 'string') this.value = state;
-  }
-
-  public atualizarValidade(): void {
-    const valor = this.textareaElement ? this.textareaElement.value : '';
-    const resultado = validarRestricoesCampoTexto({
-      val: valor,
-      rawVal: valor,
-      disabled: this.disabled,
-      required: this.required,
-      tipo: 'text',
-      minlength: inteiroOuNulo(this.getAttribute('minlength') ?? this.getAttribute('min-length')),
-      maxlength: inteiroOuNulo(this.getAttribute('maxlength') ?? this.getAttribute('max-length')),
-      customError: this._customErrorMessage,
-      mensagemValidacao: this.getAttribute('mensagem-validacao')
-    });
-    aplicarValidadeInternals(this.internals, resultado, this.textareaElement);
-  }
-
   protected syncState() {
-    aplicarDegradeNoElemento(this, this.wrapperElement);
-    const ta = this.textareaElement;
+    if (!this.controle) return;
+    const ta = this.controle;
     const autoAltura = this.hasAttribute('auto-altura');
 
     ta.setAttribute('rows', String(escolherInteiro(this.getAttribute('linhas'), 1, LINHAS_MAXIMO, LINHAS_PADRAO)));
     ta.placeholder = this.getAttribute('placeholder') ?? '';
 
     this.sincronizarRotulo();
-    this.sincronizarLimites();
-    this.sincronizarEstadoInterativo();
-    this.sincronizarFeedback();
+    this.sincronizarBase();
     this.sincronizarContador();
     this.sincronizarAltura(autoAltura);
-
-    this.internals?.setFormValue?.(ta.value);
-    this.atualizarValidade();
   }
 
   private sincronizarRotulo() {
     const texto = this.getAttribute('label');
     if (texto) {
-      renderizarRotulo(this.labelElement, texto, this.required, 'ui-area-texto__asterisco');
-      this.labelElement.style.display = 'flex';
-      this.textareaElement.removeAttribute('aria-label');
-      return;
+      renderizarRotulo(this.rotuloEl, texto, this.required, 'ui-area-texto__asterisco');
+      this.rotuloEl.style.display = 'flex';
+    } else {
+      this.rotuloEl.style.display = 'none';
     }
-    this.labelElement.style.display = 'none';
-
-    // Sem `label`, o nome acessível vem de fora do Shadow DOM (aria-label, <label for> ou <label> envolvente)
-    const externo = obterRotuloExterno(this, this.internals);
-    if (externo) this.textareaElement.setAttribute('aria-label', externo);
-    else this.textareaElement.removeAttribute('aria-label');
-  }
-
-  private sincronizarLimites() {
-    const ta = this.textareaElement;
-    const min = inteiroOuNulo(this.getAttribute('minlength') ?? this.getAttribute('min-length'));
-    const max = inteiroOuNulo(this.getAttribute('maxlength') ?? this.getAttribute('max-length'));
-    if (min !== null) ta.minLength = min;
-    else ta.removeAttribute('minlength');
-    if (max !== null) ta.maxLength = max;
-    else ta.removeAttribute('maxlength');
-  }
-
-  private sincronizarEstadoInterativo() {
-    const ta = this.textareaElement;
-    const desabilitado = this.disabled;
-    ta.disabled = desabilitado;
-    ta.readOnly = this.readOnly;
-    this.wrapperElement.classList.toggle('ui-area-texto__wrapper--disabled', desabilitado);
-
-    if (this.required) ta.setAttribute('aria-required', 'true');
-    else ta.removeAttribute('aria-required');
-  }
-
-  private sincronizarFeedback() {
-    const temErro = this.hasAttribute('erro') || this.hasAttribute('mensagem-erro');
-    sincronizarFeedbackErro(
-      this.wrapperElement,
-      this.textareaElement,
-      this.helperElement,
-      temErro,
-      this.getAttribute('mensagem-erro'),
-      this.getAttribute('helper-text'),
-      'ui-area-texto'
-    );
-    // Só referencia a ajuda quando ela está visível
-    if (this.helperElement.style.display === 'none') this.textareaElement.removeAttribute('aria-describedby');
-    else this.textareaElement.setAttribute('aria-describedby', this.helperElement.id);
   }
 
   private sincronizarContador() {
@@ -333,7 +142,7 @@ export class UIAreaTexto extends FormAssociatedElement {
     }
 
     const limite = inteiroOuNulo(this.getAttribute('maxlength') ?? this.getAttribute('max-length'), 1);
-    const estado = calcularContador(this.textareaElement.value.length, limite);
+    const estado = calcularContador(this.controle.value.length, limite);
     this.contadorElement.hidden = false;
     this.contadorElement.textContent = estado.texto;
     for (const nivel of NIVEIS_CONTADOR) {
@@ -348,7 +157,7 @@ export class UIAreaTexto extends FormAssociatedElement {
   }
 
   private sincronizarAltura(autoAltura: boolean) {
-    const ta = this.textareaElement;
+    const ta = this.controle;
     const redimensionar = autoAltura
       ? 'nenhum'
       : escolherOpcao(this.getAttribute('redimensionar'), REDIMENSIONAMENTOS, 'vertical');
@@ -358,37 +167,9 @@ export class UIAreaTexto extends FormAssociatedElement {
     if (linhasMax !== null) this.style.setProperty('--ui-area-linhas-max', String(Math.min(linhasMax, LINHAS_MAX_AUTO)));
     else this.style.removeProperty('--ui-area-linhas-max');
 
-    if (autoAltura) ajustarAlturaAutomatica(ta, this.wrapperElement);
-    else limparAlturaAutomatica(ta, this.wrapperElement);
+    if (autoAltura) ajustarAlturaAutomatica(ta, this.wrapperEl);
+    else limparAlturaAutomatica(ta, this.wrapperEl);
   }
-
-  private emitirEdicao(nomeUi: 'ui-input' | 'ui-change', nomeNativo: 'input' | 'change', valor: string) {
-    this.dispatchEvent(
-      new CustomEvent<DetalheValorAreaTexto>(nomeUi, { detail: { value: valor }, bubbles: true, composed: true })
-    );
-    this.dispatchEvent(new Event(nomeNativo, { bubbles: true, composed: true }));
-  }
-
-  private handleInput = (e: Event) => {
-    e.stopPropagation();
-    this.syncState();
-    this.emitirEdicao('ui-input', 'input', this.textareaElement.value);
-  };
-
-  private handleChange = (e: Event) => {
-    e.stopPropagation();
-    this.syncState();
-    this.emitirEdicao('ui-change', 'change', this.textareaElement.value);
-  };
-
-  private handleFocus = () => {
-    this._focado = true;
-  };
-
-  private handleBlur = () => {
-    this._focado = false;
-    this.syncState();
-  };
 
   /** Ctrl/Cmd + Enter pede o envio sem submeter o `<form>`; Enter comum continua inserindo quebra de linha. */
   private handleKeyDown = (e: KeyboardEvent) => {
@@ -397,20 +178,15 @@ export class UIAreaTexto extends FormAssociatedElement {
     e.preventDefault();
     this.dispatchEvent(
       new CustomEvent<DetalheEnviarAreaTexto>('ui-enviar', {
-        detail: { value: this.textareaElement.value },
+        detail: { value: this.controle.value },
         bubbles: true,
         composed: true
       })
     );
   };
 
-  /** Clique em `<label>` externo associado ao host foca o textarea. */
-  private handleHostClick = (e: MouseEvent) => {
-    if (cliqueVeioDeRotuloExterno(this, e) && !this.disabled) this.textareaElement.focus();
-  };
-
   private handleResize = () => {
-    if (this.hasAttribute('auto-altura')) ajustarAlturaAutomatica(this.textareaElement, this.wrapperElement);
+    if (this.hasAttribute('auto-altura')) ajustarAlturaAutomatica(this.controle, this.wrapperEl);
   };
 }
 

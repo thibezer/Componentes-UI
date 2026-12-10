@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.53.0 — 2026-12-10
+
+> Revisão profunda de `<ui-campo-texto>` e `<ui-area-texto>`. Os dois agora compartilham uma base (`src/core/campo-texto-base.ts`), então cada correção vale para ambos.
+
+### `<ui-campo-texto>` e `<ui-area-texto>`
+
+- **Mudança de comportamento: `value` (propriedade) não reescreve mais o atributo `value`.** O atributo é o valor inicial e a propriedade é o valor atual, como num `<input>`. `form.reset()` volta ao atributo (inclusive se ele mudou depois da conexão), mesmo que o valor tenha sido atribuído por código. Antes, `el.value = 'x'` virava o novo "inicial" e o `reset` restaurava um valor velho. Novo `defaultValue`.
+- **Validação de `number` não usa mais o atributo `value` defasado:** com `value="abc"` no HTML, digitar `5` deixava o campo inválido para sempre.
+- **Sem `ElementInternals` o campo não lança:** `syncState` chamava `internals.setFormValue` sem proteção.
+- **Atributos nativos repassados ao controle interno:** `autocomplete`, `inputmode`, `enterkeyhint`, `spellcheck`, `autocapitalize` e `name` (ajudam o preenchimento automático e o teclado do celular).
+- **API como a do `<input>`/`<textarea>`:** `placeholder`, `readOnly`, `defaultValue`, `autocomplete`, `labels`, `select()`, `setSelectionRange`, `selectionStart`/`selectionEnd` (nunca lançam). `<ui-campo-texto>` ganha `type` gravável (antes, `el.type = 'email'` lançava `TypeError`), `valueAsNumber` e `pattern`.
+- **Erro acessível:** o `⚠️` é decorativo (`aria-hidden`) e o erro é anunciado por uma região viva dedicada (`role="status"`), sempre presente. Antes o anúncio dependia de uma região que alternava `display: none`, que muitos leitores de tela ignoram. A ajuda deixou de ser `aria-live`.
+- **Novo `mostrar-validacao`:** mostra a mensagem de validação nativa (`Preencha este campo.` etc.) depois que o usuário sai do campo ou que o envio do formulário falha. `mensagem-erro` continua tendo prioridade. Sem o atributo nada muda.
+- **Evento `input` reemitido como `InputEvent`** (com `data` e `inputType`) quando o original é um.
+- **CSS:** anel de foco e de erro com contraste (borda sólida de 1px + halo), suporte a `forced-colors` (alto contraste do Windows), sem `!important` em erro/foco/tamanho de fonte no celular, tamanho da fonte do campo via `--ui-campo-texto-fonte`.
+
+### `<ui-campo-texto>`
+
+- **Senha:** `type="password"` (sem o atributo `tipo`) agora tem o botão de mostrar/ocultar; `alternar-senha` em campo que não é senha deixou de criar um botão que não fazia nada; o `aria-label` do botão ("Exibir/Ocultar senha") acompanha o estado; sem ícone no slot, aparece um olho em SVG (os emojis 👁️/🙈 continuam funcionando); o alvo do botão tem no mínimo 24×24px; deixar de ser senha com o texto visível volta ao normal.
+- **Preenchimento automático sem temporizador:** o `setTimeout(100ms)` do `connectedCallback` foi trocado por `animationstart` do `:autofill`, que dispara quando o navegador preenche o campo.
+- **Rótulo flutuante:** o recorte do rótulo acompanha o fundo do campo focado (antes aparecia um degrau de cor).
+- **`mensagem-erro` e `helper-text` com o mesmo texto** não recriam o DOM a cada tecla.
+
+### Núcleo e ferramentas
+
+- Novos `core/campo-texto-base.ts` (`CampoTextoBase`, `ATRIBUTOS_OBSERVADOS_CAMPO_BASE`) e `core/campo-feedback.ts` (`sincronizarFeedbackErro`, ainda reexportado por `campo-texto-estados`). `campo-texto-senha.ts` isola o ícone de senha.
+- `custom-elements-manifest.config.mjs`: `observedAttributes` com spread de constante de outro módulo (`...OUTRA_CONSTANTE`) é resolvido, então os tipos React/Vue continuam completos.
+- Testes: `ui-campo-texto.revisao.test.ts` e `ui-area-texto.revisao.test.ts` (cada um falhava antes da correção).
+
 ## 2.52.2 — 2026-12-10
 
 > No app: `npm install @thibezer/ui-components-kit@2.52.2` (ou `npm run update:kit`).

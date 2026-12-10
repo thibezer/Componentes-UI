@@ -1,37 +1,21 @@
 import estilos from './ui-campo-texto.css?inline';
-import { ATRIBUTOS_DEGRADE } from '../../core/degrade';
+import { ATRIBUTOS_OBSERVADOS_CAMPO_BASE } from '../../core/campo-texto-base';
 
 export const ATRIBUTOS_OBSERVADOS_CAMPO_TEXTO = [
-  'label',
-  'placeholder',
-  'value',
+  ...ATRIBUTOS_OBSERVADOS_CAMPO_BASE,
   'tipo',
   'type',
-  'obrigatorio',
-  'required',
-  'minlength',
-  'min-length',
-  'maxlength',
-  'max-length',
   'pattern',
   'min',
   'max',
   'step',
-  'mensagem-validacao',
-  'helper-text',
-  'erro',
-  'mensagem-erro',
-  'disabled',
-  'readonly',
   'label-flutuante',
   'alternar-senha',
   'tamanho',
   'size',
   'altura',
   'height',
-  'densidade',
-  'aria-label',
-  ...ATRIBUTOS_DEGRADE
+  'densidade'
 ];
 
 export function criarTemplateCampoTexto(): string {
@@ -45,10 +29,11 @@ export function criarTemplateCampoTexto(): string {
         </span>
         <input class="ui-campo-texto__input" part="input" type="text" />
         <span class="ui-campo-texto__icone ui-campo-texto__icone--direita" part="icone icone-direita">
-          <slot name="icone-direita"></slot>
+          <slot name="icone-direita"><span class="ui-campo-texto__icone-padrao" hidden></span></slot>
         </span>
       </div>
     </div>
-    <div class="ui-campo-texto__helper" part="ajuda" aria-live="polite" style="display: none;"></div>
+    <div class="ui-campo-texto__helper" part="ajuda" style="display: none;"></div>
+    <span class="ui-campo-texto__anuncio-erro" role="status" aria-live="polite"></span>
   `;
 }

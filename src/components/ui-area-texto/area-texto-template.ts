@@ -1,29 +1,13 @@
 import estilos from './ui-area-texto.css?inline';
-import { ATRIBUTOS_DEGRADE } from '../../core/degrade';
+import { ATRIBUTOS_OBSERVADOS_CAMPO_BASE } from '../../core/campo-texto-base';
 
 export const ATRIBUTOS_OBSERVADOS_AREA_TEXTO = [
-  'label',
-  'placeholder',
-  'value',
-  'obrigatorio',
-  'required',
-  'minlength',
-  'min-length',
-  'maxlength',
-  'max-length',
-  'mensagem-validacao',
-  'helper-text',
-  'erro',
-  'mensagem-erro',
-  'disabled',
-  'readonly',
+  ...ATRIBUTOS_OBSERVADOS_CAMPO_BASE,
   'linhas',
   'linhas-max',
   'auto-altura',
   'redimensionar',
-  'contador',
-  'aria-label',
-  ...ATRIBUTOS_DEGRADE
+  'contador'
 ];
 
 export function criarTemplateAreaTexto(): string {
@@ -36,9 +20,10 @@ export function criarTemplateAreaTexto(): string {
       </div>
     </div>
     <div class="ui-area-texto__rodape" part="rodape">
-      <div class="ui-area-texto__helper" part="ajuda" aria-live="polite" style="display: none;"></div>
+      <div class="ui-area-texto__helper" part="ajuda" style="display: none;"></div>
       <span class="ui-area-texto__contador" part="contador" aria-hidden="true" hidden></span>
     </div>
     <span class="ui-area-texto__anuncio" role="status" aria-live="polite"></span>
+    <span class="ui-area-texto__anuncio-erro" role="status" aria-live="polite"></span>
   `;
 }

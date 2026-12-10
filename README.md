@@ -423,6 +423,8 @@ form.addEventListener('submit', (e) => {
 });
 ```
 
+**Valor inicial x valor atual:** o atributo `value` é o valor inicial (para onde `form.reset()` volta) e a propriedade `value` é o valor atual; atribuir `el.value` não mexe no atributo. `autocomplete`, `inputmode`, `enterkeyhint`, `spellcheck` e `autocapitalize` vão para o campo interno. Com `mostrar-validacao`, a mensagem de validação nativa aparece depois que o usuário sai do campo ou que o envio falha (`mensagem-erro` tem prioridade). `type="password"` ganha o botão de mostrar/ocultar com ícone padrão.
+
 Assim como nos campos nativos, **Enter** em um `<ui-campo-texto>` submete o formulário pelo botão de envio padrão (`<ui-botao-primario type="submit">` ou `<button>`), que também pode estar fora do `<form>` com `form="id-do-form"`. Para impedir, chame `preventDefault()` no `keydown`. O `name`/`value` do botão que submeteu chega como `e.submitter` (use `new FormData(form, e.submitter)`), e gatilhos Zero-JS em botões `disabled` ou `carregando` são ignorados.
 
 ---

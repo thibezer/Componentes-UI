@@ -62,14 +62,19 @@
 /* Foco */
 .ui-campo-texto__wrapper--foco {
   border-color: var(--ui-cor-primaria, #00E08A);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 18%, transparent);
+  /* Anel sólido de 1px (contraste mínimo de 3:1 com o fundo) + halo suave */
+  box-shadow:
+    0 0 0 1px var(--ui-cor-primaria, #00E08A),
+    0 0 0 4px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 22%, transparent);
   background: var(--ui-degrade-interno, var(--ui-campo-texto-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-menu, #18181c))));
 }
 
 /* Erro */
 .ui-campo-texto__wrapper--erro {
-  border-color: var(--ui-cor-texto-erro, #ff5555) !important;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 18%, transparent) !important;
+  border-color: var(--ui-cor-texto-erro, #ff5555);
+  box-shadow:
+    0 0 0 1px var(--ui-cor-texto-erro, #ff5555),
+    0 0 0 4px color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 22%, transparent);
 }
 
 /* Desabilitado */
@@ -84,12 +89,12 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  background: transparent;
+  background: transparent !important;
   border: none;
   outline: none;
   color: var(--ui-cor-texto, #e1e1e6);
   font-family: inherit;
-  font-size: clamp(11px, 0.85rem, 13px);
+  font-size: var(--ui-campo-texto-fonte, var(--ui-tamanho-corpo-sm, 13px));
   line-height: 1.2;
   padding: 0;
   margin: 0;
@@ -126,6 +131,9 @@
 }
 
 .ui-campo-texto__icone--clicavel {
+  /* Alvo mínimo de 24×24px (WCAG 2.5.8) */
+  min-width: 24px;
+  min-height: 24px;
   cursor: pointer;
   user-select: none;
   transition: opacity 0.15s ease, transform 0.15s ease;
@@ -175,6 +183,11 @@
   background: var(--ui-campo-texto-rotulo-fundo, var(--ui-cor-fundo-elevado, #1a1a1e));
 }
 
+:host([label-flutuante]:focus-within) .ui-campo-texto__label--ativa {
+  /* O campo focado usa o fundo de card: o recorte do rótulo acompanha para não aparecer um "degrau" */
+  background: var(--ui-campo-texto-rotulo-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-menu, #18181c)));
+}
+
 :host([label-flutuante][erro]) .ui-campo-texto__label--ativa,
 :host([label-flutuante][mensagem-erro]) .ui-campo-texto__label--ativa {
   color: var(--ui-cor-texto-erro, #ff5555);
@@ -211,7 +224,7 @@
 @media (max-width: 640px), (pointer: coarse) and (max-width: 1024px) {
   /* Evita o auto-zoom abrupto do iOS Safari ao focar o campo */
   .ui-campo-texto__input {
-    font-size: 16px !important;
+    font-size: 16px;
   }
 
   /* Altura de toque ergonômica mínima no mobile quando não for inline ultra-compacto */
@@ -279,8 +292,8 @@
 :host([variante="linha"]) .ui-campo-texto__wrapper--erro,
 :host([variante="sublinhado"]) .ui-campo-texto__wrapper--erro,
 :host([variante="underline"]) .ui-campo-texto__wrapper--erro {
-  border-bottom-color: var(--ui-cor-texto-erro, #ff5555) !important;
-  box-shadow: 0 1px 0 0 var(--ui-cor-texto-erro, #ff5555) !important;
+  border-bottom-color: var(--ui-cor-texto-erro, #ff5555);
+  box-shadow: 0 1px 0 0 var(--ui-cor-texto-erro, #ff5555);
 }
 
 :host([variante="linha"]) .ui-campo-texto__wrapper--disabled,
@@ -313,13 +326,74 @@
   left: 22px !important;
 }
 
+/* Região viva só para leitores de tela (anuncia o erro) */
+.ui-campo-texto__anuncio-erro {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ui-campo-texto__icone-padrao {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Detecção de preenchimento automático: o navegador não dispara `input`, mas dispara `animationstart`.
+   A animação é imperceptível e não pode ser desligada pela redução de movimento. */
+@keyframes ui-campo-autofill {
+  from { opacity: 1; }
+  to { opacity: 1; }
+}
+
+.ui-campo-texto__input:-webkit-autofill {
+  animation-name: ui-campo-autofill;
+  animation-duration: 0.001s;
+}
+
+.ui-campo-texto__input:autofill {
+  animation-name: ui-campo-autofill;
+  animation-duration: 0.001s;
+}
+
+/* Alto contraste (Windows): sombras somem, então o foco e o erro viram contorno e estilo de borda */
+@media (forced-colors: active) {
+  .ui-campo-texto__wrapper {
+    border-color: CanvasText;
+  }
+
+  .ui-campo-texto__wrapper--foco {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .ui-campo-texto__wrapper--erro {
+    border-style: double;
+    border-width: 3px;
+  }
+
+  .ui-campo-texto__wrapper--disabled {
+    border-color: GrayText;
+    opacity: 1;
+  }
+
+  .ui-campo-texto__input:disabled,
+  .ui-campo-texto__input::placeholder {
+    color: GrayText;
+  }
+}
+
 /* Acessibilidade: redução de movimento (WCAG 2.3.3) */
 @media (prefers-reduced-motion: reduce) {
-  :host,
-  :host *,
-  :host *::before,
-  :host *::after {
-    animation: none !important;
-    transition: none !important;
+  .ui-campo-texto__wrapper,
+  .ui-campo-texto__label,
+  .ui-campo-texto__icone--clicavel {
+    transition: none;
   }
 }
