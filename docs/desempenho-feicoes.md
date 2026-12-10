@@ -352,7 +352,19 @@ pronto em ≤ 150 ms quando o zoom de destino foi aquecido, que é o caso comum 
 preparo do motor ainda leva ~300 ms, mas em fatias. Zooms fracionários fora de ±1/±0,5 (`zoomSnap` 0,25) ficam frios.
 O que sobra da carga (~65–100 ms) está na normalização das feições no componente.
 
+### Editar 1 feição: repintura só da região dela (2026-12-10)
+
+Antes, qualquer edição (`atualizarFeicao`, `aplicarLote`) refazia a lista e repintava o canvas da camada INTEIRO: custo fixo de
+~85–121 ms no navegador com 20 mil feições, igual com 100 mil (o custo era pintar a vista, não varrer os dados; no motor, o
+delta + a lista custam ~1–14 ms). Agora, com um delta de até 16 feições, o `FeicoesCanvasRenderer` apaga e repinta só as regiões
+(caixa antes + depois da feição, com folga do traço), reaproveitando o caminho das faixas do pan (`CanvasFormas.repintarRegioes`,
+`QuadroCanvas.suja`). Vira repintura completa quando: mais de 16 feições, regiões somam mais de 25% do canvas, mudança de estilo
+da camada, redesenho em andamento ou bitmap em branco/provisório, ponto que mudou de posição/visibilidade (entra ou sai de
+cluster). Testes: `tests/feicoes-canvas-renderer.test.ts` ("repintura parcial").
+
 ## Painel de camadas (`<ui-camadas>`): mutação de feição
+
+> **`definirCamadas` repetida (2026-12-10):** com as mesmas camadas e as mesmas feições (mesmos campos exibidos) a chamada sai sem refazer nem renderizar: ~0,4–2 ms com 20 mil feições (antes ~20 ms). Se só as feições mudaram, vai pela atualização por diferença (`definirFeicoes`: refaz só as linhas alteradas). Camada mudada, ou estado do painel mexido por dentro (visibilidade, remoção...), segue o caminho completo de sempre.
 
 Antes, `adicionarFeicao`, `atualizarFeicao`, `removerFeicao` e `definirFeicoes` redesenhavam o painel inteiro (`innerHTML` da
 árvore e religação de todos os eventos): o custo de **cada** chamada era o de um render completo. Agora o DOM é atualizado

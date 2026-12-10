@@ -156,8 +156,81 @@ function sanitizarListaFeicoes(feicoes: FeicaoItem[]): FeicaoItem[] {
   return validas;
 }
 
+/**
+ * O que a última `definirCamadas` recebeu e deixou no painel. Se a chamada seguinte traz o mesmo e o painel segue como foi
+ * deixado (ninguém mexeu nas camadas por dentro), o resultado seria idêntico: nem refaz nem renderiza.
+ */
+interface UltimaEntradaCamadas {
+  /** Camadas achatadas como entraram (cópias, antes de a lembrança e a reidratação mexerem). */
+  entrada: CamadaItem[];
+  /** `host.camadas` como ficou (as mesmas referências) e uma cópia rasa de cada item, para notar mudança por dentro. */
+  resultado: CamadaItem[];
+  instantaneo: CamadaItem[];
+}
+
+const ultimasEntradas = new WeakMap<HostColecao, UltimaEntradaCamadas>();
+
+/** Mesmas chaves e mesmos valores (referência), sem alocar. */
+function mesmoItemRaso(a: object, b: object): boolean {
+  const ra = a as Record<string, unknown>;
+  const rb = b as Record<string, unknown>;
+  let n = 0;
+  for (const k in ra) {
+    if (!Object.prototype.hasOwnProperty.call(ra, k)) continue;
+    if (ra[k] !== rb[k]) return false;
+    n++;
+  }
+  let m = 0;
+  for (const k in rb) if (Object.prototype.hasOwnProperty.call(rb, k)) m++;
+  return n === m;
+}
+
+function camadasInalteradas(host: HostColecao, achatadas: CamadaItem[]): boolean {
+  const ult = ultimasEntradas.get(host);
+  if (!ult || ult.entrada.length !== achatadas.length || host.camadas.length !== ult.resultado.length) return false;
+  for (let i = 0; i < achatadas.length; i++) {
+    if (host.camadas[i] !== ult.resultado[i] || !mesmoItemRaso(host.camadas[i], ult.instantaneo[i])) return false;
+    if (!mesmoItemRaso(achatadas[i], ult.entrada[i])) return false;
+  }
+  return true;
+}
+
+/** A lista que chegou é a que o painel já tem (mesmos ids, ordem e campos exibidos)? Sem alocar: O(F) comparações simples. */
+function feicoesIguaisAoPainel(atuais: FeicaoItem[], entrada: FeicaoItem[]): boolean {
+  if (!Array.isArray(entrada) || atuais.length !== entrada.length) return false;
+  for (let i = 0; i < entrada.length; i++) {
+    const nova = entrada[i];
+    const atual = atuais[i];
+    if (!nova || typeof nova !== 'object' || !atual) return false;
+    if (nova.id !== atual.id && String(nova.id) !== atual.id) return false;
+    if (!mesmaLinhaFeicao(atual, nova) || atual.style !== nova.style || atual.category !== nova.category || atual.properties !== nova.properties) return false;
+  }
+  return true;
+}
+
+function avisarFeicoesOrfas(host: HostColecao): void {
+  const layerIdsExistentes = new Set(host.camadas.map((l) => l.id));
+  const orfas = host.feicoes.filter((f) => f.layerId && !layerIdsExistentes.has(f.layerId));
+  if (orfas.length > 0) {
+    console.warn(
+      `[UI-Camadas] ${orfas.length} feição(ões) possuem 'layerId' não cadastrado nas camadas:`,
+      orfas.map((f) => ({ id: f.id, nome: f.name, layerId: f.layerId }))
+    );
+  }
+}
+
 export function definirCamadasNoHost(host: HostColecao, camadas: CamadaItem[], feicoes?: FeicaoItem[]): void {
-  host.camadas = Array.isArray(camadas) ? achatarCamadas(camadas) : [];
+  const achatadas = Array.isArray(camadas) ? achatarCamadas(camadas) : [];
+  if (camadasInalteradas(host, achatadas)) {
+    // Camadas iguais: nada a refazer nelas. Feições iguais também: sai sem renderizar (refresh sem mudança custa ~0).
+    if (!Array.isArray(feicoes) || feicoesIguaisAoPainel(host.feicoes, feicoes)) return;
+    // Só as feições mudaram: atualização por diferença (refaz só as linhas alteradas), não o render completo
+    definirFeicoesNoHost(host, feicoes);
+    avisarFeicoesOrfas(host);
+    return;
+  }
+  const entrada = achatadas.map((c) => ({ ...c }));
+  host.camadas = achatadas;
   host.lembranca.limparOrigens();
 
   // Reidratação inteligente com suporte à lembrança de estado (expansão, visibilidade, travas, opacidade, cor, ordem)
@@ -178,14 +251,7 @@ export function definirCamadasNoHost(host: HostColecao, camadas: CamadaItem[], f
 
   if (Array.isArray(feicoes)) {
     host.feicoes = sanitizarListaFeicoes(feicoes);
-    const layerIdsExistentes = new Set(host.camadas.map((l) => l.id));
-    const orfas = host.feicoes.filter((f) => f.layerId && !layerIdsExistentes.has(f.layerId));
-    if (orfas.length > 0) {
-      console.warn(
-        `[UI-Camadas] ${orfas.length} feição(ões) possuem 'layerId' não cadastrado nas camadas:`,
-        orfas.map((f) => ({ id: f.id, nome: f.name, layerId: f.layerId }))
-      );
-    }
+    avisarFeicoesOrfas(host);
     removerSelecoesInvalidas(host.selectedFeatureIds, host.feicoes);
     soltarAncoraInvalida(host);
   }
@@ -216,6 +282,7 @@ export function definirCamadasNoHost(host: HostColecao, camadas: CamadaItem[], f
   }
 
   host.salvarLembrancaEstado();
+  ultimasEntradas.set(host, { entrada, resultado: host.camadas.slice(), instantaneo: host.camadas.map((c) => ({ ...c })) });
   host.solicitarRenderizacao();
 }
 

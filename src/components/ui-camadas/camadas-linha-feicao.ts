@@ -95,15 +95,14 @@ export function renderizarLinhaVazia(ehGrupo: boolean): string {
   return `<div class="ui-empty-row"><span>${ehGrupo ? 'Grupo vazio (adicione subcamadas ou feições)' : 'Camada vazia — desenhe ou arraste feições'}</span></div>`;
 }
 
-/** Campos da feição que aparecem na linha: se nenhum mudou, a linha desenhada continua válida. */
-const CAMPOS_DA_LINHA = ['name', 'color', 'visible', 'locked', 'status', 'type', 'geometryType', 'coordinates', 'layerId'] as const;
-
+/**
+ * Campos da feição que aparecem na linha (`name`, `color`, `visible`, `locked`, `status`, `type`, `geometryType`,
+ * `coordinates`, `layerId`): se nenhum mudou, a linha desenhada continua válida. Acessos escritos um a um: é o laço quente
+ * de `definirCamadas`/`definirFeicoes` (20 mil feições), e o acesso por chave variável não é otimizado pelo motor JS.
+ */
 export function mesmaLinhaFeicao(a: FeicaoItem, b: FeicaoItem): boolean {
-  for (let i = 0; i < CAMPOS_DA_LINHA.length; i++) {
-    const campo = CAMPOS_DA_LINHA[i];
-    if (a[campo] !== b[campo]) return false;
-  }
-  return true;
+  return a.name === b.name && a.layerId === b.layerId && a.visible === b.visible && a.locked === b.locked && a.color === b.color &&
+    a.status === b.status && a.type === b.type && a.geometryType === b.geometryType && a.coordinates === b.coordinates;
 }
 
 /** Posição da linha entre os irmãos, para leitores de tela quando só parte das linhas está no DOM. */

@@ -779,3 +779,65 @@ describe('pan com poucos itens: repinta a vista inteira em vez de deslocar o bit
     expect(await panGravado(Number.POSITIVE_INFINITY)).not.toContain('drawImage');
   });
 });
+
+describe('edição de 1 feição: repintura parcial (só a região dela), não o canvas inteiro', () => {
+  const lote = () => Array.from({ length: 300 }, (_, i) => quad(`q${i}`, -23.5 + (i % 20) * 0.0006, -46.6 + Math.floor(i / 20) * 0.0006, 30));
+
+  it('trocar o nome/estilo de 1 polígono apaga e repinta só a região dele (clearRect parcial + clip), sem limpar o canvas todo', async () => {
+    const rec = gravarCanvas();
+    try {
+      const { g, map } = novo(17);
+      g.definirFeicoes('c', lote());
+      await quadro();
+      const canvas = map.getPane('pane-c')!.querySelector('canvas')!;
+      const larg = canvas.width;
+      const n0 = rec.doCanvas(canvas).length;
+      g.atualizarFeicao('c', 'q42', { propriedades: { nome: 'novo' }, estilo: { corTraco: '#f00' } });
+      await quadro();
+      const novas = rec.doCanvas(canvas).slice(n0);
+      const limpezas = novas.filter(([k]) => k === 'clearRect');
+      expect(limpezas).toHaveLength(1);
+      expect(Number(limpezas[0][3])).toBeLessThan(larg * 0.25); // região pequena, não o bitmap inteiro
+      expect(novas.filter(([k]) => k === 'clip').length).toBeGreaterThan(0);
+      expect(novas.filter(([k]) => k === 'drawImage')).toHaveLength(0);
+    } finally { rec.restaurar(); }
+  });
+
+  it('o resultado é o mesmo do redesenho completo: depois da edição parcial, a feição editada é a de agora e as outras continuam', async () => {
+    const { g, grupo, renderer } = novo(17);
+    g.definirFeicoes('c', lote());
+    await quadro();
+    g.atualizarFeicao('c', 'q7', { propriedades: { nome: 'x' } });
+    g.removerFeicao('c', 'q8');
+    g.adicionarFeicao('c', quad('novo', -23.5, -46.6, 30));
+    await quadro();
+    expect(renderer().estatisticas(grupo())).toMatchObject({ total: 300 });
+    expect(g.buscar('c', 'q7')?.propriedades).toMatchObject({ nome: 'x' });
+    expect(g.buscar('c', 'q8')).toBeUndefined();
+  });
+
+  it('entrada hostil: edição sem mudança, id inexistente e editar com o canvas ainda em branco não lançam', async () => {
+    const { g } = novo(17);
+    g.definirFeicoes('c', lote());
+    expect(() => g.atualizarFeicao('c', 'nao-existe', { propriedades: { a: 1 } })).not.toThrow();
+    expect(() => g.atualizarFeicao('c', 'q1', {})).not.toThrow(); // antes do primeiro quadro (bitmap em branco): cai no redesenho completo
+    await quadro();
+    expect(() => g.atualizarFeicao('c', 'q1', { propriedades: { nome: 'b' } })).not.toThrow();
+  });
+
+  it('muitas feições alteradas de uma vez (acima do limite) repintam o quadro inteiro', async () => {
+    const rec = gravarCanvas();
+    try {
+      const { g, map } = novo(17);
+      g.definirFeicoes('c', lote());
+      await quadro();
+      const canvas = map.getPane('pane-c')!.querySelector('canvas')!;
+      const n0 = rec.doCanvas(canvas).length;
+      g.aplicarLote('c', { atualizar: Array.from({ length: 40 }, (_, i) => ({ id: `q${i}`, propriedades: { n: i } })) });
+      await quadro();
+      const limpezas = rec.doCanvas(canvas).slice(n0).filter(([k]) => k === 'clearRect');
+      expect(limpezas.length).toBeGreaterThan(0);
+      expect(Number(limpezas[0][3])).toBeGreaterThanOrEqual(canvas.width); // limpou o canvas inteiro
+    } finally { rec.restaurar(); }
+  });
+});

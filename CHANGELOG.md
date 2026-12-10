@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.52.2 — 2026-12-10
+
+> No app: `npm install @thibezer/ui-components-kit@2.52.2` (ou `npm run update:kit`).
+
+### Desempenho: `definirCamadas` repetida e edição de 1 feição no canvas (patch)
+
+- **`ui-camadas`:** `definirCamadas(camadas, feicoes)` com as mesmas camadas e as mesmas feições (ids, ordem e campos exibidos) sai cedo, sem copiar a lista nem renderizar: ~0,4–2 ms com 20 mil feições (antes ~20 ms). Se só as feições mudaram, usa a atualização por diferença (só as linhas alteradas). Camada mudada ou estado do painel mexido por dentro: caminho completo, como antes. Testes: `ui-camadas.regressao.test.ts`, `tests/feicoes-desempenho.test.ts`.
+- **`gerencigeo-canvas`:** editar até 16 feições (`atualizarFeicao`, `aplicarLote`) repinta só a região delas no canvas (`CanvasFormas.repintarRegioes`), não a vista inteira (custo fixo de ~85–121 ms com 20 mil feições). Mudança grande, de estilo da camada ou de posição de ponto (cluster) segue repintando tudo. Testes: `tests/feicoes-canvas-renderer.test.ts`.
+
 ## 2.52.1 — 2026-12-10
 
 > No app: `npm install @thibezer/ui-components-kit@2.52.1` (ou `npm run update:kit`).

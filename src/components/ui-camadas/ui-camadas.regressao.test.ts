@@ -2472,3 +2472,76 @@ describe('UICamadas - auditoria de melhorias, bugs e UX', () => {
     expect(el.selectedLayerIds.size).toBe(0);
   });
 });
+
+describe('definirCamadas repetida: sai cedo quando nada mudou e atualiza por diferença quando só as feições mudaram', () => {
+  it('mesmas camadas e mesmas feições: não renderiza de novo (nem dentro de emLote)', () => {
+    const camadas = camadasPadrao();
+    const feicoes = criarFeicoes(50);
+    const el = criarPainel(camadas, feicoes);
+    const render = vi.spyOn(el, 'solicitarRenderizacao');
+    const atualizar = vi.spyOn(el, 'solicitarAtualizacaoFeicoes');
+    el.emLote(() => el.definirCamadas(camadas, feicoes));
+    el.definirCamadas(camadasPadrao(), criarFeicoes(50)); // cópias com o mesmo conteúdo também valem
+    expect(render).not.toHaveBeenCalled();
+    expect(atualizar).not.toHaveBeenCalled();
+    expect(el.feicoes).toHaveLength(50);
+  });
+
+  it('feição mudada no próprio objeto (mesma referência da lista) é notada: só a linha dela é refeita', () => {
+    const camadas = camadasPadrao();
+    const feicoes = criarFeicoes(20);
+    const el = criarPainel(camadas, feicoes);
+    const render = vi.spyOn(el, 'solicitarRenderizacao');
+    const atualizar = vi.spyOn(el, 'solicitarAtualizacaoFeicoes');
+    feicoes[3].name = 'Renomeada';
+    el.definirCamadas(camadas, feicoes);
+    expect(render).not.toHaveBeenCalled();
+    expect(atualizar).toHaveBeenCalledTimes(1);
+    expect(atualizar.mock.calls[0][0].idsAlterados).toEqual(new Set(['f3']));
+    expect(el.feicoes[3].name).toBe('Renomeada');
+    expect(sr(el).textContent).toContain('Renomeada');
+  });
+
+  it('feição nova, removida ou reordenada na lista é aplicada', () => {
+    const camadas = camadasPadrao();
+    const el = criarPainel(camadas, criarFeicoes(10));
+    el.definirCamadas(camadas, [...criarFeicoes(10).slice(1), { id: 'nova', name: 'Nova', layerId: 'c0', type: 'Polygon', coordinates: QUADRADO }]);
+    expect(el.feicoes.map((f) => f.id)).toEqual([...Array.from({ length: 9 }, (_, i) => `f${i + 1}`), 'nova']);
+    el.definirCamadas(camadas, criarFeicoes(10).reverse());
+    expect(el.feicoes[0].id).toBe('f9');
+  });
+
+  it('camada mudada (nome, cor ou lista) refaz tudo como antes', () => {
+    const camadas = camadasPadrao();
+    const feicoes = criarFeicoes(10);
+    const el = criarPainel(camadas, feicoes);
+    el.definirCamadas([{ ...camadas[0], name: 'Outro nome' }, camadas[1]], feicoes);
+    expect(el.camadas[0].name).toBe('Outro nome');
+    el.definirCamadas([camadas[0]], feicoes);
+    expect(el.camadas.map((c) => c.id)).toEqual(['c0']);
+    el.definirCamadas([...camadas, { id: 'c9', name: 'Nova' }], feicoes);
+    expect(el.camadas.map((c) => c.id)).toEqual(['c0', 'c1', 'c9']);
+  });
+
+  it('estado mexido por dentro do painel (visibilidade) volta ao que o app mandou, como antes', () => {
+    const camadas = camadasPadrao();
+    const feicoes = criarFeicoes(10);
+    const el = criarPainel(camadas, feicoes);
+    el.camadas[0].visible = false;
+    el.feicoes[2].visible = false;
+    el.definirCamadas(camadas, feicoes);
+    expect(el.camadas[0].visible).not.toBe(false);
+    expect(el.feicoes[2].visible).not.toBe(false);
+  });
+
+  it('entrada hostil (null, buracos, ids repetidos, não-array) não lança e mantém o painel consistente', () => {
+    const camadas = camadasPadrao();
+    const el = criarPainel(camadas, criarFeicoes(5));
+    const hostil = [null, undefined, 3, { name: 'sem id' }, ...criarFeicoes(3), ...criarFeicoes(3)] as unknown as FeicaoItem[];
+    expect(() => el.definirCamadas(camadas, hostil)).not.toThrow();
+    expect(el.feicoes.map((f) => f.id)).toEqual(['f0', 'f1', 'f2']);
+    expect(() => el.definirCamadas(null as unknown as CamadaItem[], null as unknown as FeicaoItem[])).not.toThrow();
+    expect(() => el.definirCamadas(undefined as unknown as CamadaItem[])).not.toThrow();
+    expect(el.camadas).toEqual([]);
+  });
+});

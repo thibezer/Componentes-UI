@@ -6,7 +6,7 @@ import type { CaixaGeo } from '../feature_indice';
 import { feicaoNoPonto } from '../feature_amostra';
 import { registrarFonteHit, removerFonteHit, type FonteHit } from '../layer_hit_test';
 import { MotorFormas } from '../motor/motor-formas';
-import { latLonDoMundo } from '../motor/geometria-px';
+import { latLonDoMundo, projetarEm, escalaDoZoom } from '../motor/geometria-px';
 import type { AquecimentoMotor } from '../motor/motor-formas';
 import type { CamadaDesenho, DefCamadaMotor, ItemDesenho, ListaDesenho, Vista } from '../motor/tipos';
 import { PintorCanvas2D, contarItensCanvas, type RegiaoPx } from './renderizador_formas';
@@ -39,6 +39,10 @@ const Z_SOBREPOSICAO = '7000';
 const TOLERANCIA_CLIQUE_PX = 8;
 /** Folga (px) ao redor de uma faixa exposta no pan incremental: o traço de uma feição vizinha pode entrar na faixa. */
 const MARGEM_FAIXA_PX = 8;
+/** Edição de até tantas feições repinta só as regiões delas; acima, o quadro inteiro. */
+const MAX_FEICOES_REGIAO_SUJA = 16;
+/** Se as regiões sujas somam mais que esta fração do canvas, repintar tudo custa quase o mesmo e é mais simples. */
+const FRACAO_MAX_REGIAO_SUJA = 0.25;
 /** Quantas formas empilhadas no mesmo ponto o clique alterna. */
 const LIMITE_EMPILHADAS = 20;
 
@@ -97,6 +101,37 @@ const chavesCluster = new WeakMap<L.Marker, string>();
 
 function vistaDe(q: QuadroCanvas): Vista {
   return { caixa: q.caixa, zoom: q.zoom, larguraPx: q.larguraPx, alturaPx: q.alturaPx, dpr: q.dpr, origemPx: q.origemPx };
+}
+
+/** Ponto que mudou só de nome/estilo/propriedades: mesma posição e visibilidade (o agrupamento não se altera). */
+function mesmoPonto(a: Feicao | undefined, b: Feicao | undefined): boolean {
+  if (!a || !b || a.geometria?.tipo !== 'Point' || b.geometria?.tipo !== 'Point') return false;
+  const ca = a.geometria.coordenada;
+  const cb = b.geometria.coordenada;
+  return ca[0] === cb[0] && ca[1] === cb[1] && !!a.oculta === !!b.oculta && !!a.excluida === !!b.excluida &&
+    a.propriedades?.status === b.propriedades?.status;
+}
+
+/** Junta regiões que se tocam ou se sobrepõem (a feição antes e depois da edição ocupa quase o mesmo lugar). */
+function fundirRegioes(regioes: RegiaoPx[]): RegiaoPx[] {
+  const lista = regioes.slice();
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    for (let i = 0; i < lista.length && !mudou; i++) {
+      for (let j = i + 1; j < lista.length; j++) {
+        const a = lista[i];
+        const b = lista[j];
+        if (a.x > b.x + b.largura || b.x > a.x + a.largura || a.y > b.y + b.altura || b.y > a.y + a.altura) continue;
+        const x = Math.min(a.x, b.x);
+        const y = Math.min(a.y, b.y);
+        lista[i] = { x, y, largura: Math.max(a.x + a.largura, b.x + b.largura) - x, altura: Math.max(a.y + a.altura, b.y + b.altura) - y };
+        lista.splice(j, 1);
+        mudou = true;
+        break;
+      }
+    }
+  }
+  return lista;
 }
 
 const mapaCarregado = (map: L.Map): boolean => !!(map as unknown as { _loaded?: boolean })._loaded;
@@ -221,11 +256,17 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     // opacidade, zIndex, visibilidade e bloqueio são do pane da camada (o LayerManager os aplica)
     if (changes.dados === undefined && changes.estilo === undefined && changes.interativo === undefined && changes.bloqueada === undefined) return;
     estado.motor.definirCamada(this.defMotor(layerDef));
+    // Edição pequena (delta, sem mudar estilo da camada): só a região das feições mudadas é repintada, não a vista inteira
+    let sujas: RegiaoPx[] | null = null;
     if (changes.dados !== undefined) {
       const lista = this.feicoesDe(layerDef);
       const delta = (layerDef.dados as { delta?: DeltaFeicoes } | undefined)?.delta;
-      if (delta) estado.motor.aplicarDelta(layerDef.id, lista, delta);
-      else estado.motor.definirFeicoes(layerDef.id, lista);
+      if (delta) {
+        const antes = changes.estilo === undefined && changes.interativo === undefined && changes.bloqueada === undefined
+          ? this.fotoAntesDoDelta(estado, delta) : null;
+        estado.motor.aplicarDelta(layerDef.id, lista, delta);
+        sujas = antes ? this.regioesSujas(estado, delta, antes) : null;
+      } else estado.motor.definirFeicoes(layerDef.id, lista);
       const sel = this.selecionadas.get(layerDef);
       if (sel) for (const id of [...sel]) if (!estado.motor.feicao(layerDef.id, id)) sel.delete(id);
     }
@@ -233,7 +274,80 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       for (const m of estado.dom.values()) estado.grupo.removeLayer(m.layer); // reconstrói com o estilo e a interatividade novos
       estado.dom.clear();
     }
+    if (sujas && estado.base.repintarRegioes(sujas)) return;
     this.pedirBase(estado);
+  }
+
+  /** As feições do delta como eram antes dele e as caixas delas (o delta troca a loja); `null` se o parcial não vale. */
+  private fotoAntesDoDelta(estado: Estado, delta: DeltaFeicoes): Array<{ f: Feicao; caixa: CaixaGeo | undefined }> | null {
+    const total = (delta.mudadas?.length ?? 0) + (delta.removidas?.length ?? 0);
+    if (total === 0 || total > MAX_FEICOES_REGIAO_SUJA) return null;
+    const id = estado.layerDef.id;
+    const foto: Array<{ f: Feicao; caixa: CaixaGeo | undefined }> = [];
+    for (const i of [...(delta.removidas ?? []), ...(delta.mudadas ?? []).map((f) => f?.id)]) {
+      if (typeof i !== 'string') continue;
+      const f = estado.motor.feicao(id, i);
+      if (f) foto.push({ f, caixa: estado.motor.caixaDe(id, i) });
+    }
+    return foto;
+  }
+
+  /**
+   * Regiões do canvas (px CSS) a apagar e repintar depois do delta, ou `null` para repintar tudo (mais que o pouco que o
+   * delta pode mexer, pontos que entram ou saem do agrupamento, região grande demais, quadro indisponível).
+   */
+  private regioesSujas(estado: Estado, delta: DeltaFeicoes, antes: Array<{ f: Feicao; caixa: CaixaGeo | undefined }>): RegiaoPx[] | null {
+    const q = estado.base.quadroAtual();
+    if (!q || !(q.larguraPx > 0) || !(q.alturaPx > 0)) return null;
+    const id = estado.layerDef.id;
+    const antigas = new Map(antes.map((a) => [a.f.id, a]));
+    const caixas: Array<{ caixa: CaixaGeo; espessura: number }> = [];
+    const espessuraDe = (f: Feicao): number => {
+      const e = Number((f.estilo as { espessuraTraco?: unknown } | undefined)?.espessuraTraco);
+      return Number.isFinite(e) && e > 0 ? Math.min(e, 64) : 2;
+    };
+    const ids = new Set<string>();
+    for (const r of delta.removidas ?? []) if (typeof r === 'string') ids.add(r);
+    for (const m of delta.mudadas ?? []) if (m && typeof m.id === 'string') ids.add(m.id);
+    for (const fid of ids) {
+      const antiga = antigas.get(fid);
+      const nova = estado.motor.feicao(id, fid);
+      // Ponto: entra no agrupamento (clusters) pela posição e visibilidade. Só vale o parcial se isso não mudou.
+      const ehPonto = antiga?.f.geometria?.tipo === 'Point' || nova?.geometria?.tipo === 'Point';
+      if (ehPonto && !mesmoPonto(antiga?.f, nova)) return null;
+      if (antiga?.caixa) caixas.push({ caixa: antiga.caixa, espessura: espessuraDe(antiga.f) });
+      const caixaNova = nova ? estado.motor.caixaDe(id, fid) : undefined;
+      if (nova && caixaNova) caixas.push({ caixa: caixaNova, espessura: espessuraDe(nova) });
+    }
+    const escala = escalaDoZoom(q.zoom);
+    const p = new Float64Array(2);
+    const regioes: RegiaoPx[] = [];
+    let area = 0;
+    for (const { caixa, espessura } of caixas) {
+      const folga = MARGEM_FAIXA_PX + espessura;
+      projetarEm(p, 0, caixa.maxLat, caixa.minLon, escala); // canto superior esquerdo (norte, oeste)
+      const x0 = p[0]; const y0 = p[1];
+      projetarEm(p, 0, caixa.minLat, caixa.maxLon, escala); // canto inferior direito
+      const x1 = p[0]; const y1 = p[1];
+      if (![x0, y0, x1, y1].every(Number.isFinite)) return null;
+      const x = Math.max(0, Math.floor(Math.min(x0, x1) - q.origemPx.x - folga));
+      const y = Math.max(0, Math.floor(Math.min(y0, y1) - q.origemPx.y - folga));
+      const fimX = Math.min(q.larguraPx, Math.ceil(Math.max(x0, x1) - q.origemPx.x + folga));
+      const fimY = Math.min(q.alturaPx, Math.ceil(Math.max(y0, y1) - q.origemPx.y + folga));
+      if (fimX <= x || fimY <= y) continue; // fora do canvas: nada a repintar
+      area += (fimX - x) * (fimY - y);
+      if (area > q.larguraPx * q.alturaPx * FRACAO_MAX_REGIAO_SUJA) return null;
+      regioes.push({ x, y, largura: fimX - x, altura: fimY - y });
+    }
+    return fundirRegioes(regioes);
+  }
+
+  /** Apaga uma região do canvas (px CSS), com a transformação neutra: o pintor refaz a dele em cada passo. */
+  private apagarRegiao(q: QuadroCanvas, r: RegiaoPx): void {
+    q.ctx.save();
+    q.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    q.ctx.clearRect(r.x * q.dpr, r.y * q.dpr, r.largura * q.dpr, r.altura * q.dpr);
+    q.ctx.restore();
   }
 
   public destroy(grupo: L.Layer | L.LayerGroup, map: L.Map): void {
@@ -443,12 +557,15 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       // o host já deslocou o bitmap (ou não, se estava em branco): as faixas expostas estão vazias
       pintados = 0;
       for (const r of q.regioes) {
+        // região suja (dados mudaram): apaga o conteúdo antigo dela; a lista abaixo repinta o que a toca
+        if (q.suja) this.apagarRegiao(q, r);
         const vista = this.vistaDaFaixa(q, r);
         const lista = estado.motor.listaDesenho(vista, { camadas: [id], parte: 'canvas' });
         const n = contarItensCanvas(lista.camadas[0]);
         if (n === 0) continue;
         estado.pintor.desenhar(lista, vista, { limpar: false, recorte: r });
-        pintados += n;
+        // região suja: o bitmap já tinha estes itens; o total de itens do bitmap não muda
+        if (!q.suja) pintados += n;
       }
       const dom = estado.motor.listaDesenho(vistaDe(q), { camadas: [id], parte: 'dom' }).camadas[0];
       if (dom) this.sincronizarDom(estado, dom);

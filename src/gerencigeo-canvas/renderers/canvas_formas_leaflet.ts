@@ -50,6 +50,11 @@ export interface QuadroCanvas {
    * qualquer chamada de desenho (até um `clearRect`) faz o navegador reenviar o canvas inteiro ao compositor.
    */
   branco: boolean;
+  /**
+   * Só com `regioes`: as regiões têm conteúdo antigo (dados mudaram), não são faixas vazias do pan. Quem pinta apaga cada
+   * região antes e repinta só o que a toca (`repintarRegioes`).
+   */
+  suja?: boolean;
 }
 
 /**
@@ -444,6 +449,29 @@ export class CanvasFormas extends L.Canvas {
       return;
     }
     this.agendarRedesenho();
+  }
+
+  /**
+   * Repintura PARCIAL na hora: só as `regioes` (px CSS do canvas) são apagadas e repintadas, o resto do bitmap fica como
+   * está. Para mudanças pequenas nos dados (editar 1 feição): custa o tamanho da região, não o da vista. Devolve `false`
+   * quando não dá (redesenho a caminho, bitmap provisório, inválido ou em branco, falha de pintura): então use `redesenhar()`.
+   */
+  public repintarRegioes(regioes: RegiaoPx[]): boolean {
+    if (this.redesenhoPendente || this.provisorio || !this.conteudoValido || this.branco) return false;
+    const quadro = this.quadroAtual(regioes);
+    if (!quadro) return false;
+    try {
+      this.aoPintar({ ...quadro, suja: true });
+      return true;
+    } catch (erro) {
+      // Regra #0: estado do bitmap desconhecido; o chamador cai no redesenho completo
+      this.conteudoValido = false;
+      this.branco = false;
+      this.itens = Number.POSITIVE_INFINITY;
+      this.falhas++;
+      this.ultimoErro = erro;
+      return false;
+    }
   }
 
   /** Há redesenho adiado a caminho? (o bitmap pode estar desatualizado ou ser uma prévia escalada) */

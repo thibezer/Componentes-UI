@@ -654,6 +654,26 @@ describe('<ui-camadas>: mutação de feição com 5.000 feições carregadas (do
     }
   }, 60_000);
 
+  it('definirCamadas com as MESMAS camadas e feições (20 mil) sai cedo: custa ~0 e uma fração da primeira carga', () => {
+    const camadas = [{ id: 'c0', name: 'Camada 0' }, { id: 'c1', name: 'Camada 1' }];
+    const feicoes = Array.from({ length: 20000 }, (_, i) => feicao(`f${i}`, `c${i % 2}`));
+    const el = document.createElement('ui-camadas') as UICamadas;
+    el.setAttribute('persistir', 'false');
+    document.body.appendChild(el);
+    const t0 = performance.now();
+    el.definirCamadas(camadas, feicoes);
+    const primeira = performance.now() - t0;
+    const igual = medirChamadas(20, () => el.emLote(() => el.definirCamadas(camadas, feicoes)));
+    // medido isolado: ~1 ms (antes ~20 ms); folga para suíte em paralelo e CI lenta, e a checagem relativa escala com a máquina
+    expect(igual).toBeLessThan(15);
+    expect(igual).toBeLessThan(primeira / 5);
+    // uma feição mudada no mesmo objeto: só a diferença, bem abaixo da carga inicial
+    feicoes[5].name = 'Mudou';
+    const mudou = medirChamadas(1, () => el.emLote(() => el.definirCamadas(camadas, feicoes)));
+    expect(el.feicoes[5].name).toBe('Mudou');
+    expect(mudou).toBeLessThan(primeira);
+  }, 60_000);
+
   it('um laço de 200 adicionarFeicao sem emLote termina bem abaixo de 1 s', () => {
     const el = painelCarregado();
     const t = performance.now();
