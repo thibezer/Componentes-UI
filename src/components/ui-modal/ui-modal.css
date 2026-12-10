@@ -77,6 +77,24 @@
   }
 }
 
+/* Não-modal: janela flutuante, sem fundo; a página continua clicável */
+:host([nao-modal]) .ui-modal__backdrop {
+  display: none !important;
+  pointer-events: none;
+}
+
+:host([nao-modal]) .ui-modal__header {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+:host([nao-modal]) .ui-modal__dialog--movido,
+:host([nao-modal][aberto]) .ui-modal__dialog--movido,
+:host([nao-modal][open]) .ui-modal__dialog--movido {
+  transform: none !important;
+}
+
 /* Alça para Puxar (Handle) */
 .ui-modal__handle {
   display: none;

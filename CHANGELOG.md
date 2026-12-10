@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.52.0 — 2026-12-09
+
+> No app: `npm install @thibezer/ui-components-kit@2.52.0` (ou `npm run update:kit`).
+
+### `ui-modal`: atributo `nao-modal` (janela flutuante) (minor)
+
+- **`nao-modal`:** o painel convive com a página: sem fundo escuro, sem `inert`, sem bloqueio de rolagem e sem trava de foco (`aria-modal="false"`). Esc fecha só com o foco dentro da janela. O cabeçalho arrasta o painel (o `!important` inline vence o `::part(painel)` do consumidor) e fechar devolve a posição original. Propriedade `naoModal`. Módulo `modal-arrastar.ts`. Testes: `ui-modal.nao-modal.test.ts`.
+
 ## 2.51.1 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.51.1` (ou `npm run update:kit`).

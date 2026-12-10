@@ -2,7 +2,8 @@ import estilos from './ui-modal.css?inline';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ListenerBag } from '../../core/listener-bag';
 import { empilharModal, desempilharModal, ehModalDoTopo } from './modal-pilha';
-import { elementoAtivoProfundo, focarConteudoInicial, prenderTab } from './modal-foco';
+import { contemFoco, elementoAtivoProfundo, focarConteudoInicial, prenderTab } from './modal-foco';
+import { iniciarArrasto, resetarPosicao } from './modal-arrastar';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
 
 export class UIModal extends SafeHTMLElement {
@@ -17,6 +18,7 @@ export class UIModal extends SafeHTMLElement {
       'rotulo',
       'bottom-sheet',
       'bloquear-fechamento',
+      'nao-modal',
       ...ATRIBUTOS_DEGRADE
     ];
   }
@@ -25,6 +27,8 @@ export class UIModal extends SafeHTMLElement {
   private dialogElement: HTMLDivElement;
   private tituloElement: HTMLHeadingElement;
   private closeElement: HTMLButtonElement;
+  private headerElement: HTMLElement;
+  private cancelarArrasto: (() => void) | null = null;
   private ouvintes = new ListenerBag();
   private _elementoGatilho: HTMLElement | null = null;
   private _tituloId: string;
@@ -58,6 +62,7 @@ export class UIModal extends SafeHTMLElement {
     this.dialogElement = shadow.querySelector('.ui-modal__dialog')!;
     this.tituloElement = shadow.querySelector('.ui-modal__titulo')!;
     this.closeElement = shadow.querySelector('.ui-modal__close')!;
+    this.headerElement = shadow.querySelector('.ui-modal__header')!;
   }
 
   connectedCallback() {
@@ -65,6 +70,7 @@ export class UIModal extends SafeHTMLElement {
     this.ouvintes.add(this.backdropElement, 'click', this.handleBackdropClick);
     this.ouvintes.add(this.closeElement, 'click', this.handleCloseClick);
     this.ouvintes.add(window, 'keydown', this.handleKeyDown);
+    this.ouvintes.add(this.headerElement, 'pointerdown', this.handleHeaderPointerDown);
     this.shadowRoot!.querySelectorAll('slot').forEach((slot) => {
       this.ouvintes.add(slot, 'slotchange', this.handleSlotChange);
     });
@@ -74,6 +80,8 @@ export class UIModal extends SafeHTMLElement {
 
   disconnectedCallback() {
     this.ouvintes.cleanup();
+    this.cancelarArrasto?.();
+    this.cancelarArrasto = null;
 
     if (this._estaAberto) {
       this._estaAberto = false;
@@ -106,6 +114,14 @@ export class UIModal extends SafeHTMLElement {
     this.aberto = true;
   }
 
+  /**
+   * `nao-modal`: janela flutuante que convive com a página (sem fundo, sem `inert`, sem trava de foco
+   * nem bloqueio de rolagem), arrastável pelo cabeçalho. Esc fecha só com o foco dentro dela.
+   */
+  get naoModal(): boolean {
+    return this.hasAttribute('nao-modal');
+  }
+
   /** Fecha o modal, exceto com `bloquear-fechamento` (remova o atributo ou use `aberto = false` para forçar). */
   public fechar() {
     if (this.hasAttribute('bloquear-fechamento')) return;
@@ -121,7 +137,7 @@ export class UIModal extends SafeHTMLElement {
     const ativo = elementoAtivoProfundo();
     this._elementoGatilho = ativo && ativo !== document.body && !this.contains(ativo) ? ativo : null;
 
-    empilharModal(this);
+    if (!this.naoModal) empilharModal(this);
     this.dispatchEvent(new CustomEvent('ui-abrir', { bubbles: true, composed: true }));
 
     // Aguarda o slot ser renderizado para localizar o conteúdo focável
@@ -133,6 +149,9 @@ export class UIModal extends SafeHTMLElement {
   private aoFechar() {
     this._estaAberto = false;
     desempilharModal(this);
+    this.cancelarArrasto?.();
+    this.cancelarArrasto = null;
+    resetarPosicao(this.dialogElement);
     this.dispatchEvent(new CustomEvent('ui-fechar', { bubbles: true, composed: true }));
 
     // Devolve o foco ao gatilho, a menos que a aplicação já o tenha movido para outro lugar
@@ -152,6 +171,7 @@ export class UIModal extends SafeHTMLElement {
 
     // Acessibilidade semântica WAI-ARIA
     this.dialogElement.setAttribute('aria-hidden', String(!isAberto));
+    this.dialogElement.setAttribute('aria-modal', String(!this.naoModal));
     aplicarDegradeNoElemento(this, this.dialogElement);
 
     const ariaLabel = this.getAttribute('aria-label') || this.getAttribute('rotulo');
@@ -202,8 +222,22 @@ export class UIModal extends SafeHTMLElement {
     this.fechar();
   };
 
+  private handleHeaderPointerDown = (e: PointerEvent) => {
+    if (!this.naoModal || !this._estaAberto) return;
+    this.cancelarArrasto?.();
+    this.cancelarArrasto = iniciarArrasto(e, this.dialogElement, () => { this.cancelarArrasto = null; });
+  };
+
   private handleKeyDown = (e: KeyboardEvent) => {
     if (!this._estaAberto) return;
+
+    if (this.naoModal) {
+      if (e.key === 'Escape' && contemFoco(this, elementoAtivoProfundo())) {
+        this.fechar();
+        e.stopImmediatePropagation();
+      }
+      return;
+    }
 
     // Apenas o modal aberto por último responde ao teclado
     if (!ehModalDoTopo(this)) return;
