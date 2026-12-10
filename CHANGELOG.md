@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado
+## 2.50.0 — 2026-12-09
+
+> No app: `npm install @thibezer/ui-components-kit@2.50.0` (ou `npm run update:kit`). Nada muda para quem não usar `data-densidade` nem `definirTemaMedidas`.
 
 ### Tema de medidas (densidade, altura e raio em um só ponto)
 
