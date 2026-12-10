@@ -74,7 +74,9 @@ export class UIBotao extends SafeHTMLElement {
   }
 
   public formDisabledCallback(disabled: boolean): void {
-    this._formDisabled = disabled;
+    // O próprio atributo `disabled` também dispara este callback; ele já conta em `disabled`, então só o
+    // <fieldset disabled> fica em `_formDisabled` (senão remover o atributo deixaria o botão preso desabilitado).
+    this._formDisabled = disabled && !this.hasAttribute('disabled');
     this.syncState();
   }
 

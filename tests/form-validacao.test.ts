@@ -241,6 +241,8 @@ describe('Validação Nativa de Restrições e Form-Associated (HTML5 & ElementI
       select.setAttribute('name', 'cidade');
       select.setAttribute('label', 'Cidade');
       select.setAttribute('obrigatorio', '');
+      // Com texto-padrão (uso de placeholder) o valor começa vazio; sem ele valeria a 1ª opção, como no <select> nativo
+      select.setAttribute('texto-padrao', 'Selecione');
       select.itens = [
         { id: 'curitiba', label: 'Curitiba' },
         { id: 'maringa', label: 'Maringá' }

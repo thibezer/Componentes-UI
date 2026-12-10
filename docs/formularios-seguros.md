@@ -57,3 +57,21 @@ const parar = ligarAtalhosFormulario(form, {
   cancelar: () => fecharComConfirmacao(),  // Esc, só se nenhum filho o tratou (ex.: lista aberta)
 });
 ```
+
+### Pedir um texto (no lugar de `window.prompt`)
+
+`solicitarTexto(opcoes): Promise<string | null>` abre um `ui-modal` com `ui-campo-texto` rotulado. Foco no campo com o texto inicial selecionado; Enter confirma; Esc, fundo e ✕ cancelam. Resolve a string (com `trim`) ao confirmar e `null` em qualquer outra saída; nunca rejeita. Sem `document` (SSR) resolve `null`.
+
+```ts
+const nome = await solicitarTexto({
+  titulo: 'Renomear prancha',
+  mensagem: 'O nome aparece na lista de pranchas.',   // opcional
+  valorInicial: prancha.nome,
+  rotuloConfirmar: 'Renomear prancha',                // verbo, não "OK"
+  maxLength: 40,
+  validar: (t) => (nomesEmUso.has(t) ? 'Já existe uma prancha com esse nome.' : null)
+});
+if (nome !== null) renomear(prancha, nome);
+```
+
+Opções: `titulo`, `mensagem?`, `rotuloCampo?` (padrão: o título), `valorInicial?`, `placeholder?`, `rotuloConfirmar`, `rotuloCancelar?`, `validar?`, `permitirVazio?` (padrão `false`), `maxLength?`. O botão de confirmar fica desabilitado enquanto o texto está vazio (sem `permitirVazio`) ou inválido; o erro aparece abaixo do campo em `role="alert"` (o campo ganha `aria-invalid`). `validar` roda ao digitar e ao confirmar, recebe o texto já sem espaços nas pontas e, se lançar, vale como "Texto inválido.".

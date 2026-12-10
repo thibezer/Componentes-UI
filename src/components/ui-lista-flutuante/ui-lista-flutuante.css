@@ -205,6 +205,27 @@
   user-select: none;
 }
 
+.ui-lista-flutuante__grupo-rotulo {
+  display: block;
+  padding: 8px 10px 4px;
+  font-family: var(--ui-fonte-base, 'Inter', sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ui-cor-texto-suave, #9a9aa5);
+  cursor: default;
+  user-select: none;
+}
+
+.ui-lista-flutuante__item--desabilitado {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui-lista-flutuante__item--desabilitado:hover {
+  background: transparent;
+}
+
 .ui-lista-flutuante__item:hover {
   background: var(--ui-cor-hover-menu, rgba(255, 255, 255, 0.08));
 }

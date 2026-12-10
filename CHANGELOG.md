@@ -4,6 +4,17 @@
 
 > No app: `npm install @thibezer/ui-components-kit@2.50.0` (ou `npm run update:kit`). Nada muda para quem não usar `data-densidade` nem `definirTemaMedidas`.
 
+### `solicitarTexto`: o `window.prompt()` acessível (minor)
+
+- **`solicitarTexto(opcoes): Promise<string | null>`** (`ui-modal`, ao lado de `confirmarAcao`) e `OpcoesSolicitarTexto`: modal com `ui-campo-texto` rotulado, foco no campo com o texto inicial selecionado, Enter confirma, Esc/fundo/✕ cancelam (`null`), `validar` ao digitar e ao confirmar com erro em `role="alert"` + `aria-invalid`, `permitirVazio`, `maxLength`. Sem `document` resolve `null`; nunca rejeita. Guia: `docs/formularios-seguros.md`. Testes: `modal-solicitar-texto.test.ts`, `tests/solicitar-texto-ssr.test.ts`.
+- **Correção em `ui-botao`:** remover o atributo `disabled` agora reabilita o botão (o callback de formulário disparado pelo próprio atributo deixava `_formDisabled` preso). Teste: `ui-botao.regressao.test.ts`.
+
+### `ui-select`: `<optgroup>` e valor inicial como o `<select>` nativo (minor)
+
+- **`<optgroup label>`:** cabeçalho não selecionável por grupo (`role="group"`, `::part(grupo)`/`grupo-rotulo`), ordem preservada, teclado pula cabeçalhos, `optgroup[disabled]`/`option[disabled]` desabilitam itens. `ItemLista` ganhou `grupo`, `grupoId`, `desabilitado`. Sem optgroup, a saída é a mesma de antes.
+- **Valor inicial:** sem `selected`, `value` e `texto-padrao`/`placeholder`, vale a 1ª opção habilitada (sem disparar `input`/`change`); `form.reset()` volta a ela. Com `texto-padrao` o valor segue `''`. Atenção: `ui-select obrigatorio` sem `texto-padrao` agora nasce válido.
+- Guia: `docs/ui-select.md`. Testes: `ui-lista-flutuante.optgroup.test.ts`.
+
 ### Tema de medidas (densidade, altura e raio em um só ponto)
 
 - **`definirTemaMedidas({ densidade, altura, raio }, alvo?)`**, `lerTemaMedidas`, `limparTemaMedidas`, `normalizarDensidade` (L1, `core/tema-medidas.ts`) e o evento `ui-tema-medidas`. Presets CSS `data-densidade="compacta|padrao|confortavel"` ajustam alturas sm/md/lg e a escala de espaço, sem JS. `ui-texto-editavel` passou a seguir `--ui-altura-sm/lg`. `ui-tabela` (respiro das células) e `ui-ribbon` (botões pequenos, abas auxiliares e split: `sm - 2px`, 24px no padrão) também seguem `data-densidade`; o ribbon aceita `--ui-ferr-altura-pequena`. Guia: `docs/tema-medidas.md`.

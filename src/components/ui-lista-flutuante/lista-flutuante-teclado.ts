@@ -8,8 +8,14 @@ export class ListaFlutuanteTeclado {
 
   constructor(private listElement: HTMLUListElement) {}
 
+  /** Só opções habilitadas recebem foco: cabeçalhos de grupo e itens desabilitados ficam de fora. */
+  private opcoes(): HTMLLIElement[] {
+    return (Array.from(this.listElement.querySelectorAll('.ui-lista-flutuante__item')) as HTMLLIElement[])
+      .filter((li) => li.getAttribute('aria-disabled') !== 'true');
+  }
+
   public focarPrimeiroItem(): void {
-    const liElements = Array.from(this.listElement.querySelectorAll('.ui-lista-flutuante__item')) as HTMLLIElement[];
+    const liElements = this.opcoes();
     if (liElements.length > 0) {
       // Como o <select> nativo: entra pelo item já escolhido, se houver
       const selecionado = liElements.findIndex((li) => li.classList.contains('ui-lista-flutuante__item--selecionado'));
@@ -23,7 +29,7 @@ export class ListaFlutuanteTeclado {
   }
 
   public moverFoco(direcao: number): void {
-    const liElements = Array.from(this.listElement.querySelectorAll('.ui-lista-flutuante__item')) as HTMLLIElement[];
+    const liElements = this.opcoes();
     if (liElements.length === 0) return;
 
     this.focusedIndex += direcao;
@@ -57,9 +63,10 @@ export class ListaFlutuanteTeclado {
       onFechar();
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (this.focusedIndex >= 0 && this.focusedIndex < itens.length) {
-        onSelecionar(itens[this.focusedIndex]);
-      }
+      const foco = this.opcoes()[this.focusedIndex];
+      const id = foco?.getAttribute('data-id');
+      const item = id == null ? undefined : itens.find((i) => String(i.id) === id && !i.desabilitado);
+      if (item) onSelecionar(item);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       onFechar();

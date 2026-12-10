@@ -39,6 +39,8 @@ export class UIListaFlutuante extends FormAssociatedElement {
   private _value: string = '';
   private _defaultValue: string = '';
   private _defaultCapturado = false;
+  /** Valor escolhido sozinho (1ª opção ou `selected`): é o que o reset do formulário restaura. */
+  private _inicialAuto: string | null = null;
   private observer!: MutationObserver;
   private posicionamento: ListaFlutuantePosicionamento;
   private teclado: ListaFlutuanteTeclado;
@@ -105,22 +107,49 @@ export class UIListaFlutuante extends FormAssociatedElement {
   public carregarItensFilhos() {
     const options = Array.from(this.querySelectorAll('option, ui-opcao, [role="option"], [data-opcao], [data-value]:not(input):not(select)'));
     if (options.length > 0) {
+      const grupos = new Map<Element, number>();
       this._itens = options.map((opt, idx) => {
         // Como no <select> nativo, `value=""` é um valor vazio válido (ex.: "Herdar"), não um índice
         const idVal = opt.hasAttribute('value')
           ? opt.getAttribute('value')!
           : opt.getAttribute('data-value') || String(idx + 1);
-        return {
+        const item: ItemLista = {
           id: idVal,
           label: opt.textContent?.trim() || idVal || `Opção ${idx + 1}`
         };
+        const grupo = opt.parentElement?.closest('optgroup');
+        if (grupo && this.contains(grupo)) {
+          if (!grupos.has(grupo)) grupos.set(grupo, grupos.size);
+          item.grupo = grupo.getAttribute('label') ?? '';
+          item.grupoId = grupos.get(grupo)!;
+        }
+        if (opt.hasAttribute('disabled') || grupo?.hasAttribute('disabled')) item.desabilitado = true;
+        return item;
       });
       // `selected` define o valor inicial, salvo se o host já tem `value`
       const marcada = options.findIndex((opt) => opt.hasAttribute('selected'));
-      if (marcada >= 0 && !this.hasAttribute('value')) this.value = this._itens[marcada].id;
-      renderizarItensLista(this.listElement, this._itens, this._value);
+      if (marcada >= 0 && !this.hasAttribute('value')) {
+        this._inicialAuto = this._itens[marcada].id;
+        this.value = this._inicialAuto;
+      } else {
+        this.aplicarValorInicial();
+      }
+      this.renderizarLista();
       this.syncLabel();
     }
+  }
+
+  /** Como o <select> nativo: sem `value`, sem `selected` e sem texto-padrão, vale a 1ª opção habilitada (sem eventos). */
+  private aplicarValorInicial() {
+    if (this.hasAttribute('value') || this.hasAttribute('texto-padrao') || this.hasAttribute('placeholder')) return;
+    const primeira = this._itens.find((i) => !i.desabilitado);
+    if (!primeira) return;
+    this._inicialAuto = primeira.id;
+    this.value = primeira.id;
+  }
+
+  private renderizarLista() {
+    renderizarItensLista(this.listElement, this._itens, this._value, this.idsAcessibilidade.lista);
   }
 
   disconnectedCallback() {
@@ -231,7 +260,7 @@ export class UIListaFlutuante extends FormAssociatedElement {
   }
 
   public formResetCallback(): void {
-    this.value = this._defaultValue;
+    this.value = this._defaultValue || this._inicialAuto || '';
   }
 
   public formStateRestoreCallback(state: any, _mode: 'restore' | 'autocomplete'): void {
@@ -246,7 +275,8 @@ export class UIListaFlutuante extends FormAssociatedElement {
 
   set itens(value: ItemLista[]) {
     this._itens = value || [];
-    renderizarItensLista(this.listElement, this._itens, this._value);
+    this.aplicarValorInicial();
+    this.renderizarLista();
     this.syncLabel();
   }
 
@@ -366,7 +396,7 @@ export class UIListaFlutuante extends FormAssociatedElement {
     if (!target) return;
     const id = target.getAttribute('data-id');
     const item = this._itens.find((i) => String(i.id) === String(id));
-    if (item) {
+    if (item && !item.desabilitado) {
       this.selecionarItem(item);
     }
   };
