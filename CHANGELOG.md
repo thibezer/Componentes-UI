@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.56.0 — 2026-12-10
+
+> No app: `npm install @thibezer/ui-components-kit@2.56.0` (ou `npm run update:kit`).
+
+### `<ui-canvas-cad>`: ponto com teto em metros (minor)
+
+- **`estilo.tamanhoIconeMaxM`:** ponto sem ícone ganha um teto do diâmetro em metros. De perto vale `tamanhoIcone` (px); de longe, quando esses metros ocupam menos px, o ponto encolhe junto com o desenho em vez de cobrir o que está em volta (ex.: o tronco no centro de uma copa). Vale nos caminhos `canvas` (raio por zoom no cache do motor) e `leaflet` (o raio é refeito ao mudar o zoom). Sem o campo, ou com valor inválido, nada muda.
+
 ## 2.55.0 — 2026-12-10
 
 > No app: `npm install @thibezer/ui-components-kit@2.55.0` (ou `npm run update:kit`).
