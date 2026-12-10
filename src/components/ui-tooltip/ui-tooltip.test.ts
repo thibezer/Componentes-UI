@@ -34,4 +34,17 @@ describe('UITooltip', () => {
     element.ocultar();
     expect(element.aberto).toBe(false);
   });
+
+  it('com gatilho "clique", clicar dentro do conteúdo rico não fecha o balão', () => {
+    element.setAttribute('gatilho', 'clique');
+    element.innerHTML = '<button id="g">Abrir</button><div slot="conteudo"><input id="campo" /></div>';
+    element.querySelector('#g').click();
+    expect(element.aberto).toBe(true);
+
+    element.querySelector('#campo').click();
+    expect(element.aberto).toBe(true);
+
+    element.querySelector('#g').click();
+    expect(element.aberto).toBe(false);
+  });
 });

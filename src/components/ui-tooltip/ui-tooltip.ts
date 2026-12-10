@@ -276,7 +276,10 @@ export class UITooltip extends SafeHTMLElement {
   }
 
   /** O clique do gatilho continua chegando aos ancestrais: o "clicar fora" já ignora cliques dentro do host. */
-  private handleClick = () => {
+  private handleClick = (e: MouseEvent) => {
+    // Clique dentro do conteúdo rico (slot "conteudo") é do consumidor (campos, botões): não alterna o balão
+    const conteudo = (e.target as Element | null)?.closest?.('[slot="conteudo"]');
+    if (conteudo && this.contains(conteudo)) return;
     const toque = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     const gatilho = this.lerGatilho();
     if (gatilho === 'clique' || gatilho === 'click' || toque) {

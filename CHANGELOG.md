@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.51.1 — 2026-12-09
+
+> No app: `npm install @thibezer/ui-components-kit@2.51.1` (ou `npm run update:kit`).
+
+### `ui-popover`/`ui-tooltip`: clicar no conteúdo rico não fecha mais o balão (patch)
+
+- Com `gatilho="clique"`, qualquer clique dentro do host alternava o balão, inclusive nos campos e botões do `slot="conteudo"`: o popover fechava ao clicar num campo. Agora cliques dentro do conteúdo são do consumidor e não alternam; o gatilho, clicar fora e Esc seguem iguais. Teste: `ui-tooltip.test.ts`.
+
 ## 2.51.0 — 2026-12-09
 
 > No app: `npm install @thibezer/ui-components-kit@2.51.0` (ou `npm run update:kit`).
