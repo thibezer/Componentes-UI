@@ -252,3 +252,75 @@ describe('trechoDaLinha', () => {
     }
   });
 });
+
+describe('papel que acompanha o raio de outro', () => {
+  const dseg = (p: Par, a: Par, b: Par) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  /** Espessura (min, max) da calçada em volta das esquinas, medida dos vértices da calçada até a borda da pista. */
+  const espessura = (opcao: OpcoesRede, ruaB: EixoRede, graus = 90) => {
+    const r = montarRedeCorredores([rua('A', [[-60, 0], [60, 0]]), ruaB], opcao);
+    const pista = sup(r, 'pista').poligonos[0].exterior;
+    const ds: number[] = [];
+    for (const pol of sup(r, 'calcada').poligonos) {
+      for (const v of pol.exterior) {
+        if (Math.hypot(v[0], v[1]) > 20) continue;
+        const d = Math.min(...pista.map((a, i) => dseg(v, a, pista[(i + 1) % pista.length])));
+        if (d > 0.05) ds.push(d);
+      }
+    }
+    void graus;
+    return [Math.min(...ds), Math.max(...ds)];
+  };
+  const perp = rua('B', [[0, -60], [0, 60]]);
+  const obliqua = rua('B', [[-30, -52], [30, 52]]);
+  const papeis = (raioMeioFio: number): OpcoesRede => ({
+    papeis: [{ papel: 'pista', raio: raioMeioFio }, { papel: 'calcada', acompanha: 'pista' }]
+  });
+
+  it('a calçada mantém a largura na curva, qualquer que seja o raio do meio-fio', () => {
+    for (const r of [4, 6, 12]) {
+      const [mn, mx] = espessura(papeis(r), perp);
+      expect(mn).toBeCloseTo(3, 1);
+      expect(mx).toBeCloseTo(3, 1);
+    }
+  });
+
+  it('vale também num cruzamento oblíquo', () => {
+    const [mn, mx] = espessura(papeis(8), obliqua);
+    expect(mn).toBeGreaterThan(2.9);
+    expect(mx).toBeLessThan(3.1);
+  });
+
+  it('o acréscimo de `raio` soma ao derivado e o raio nunca fica negativo', () => {
+    const r = montarRedeCorredores([rua('A', [[-60, 0], [60, 0]]), perp], {
+      papeis: [{ papel: 'pista', raio: 2 }, { papel: 'calcada', acompanha: 'pista' }]
+    });
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.cantos.filter((c) => c.papel === 'calcada').every((c) => c.raioPedido === 0)).toBe(true);
+    const r2 = montarRedeCorredores([rua('A', [[-60, 0], [60, 0]]), perp], {
+      papeis: [{ papel: 'pista', raio: 6 }, { papel: 'calcada', raio: 1, acompanha: 'pista' }]
+    });
+    if (!r2.ok) throw new Error(r2.motivo);
+    expect(r2.cantos.filter((c) => c.papel === 'calcada')[0].raioPedido).toBeCloseTo(4, 6);
+  });
+
+  it('um ajuste de esquina da calçada continua vencendo', () => {
+    const r = montarRedeCorredores([rua('A', [[-60, 0], [60, 0]]), perp], {
+      papeis: [{ papel: 'pista', raio: 6 }, { papel: 'calcada', acompanha: 'pista' }],
+      ajustes: [{ ponto: [7, 7], raio: 9, papel: 'calcada' }]
+    });
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.cantos.filter((c) => c.papel === 'calcada' && c.raioPedido === 9)).toHaveLength(1);
+  });
+
+  it('papel inexistente é ignorado: vale só o raio', () => {
+    const r = montarRedeCorredores([rua('A', [[-60, 0], [60, 0]]), perp], {
+      papeis: [{ papel: 'pista', raio: 6 }, { papel: 'calcada', raio: 2, acompanha: 'nada' }]
+    });
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.cantos.filter((c) => c.papel === 'calcada').every((c) => c.raioPedido === 2)).toBe(true);
+  });
+});

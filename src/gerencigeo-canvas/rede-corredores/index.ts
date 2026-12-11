@@ -37,7 +37,8 @@ function papelValido(p: unknown): PapelRede | null {
   if (!p || typeof p !== 'object') return null;
   const o = p as PapelRede;
   if (typeof o.papel !== 'string' || !o.papel.trim()) return null;
-  return { papel: o.papel, raio: limitar(o.raio, 0, 500, 0), canto: ehCanto(o.canto) ? o.canto : 'arco' };
+  const acompanha = typeof o.acompanha === 'string' && o.acompanha.trim() && o.acompanha !== o.papel ? o.acompanha : undefined;
+  return { papel: o.papel, raio: limitar(o.raio, 0, 500, 0), canto: ehCanto(o.canto) ? o.canto : 'arco', ...(acompanha ? { acompanha } : {}) };
 }
 
 function ajustesValidos(lista: unknown): AjusteCanto[] {
@@ -61,6 +62,26 @@ const regiao = (poligonos: PoligonoBooleano[]): RegiaoBooleana => ({
   aneis: poligonos.flatMap((p) => [p.exterior, ...p.furos]),
   regra: 'nonzero'
 });
+
+/** Distância de um ponto à borda mais próxima de um conjunto de polígonos (Infinity se vazio). */
+function distanciaAsBordas(ponto: Par, poligonos: ReadonlyArray<PoligonoBooleano>): number {
+  let melhor = Infinity;
+  for (const pol of poligonos) {
+    for (const anel of [pol.exterior, ...pol.furos]) {
+      for (let i = 0; i < anel.length; i++) {
+        const a = anel[i];
+        const b = anel[(i + 1) % anel.length];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const q = dx * dx + dy * dy;
+        const t = q > 1e-18 ? Math.max(0, Math.min(1, ((ponto[0] - a[0]) * dx + (ponto[1] - a[1]) * dy) / q)) : 0;
+        const d = Math.hypot(ponto[0] - a[0] - t * dx, ponto[1] - a[1] - t * dy);
+        if (d < melhor) melhor = d;
+      }
+    }
+  }
+  return melhor;
+}
 
 /** Monta a rede. Ver o comentário do módulo e `docs/rede-corredores.md`. */
 export function montarRedeCorredores(eixosEntrada: ReadonlyArray<EixoRede>, opcoes: OpcoesRede): ResultadoRede {
@@ -97,6 +118,8 @@ export function montarRedeCorredores(eixosEntrada: ReadonlyArray<EixoRede>, opco
     const superficies: SuperficieRede[] = [];
     const cantos: CantoRede[] = [];
     const coberturas: PoligonoBooleano[][] = [];
+    /** União antes de concordar, por papel: de onde sai a largura entre bordas para o raio derivado. */
+    const unioes = new Map<string, PoligonoBooleano[]>();
     for (const papel of papeis) {
       const aneis: Par[][] = [];
       colados.forEach((e, k) => {
@@ -112,6 +135,25 @@ export function montarRedeCorredores(eixosEntrada: ReadonlyArray<EixoRede>, opco
         continue;
       }
       const uniao = operacaoBooleana(aneis.map((a) => ({ aneis: [a], regra: 'nonzero' as const })), 'uniao').poligonos;
+      unioes.set(papel.papel, uniao);
+      const base = papel.acompanha ? unioes.get(papel.acompanha) : undefined;
+      const cantosBase = base ? cantos.filter((c) => c.papel === papel.acompanha) : [];
+      /** Raio do papel neste canto: o do papel que ele acompanha menos a largura entre as bordas, mais o acréscimo. */
+      const raioDoPapel = (ponto: Par): number => {
+        const extra = papel.raio ?? 0;
+        if (!base || !cantosBase.length) return extra;
+        const d = distanciaAsBordas(ponto, base);
+        if (!fin(d) || !(d > 0)) return extra;
+        let c: CantoRede | null = null;
+        let cd = Infinity;
+        for (const k of cantosBase) {
+          const dk = Math.hypot(k.ponto[0] - ponto[0], k.ponto[1] - ponto[1]);
+          if (dk < cd) { cd = dk; c = k; }
+        }
+        // o canto do papel de base precisa estar na vizinhança (a esquina muda de lugar d / sen(φ/2) ao deslocar a borda)
+        if (!c || cd > 8 * d + 1) return extra;
+        return Math.max(0, c.raio - d) + extra;
+      };
 
       // esquinas: só os cantos reentrantes; o ajuste mais próximo (dentro da tolerância) vence o padrão do papel
       const escolher = (ponto: Par, concavo: boolean): (PedidoCanto & { ajuste?: number }) | null => {
@@ -127,7 +169,7 @@ export function montarRedeCorredores(eixosEntrada: ReadonlyArray<EixoRede>, opco
           }
         });
         const aj = melhor >= 0 ? ajustes[melhor] : null;
-        return { raio: aj?.raio ?? papel.raio ?? 0, canto: aj?.canto ?? papel.canto ?? 'arco', ...(aj ? { ajuste: melhor } : {}) };
+        return { raio: aj?.raio ?? raioDoPapel(ponto), canto: aj?.canto ?? papel.canto ?? 'arco', ...(aj ? { ajuste: melhor } : {}) };
       };
       /** Concorda um anel e lista cada esquina pedida (as de raio 0 ou 'vivo' também: o app oferece o ajuste nelas). */
       const registrar = (anel: Par[]): Par[] => {

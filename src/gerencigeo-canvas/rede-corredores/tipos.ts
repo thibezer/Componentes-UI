@@ -35,6 +35,14 @@ export interface PapelRede {
   papel: string;
   raio?: number;
   canto?: TipoCanto;
+  /**
+   * Papel anterior cujo raio este acompanha (ex.: a calçada acompanha a pista). Em cada esquina, o raio vira o raio
+   * aplicado do papel indicado menos a distância entre as duas bordas (a largura da calçada ali): os dois arcos ficam
+   * concêntricos e a faixa mantém a largura na curva, qualquer que seja o ângulo ou a largura das ruas. Com isso, `raio`
+   * passa a ser um acréscimo (m, padrão 0) somado ao derivado; o resultado nunca é negativo. Um ajuste de esquina
+   * (`AjusteCanto`) continua vencendo. Papel inexistente ou posterior é ignorado (vale só `raio`).
+   */
+  acompanha?: string;
 }
 
 /** Ajuste de uma esquina: vale para o canto cujo vértice (antes de concordar) está mais perto de `ponto`, dentro da tolerância. */

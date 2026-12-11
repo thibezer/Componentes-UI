@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.58.0 — 2026-12-11
+
+> No app: `npm install @thibezer/ui-components-kit@2.58.0` (ou `npm run update:kit`).
+
+### Rede de corredores: raio que acompanha outro papel (minor)
+
+- **`PapelRede.acompanha`:** o raio do papel é derivado do raio aplicado do papel indicado menos a largura entre as bordas em cada esquina (ex.: calçada acompanha pista). Arcos concêntricos: o passeio não afina nem engrossa na curva ao mudar o raio do meio-fio, em qualquer ângulo ou com larguras diferentes. `raio` passa a ser acréscimo; ajuste de esquina continua vencendo. Sem o campo, nada muda.
+
 ## 2.57.0 — 2026-12-10
 
 > No app: `npm install @thibezer/ui-components-kit@2.57.0` (ou `npm run update:kit`).

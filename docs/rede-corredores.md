@@ -38,6 +38,7 @@ if (r.ok) {
 - Só os cantos **côncavos** da união são tratados (a região fica à esquerda do anel; virada à direita = esquina). Os furos (miolo de um quarteirão fechado) também.
 - O raio é encolhido quando o lado não comporta (dois cantos no mesmo lado dividem o comprimento). `raio` traz o aplicado; `raioPedido`, o pedido.
 - **Ajuste por esquina:** `ajustes[i]` vale para o canto cujo vértice (antes de concordar) fica mais perto de `ponto`, até `toleranciaAjuste` m (padrão 4). Com `papel`, só naquele papel. O vértice original é a chave estável: o app grava o `ponto` de `r.cantos[k]` e ele continua achando a esquina quando a rua muda um pouco.
+- **`acompanha`:** `{ papel: 'calcada', acompanha: 'pista' }` deriva o raio da calçada em cada esquina: raio aplicado da pista menos a largura entre as bordas ali. Os arcos ficam concêntricos e a calçada mantém a largura na curva (qualquer ângulo, larguras diferentes entre ruas). `raio` vira um acréscimo (padrão 0) e um `ajuste` da esquina continua vencendo. Sem `acompanha`, os raios são independentes e o passeio engrossa/afina quando não casam.
 - Esquinas com raio 0 ou `'vivo'` também aparecem em `cantos` (com `raio: 0`), para o app poder oferecer o ajuste.
 
 ## Fim da esquina de cada braço (`recuos`)
@@ -64,7 +65,7 @@ const anel = trecho && faixaDeLinha(trecho, -5.25, 1.5);
 
 | Opção | Padrão | O que faz |
 | :--- | :--- | :--- |
-| `papeis` | obrigatório | `[{ papel, raio?, canto? }]`, de dentro para fora |
+| `papeis` | obrigatório | `[{ papel, raio?, canto?, acompanha? }]`, de dentro para fora |
 | `colarPontas` | 3 | m, de 0 a 50 |
 | `ajustes` | `[]` | `[{ ponto, raio?, canto?, papel? }]` |
 | `toleranciaAjuste` | 4 | m |
