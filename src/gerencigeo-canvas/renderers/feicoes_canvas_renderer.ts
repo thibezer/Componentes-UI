@@ -17,6 +17,7 @@ import { selecaoVisual } from './selecao_visual';
 import type { DeltaFeicoes } from './feicoes_renderer';
 import type { EstatisticasFeicoes, IRenderizadorFeicoes } from './renderizador_feicoes_tipos';
 import { perfilDe, type PerfilQualidade } from '../qualidade';
+import { criarMedidor, estiloRotuloDe, pintarRotulos, posicionarRotulos, textoParaRotulo, type EntradaRotulo } from '../rotulos';
 
 /*
  * Renderizador de feições em Canvas 2D (`renderizador="canvas"`). Três camadas, de baixo para cima:
@@ -35,6 +36,9 @@ import { perfilDe, type PerfilQualidade } from '../qualidade';
 
 const PANE_SOBREPOSICAO = 'cad-formas-sobreposicao';
 const Z_SOBREPOSICAO = '7000';
+/** Rótulos (texto com halo e anticolisão de todas as camadas): acima das formas e dos marcadores, abaixo da seleção. */
+const PANE_ROTULOS = 'cad-formas-rotulos';
+const Z_ROTULOS = '6500';
 /** Tolerância (px) de clique em formas pintadas no canvas. */
 const TOLERANCIA_CLIQUE_PX = 8;
 /** Folga (px) ao redor de uma faixa exposta no pan incremental: o traço de uma feição vizinha pode entrar na faixa. */
@@ -49,7 +53,8 @@ const LIMITE_EMPILHADAS = 20;
 const agendarQuadro: (cb: () => void) => void =
   typeof requestAnimationFrame === 'function' ? (cb) => { requestAnimationFrame(cb); } : (cb) => { setTimeout(cb, 16); };
 
-const FORMAS_DOM = new Set<ItemDesenho['forma']>(['icone', 'texto', 'cluster', 'rotulo']);
+/** O rótulo não é marcador DOM: é pintado no canvas de rótulos do mapa (halo, rotação e anticolisão). */
+const FORMAS_DOM = new Set<ItemDesenho['forma']>(['icone', 'texto', 'cluster']);
 /** Marcadores DOM postos entre duas consultas ao relógio na sincronização fatiada. */
 const LOTE_DOM = 32;
 /** O relógio dos prazos da agenda (motor, pintor e marcadores medem o tempo pelo mesmo relógio). */
@@ -83,6 +88,8 @@ interface Estado {
   chaveAquecer: object;
   /** A próxima pintura completa vem do redesenho adiado: os marcadores DOM vão para a agenda, em fatias. */
   domNaAgenda: boolean;
+  /** Rótulos da vista atual (geometria em px de mundo no `zoom`), lidos pelo canvas de rótulos do mapa. */
+  rotulos: { zoom: number; itens: ItemDesenho[] } | null;
 }
 
 /** Sobreposição compartilhada por mapa: seleção, destaque e edição de todas as camadas. */
@@ -183,6 +190,78 @@ function pedirSobreposicao(sob: Sobreposicao): void {
   });
 }
 
+
+/** Canvas de rótulos compartilhado por mapa: todas as camadas disputam o mesmo espaço (anticolisão entre camadas). */
+interface CamadaRotulos {
+  canvas: CanvasFormas;
+  estados: Set<Estado>;
+  agendado: boolean;
+  noMapa: boolean;
+}
+
+const camadasRotulos = new WeakMap<L.Map, CamadaRotulos>();
+
+function entradaDoRotulo(it: ItemDesenho): EntradaRotulo | null {
+  const g = it.feicao?.geometria;
+  const texto = textoParaRotulo(it.texto);
+  if (!g || !texto || it.geometriaEmPx.length === 0) return null;
+  const tipo = g.tipo === 'Point' ? 'ponto' : g.tipo === 'LineString' ? 'linha' : 'area';
+  return { id: it.id, texto, tipo, partes: it.geometriaEmPx, raioPx: it.raioPx, estilo: estiloRotuloDe(it.feicao?.estilo) };
+}
+
+function rotulosDe(map: L.Map): CamadaRotulos {
+  const existente = camadasRotulos.get(map);
+  if (existente) return existente;
+  const cr = { estados: new Set<Estado>(), agendado: false, noMapa: false } as unknown as CamadaRotulos;
+  cr.canvas = new CanvasFormas({ pane: PANE_ROTULOS, padding: 0.1 }, (q) => {
+    const dpr = q.dpr > 0 ? q.dpr : 1;
+    if (!q.branco) {
+      q.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      q.ctx.clearRect(0, 0, Math.ceil(q.larguraPx * dpr), Math.ceil(q.alturaPx * dpr));
+    }
+    const entradas: EntradaRotulo[] = [];
+    for (const e of [...cr.estados].sort((a, b) => b.layerDef.zIndex - a.layerDef.zIndex)) { // camada de cima escolhe primeiro
+      // rótulos de outro zoom (a troca de zoom ainda não chegou à camada) ficam fora: a sincronização pede nova pintura
+      if (!e.vivo || !e.layerDef.visivel || !e.rotulos || e.rotulos.zoom !== q.zoom) continue;
+      for (const it of e.rotulos.itens) {
+        const en = entradaDoRotulo(it);
+        if (en) entradas.push(en);
+      }
+    }
+    if (entradas.length === 0) return false;
+    q.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const lista = posicionarRotulos(entradas, {
+      origemX: q.origemPx.x, origemY: q.origemPx.y, larguraPx: q.larguraPx, alturaPx: q.alturaPx, zoom: q.zoom, medir: criarMedidor(q.ctx)
+    });
+    pintarRotulos(q.ctx, lista);
+    return lista.length > 0;
+  });
+  camadasRotulos.set(map, cr);
+  return cr;
+}
+
+function anexarRotulos(map: L.Map, cr: CamadaRotulos): void {
+  if (cr.noMapa) return;
+  cr.noMapa = true;
+  map.whenReady(() => {
+    if (!map.getPane(PANE_ROTULOS)) {
+      const p = map.createPane(PANE_ROTULOS);
+      p.style.zIndex = Z_ROTULOS;
+      p.style.pointerEvents = 'none';
+    }
+    if (camadasRotulos.get(map) === cr) map.addLayer(cr.canvas);
+  });
+}
+
+function pedirRotulos(cr: CamadaRotulos): void {
+  if (cr.agendado) return;
+  cr.agendado = true;
+  agendarQuadro(() => {
+    cr.agendado = false;
+    if (cr.noMapa) cr.canvas.pintar();
+  });
+}
+
 /** Perfil de qualidade do contexto (`alta` se ausente ou se a leitura falhar: Regra #0). */
 function perfilDoContexto(context: CanvasRenderContext): PerfilQualidade {
   try {
@@ -214,7 +293,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
 
     const estado = {
       layerDef, map, context, grupo, motor, interativo: layerDef.interativo && !layerDef.bloqueada, quadro: null, dom: new Map(), fonteHit: null,
-      agendadoDom: false, vivo: true, ultima: null, chaveDom: {}, chaveAquecer: {}, domNaAgenda: false
+      agendadoDom: false, vivo: true, ultima: null, chaveDom: {}, chaveAquecer: {}, domNaAgenda: false, rotulos: null
     } as unknown as Estado;
     estado.pintor = new PintorCanvas2D({
       camada: () => (estado.quadro ? { ctx: estado.quadro.ctx, largura: estado.quadro.larguraPx, altura: estado.quadro.alturaPx, dpr: estado.quadro.dpr } : null),
@@ -238,6 +317,9 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     sob.canvas.definirDprMaximo(perfil.dprMaximo);
     sob.estados.add(estado);
     anexarSobreposicao(map, sob);
+    const cr = rotulosDe(map);
+    cr.estados.add(estado);
+    anexarRotulos(map, cr);
     this.registrarHit(estado);
     return grupo;
   }
@@ -254,6 +336,8 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     estado.layerDef = layerDef;
     estado.context = context;
     estado.interativo = layerDef.interativo && !layerDef.bloqueada;
+    const crRotulos = camadasRotulos.get(estado.map);
+    if (crRotulos) pedirRotulos(crRotulos); // visibilidade e ordem da camada decidem quais rótulos aparecem
     // opacidade, zIndex, visibilidade e bloqueio são do pane da camada (o LayerManager os aplica)
     if (changes.dados === undefined && changes.estilo === undefined && changes.interativo === undefined && changes.bloqueada === undefined) return;
     estado.motor.definirCamada(this.defMotor(layerDef));
@@ -364,6 +448,12 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
       if (sob) {
         sob.estados.delete(estado);
         pedirSobreposicao(sob);
+      }
+      const cr = camadasRotulos.get(estado.map);
+      if (cr) {
+        cr.estados.delete(estado);
+        estado.rotulos = null;
+        pedirRotulos(cr);
       }
       estado.pintor.destruir();
       estado.dom.clear();
@@ -712,11 +802,14 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
   private sincronizacaoDom(estado: Estado, camada: CamadaDesenho): TarefaFatiada {
     const vivos = new Set<string>();
     const itens: ItemDesenho[] = [];
+    const rotulos: ItemDesenho[] = [];
     for (const it of camada.itens) {
+      if (it.forma === 'rotulo') rotulos.push(it);
       if (!FORMAS_DOM.has(it.forma)) continue;
       vivos.add(`${it.forma}:${it.id}`);
       itens.push(it);
     }
+    this.atualizarRotulos(estado, rotulos);
     const reserva: MarcadorDom[] = [];
     let i = 0;
     let comecou = false;
@@ -762,6 +855,16 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
         reserva.length = 0;
       }
     };
+  }
+
+  /** Entrega os rótulos da vista ao canvas de rótulos do mapa e pede a repintura dele (só se algo mudou). */
+  private atualizarRotulos(estado: Estado, itens: ItemDesenho[]): void {
+    const zoom = (estado.quadro ?? estado.base.quadroAtual())?.zoom;
+    const antes = estado.rotulos;
+    if (zoom === undefined || (!antes && itens.length === 0)) return;
+    estado.rotulos = { zoom, itens };
+    const cr = camadasRotulos.get(estado.map);
+    if (cr) pedirRotulos(cr);
   }
 
   private colocarDom(estado: Estado, chave: string, it: ItemDesenho, reserva: MarcadorDom[] = []): void {
@@ -836,22 +939,6 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
         const membros = estado.motor.membrosDoCluster(layerDef.id, chavesCluster.get(marker) ?? it.id);
         if (membros.length > 0) map.fitBounds(L.latLngBounds(membros.map((m) => m.coordenada)), { padding: [60, 60], maxZoom: 18 });
       });
-      grupo.addLayer(marker);
-      estado.dom.set(chave, { layer: marker, fonte: null, selecionada: false, assinatura });
-      return;
-    }
-
-    if (it.forma === 'rotulo' && it.coordenada && it.texto) {
-      const assinatura = `${it.texto}:${it.coordenada[0]}:${it.coordenada[1]}`;
-      if (atual?.assinatura === assinatura) return;
-      if (atual) grupo.removeLayer(atual.layer);
-      const no = document.createElement('span');
-      no.textContent = it.texto;
-      const marker = L.marker(it.coordenada, {
-        icon: L.divIcon({ className: 'cad-feicao-rotulo-ancora', iconSize: [0, 0] }),
-        pane: garantirSubPane(map, layerDef.id, 'texto'), interactive: false, keyboard: false
-      });
-      marker.bindTooltip(no, { permanent: true, direction: 'center', className: 'cad-feicao-rotulo', interactive: false });
       grupo.addLayer(marker);
       estado.dom.set(chave, { layer: marker, fonte: null, selecionada: false, assinatura });
       return;

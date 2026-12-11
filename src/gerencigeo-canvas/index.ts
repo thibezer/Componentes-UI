@@ -22,6 +22,7 @@ export * from './renderers/renderizador_feicoes_tipos';
 export * from './renderers/renderizador_formas';
 export * from './renderers/canvas_formas_leaflet';
 export * from './feature_lod';
+export * from './rotulos';
 export * from './motor';
 export * from './feature_metricas';
 export * from './layer_hit_test';

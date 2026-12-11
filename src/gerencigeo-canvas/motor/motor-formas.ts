@@ -815,6 +815,42 @@ export class MotorFormas {
     return novo;
   }
 
+  /**
+   * Geometria em px de mundo para posicionar o rótulo da feição. Ponto: `[[x, y]]` e o raio do símbolo. Linha/área: as
+   * partes projetadas (curva Bézier: só as âncoras, sem os controles). Vazio se a geometria não projeta (Regra #0).
+   */
+  private partesDoRotulo(est: EstadoCamada, f: Feicao, zoom: number): { partes: Float64Array[]; raioPx: number } {
+    const g = f.geometria;
+    try {
+      if (g.tipo === 'Point') {
+        const p = new Float64Array(2);
+        projetarEm(p, 0, g.coordenada[0], g.coordenada[1], escalaDoZoom(zoom));
+        return { partes: [p], raioPx: raioPontoPx(f, est.def.estilo, g.coordenada[0], zoom) };
+      }
+      const geo = this.geometriaProjetada(est, f, zoom);
+      if (!geo) return { partes: [], raioPx: 0 };
+      if (nosDaGeometria(g)) {
+        // Bézier: 8 valores por segmento [x0, y0, c1, c2, x1, y1]; o rótulo segue a poligonal das âncoras
+        const partes = geo.partes.map((p) => {
+          const n = Math.floor(p.length / 8);
+          if (n === 0) return p;
+          const a = new Float64Array((n + 1) * 2);
+          a[0] = p[0];
+          a[1] = p[1];
+          for (let i = 0; i < n; i++) {
+            a[(i + 1) * 2] = p[i * 8 + 6];
+            a[(i + 1) * 2 + 1] = p[i * 8 + 7];
+          }
+          return a;
+        });
+        return { partes, raioPx: 0 };
+      }
+      return { partes: geo.partes, raioPx: g.tipo === 'Circle' ? geo.raioPx : 0 };
+    } catch {
+      return { partes: [], raioPx: 0 };
+    }
+  }
+
   /** Gera marcador DOM (ícone, texto) ou rótulo? Pontos sem ícone, curvas e formas comuns são só do canvas. */
   private candidataDom(f: Feicao): boolean {
     const g = f.geometria;
@@ -908,8 +944,10 @@ export class MotorFormas {
       const texto = textoRotulo(f, f.estilo.campoRotulo);
       const caixa = dados.indice.caixaDe(f.id);
       if (!texto || !caixa) return;
+      // geometria em px de mundo: o desenhista de rótulos põe o texto no traço (linha), no miolo (área) ou ao lado (ponto)
+      const { partes, raioPx } = this.partesDoRotulo(est, f, zoom);
       dom.push({
-        camadaId: def.id, id: `rotulo:${f.id}`, forma: 'rotulo', geometriaEmPx: [], raioPx: 0, estilo: ESTILO_VAZIO,
+        camadaId: def.id, id: `rotulo:${f.id}`, forma: 'rotulo', geometriaEmPx: partes, raioPx, estilo: ESTILO_VAZIO,
         selecionada: false, feicao: f, texto, coordenada: [(caixa.minLat + caixa.maxLat) / 2, (caixa.minLon + caixa.maxLon) / 2]
       });
       st.marcadoresDom++;

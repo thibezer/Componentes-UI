@@ -124,6 +124,25 @@ export interface EstiloFeicao {
   rotacaoIcone?: number;
   mostrarRotulo?: boolean;
   campoRotulo?: string;
+  /**
+   * Rótulo estilo CAD/GIS (só o renderizador Canvas): linhas levam o texto ao longo do traço e girado, áreas no ponto mais
+   * interior (só se o texto cabe), pontos ao lado do símbolo; rótulos que se sobrepõem são omitidos (vence a maior
+   * `prioridadeRotulo`). Tamanho da fonte em px (6 a 72, padrão 12).
+   */
+  tamanhoRotulo?: number;
+  /** Cor do texto do rótulo (padrão escuro). */
+  corRotulo?: string;
+  /** Cor do contorno em volta das letras (padrão branco) e sua largura em px (0 desliga; padrão 3). */
+  corHaloRotulo?: string;
+  larguraHaloRotulo?: number;
+  /** Ponto: onde o rótulo fica (`'auto'` tenta direita, esquerda, acima, abaixo...; padrão). */
+  posicaoRotulo?: 'auto' | 'centro' | 'acima' | 'abaixo' | 'esquerda' | 'direita';
+  /** Quem tem número maior escolhe o espaço primeiro quando rótulos disputam o mesmo lugar (padrão 0). */
+  prioridadeRotulo?: number;
+  /** Zoom mínimo em que o rótulo aparece (padrão 0). */
+  zoomMinRotulo?: number;
+  /** Linha: o texto acompanha o ângulo do traço (padrão `true`); `false` = sempre horizontal. */
+  alinharRotuloALinha?: boolean;
   /** Texto: contorno claro/escuro em volta para legibilidade sobre o satélite. */
   halo?: boolean;
   /** Texto: tamanho da fonte em px. */

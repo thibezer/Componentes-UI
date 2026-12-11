@@ -9,6 +9,15 @@
 - **`sem-rotulos` / `rotulosVisiveis`:** oculta todos os rótulos das feições de uma vez (canvas e Leaflet), sem alterar a flag `mostrarRotulo` de cada feição; ao religar, voltam os que estavam ligados. `MotorFormas.definirRotulosVisiveis(boolean)` é o gancho de baixo nível e `CanvasRenderContext.rotulosVisiveis` leva o estado aos renderers. Sem o atributo, nada muda.
 - **Zoom máximo do mapa 28** (`ZOOM_MAXIMO_MAPA`), já na `main` desde a 2.58.0 e agora publicado.
 
+## Não publicado
+
+### `<ui-canvas-cad>`: rótulos estilo AutoCAD/QGIS (minor)
+
+- **Rótulos no canvas (renderizador `canvas`):** `estilo.mostrarRotulo` deixou de ser um tooltip do Leaflet (caixa branca no centro do envelope). Agora é texto com contorno (halo) pintado num canvas de rótulos por mapa: **linha** leva o texto ao longo do traço, girado no sentido dele e nunca de cabeça para baixo (só onde o trecho comporta o texto); **área** recebe o texto no ponto mais interior do polígono (funciona em "L", "U" e com furos) e só se ele cabe; **ponto** fica ao lado do símbolo (direita, esquerda, acima, abaixo e diagonais). Rótulos que se sobrepõem são omitidos, com disputa por `prioridadeRotulo` (também entre camadas; a camada de cima escolhe primeiro).
+- **Novos campos de `EstiloFeicao`:** `tamanhoRotulo`, `corRotulo`, `corHaloRotulo`, `larguraHaloRotulo`, `posicaoRotulo`, `prioridadeRotulo`, `zoomMinRotulo`, `alinharRotuloALinha`. Valores inválidos caem no padrão.
+- **Módulo puro `gerencigeo-canvas/rotulos`** (exportado): `posicionarRotulos`, `ancorasLinha`, `ancoraArea`, `poloDaArea`, `ancorasPonto`, `IndiceColisao` (SAT com grade), `estiloRotuloDe`, `pintarRotulos`.
+- O renderizador Leaflet de reserva mantém o tooltip, agora sem a caixa branca (texto com halo por CSS).
+
 ## 2.58.0 — 2026-12-11
 
 > No app: `npm install @thibezer/ui-components-kit@2.58.0` (ou `npm run update:kit`).

@@ -442,7 +442,7 @@ describe('renderizador canvas: marcadores DOM e curvas (híbrido)', () => {
     } finally { rec.restaurar(); }
   });
 
-  it('rótulo permanente é um tooltip em marcador DOM; curva é pintada no Canvas 2D sem L.Polyline', async () => {
+  it('rótulo é texto com halo no canvas de rótulos (sem tooltip DOM); curva é pintada no Canvas 2D sem L.Polyline', async () => {
     const rec = gravarCanvas();
     try {
       const { g, grupo, map } = novo(16);
@@ -452,8 +452,12 @@ describe('renderizador canvas: marcadores DOM e curvas (híbrido)', () => {
       ]);
       await quadro();
       const camadas = grupo().getLayers();
-      expect(camadas.some((l) => l instanceof L.Marker && (l as L.Marker).getTooltip())).toBe(true);
+      expect(camadas.some((l) => l instanceof L.Marker && (l as L.Marker).getTooltip())).toBe(false);
       expect(camadas.some((l) => l instanceof L.Polyline)).toBe(false);
+      const rotulos = map.getPane('cad-formas-rotulos')!.querySelector('canvas')!;
+      const desenho = rec.doCanvas(rotulos);
+      expect(desenho.some(([k, t]) => k === 'strokeText' && t === 'Gleba 7')).toBe(true); // halo
+      expect(desenho.some(([k, t]) => k === 'fillText' && t === 'Gleba 7')).toBe(true);
       const base = map.getPane('pane-c')!.querySelector('canvas')!;
       expect(rec.doCanvas(base).some(([k]) => k === 'bezierCurveTo')).toBe(true);
     } finally { rec.restaurar(); }
