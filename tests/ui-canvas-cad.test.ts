@@ -5,6 +5,8 @@ import { UICanvasCAD } from '../src/components/ui-canvas-cad';
 import { CanvasLayerManager, DEFAULT_LAYERS } from '../src/gerencigeo-canvas/layer_manager';
 import { LayerRendererFactory } from '../src/gerencigeo-canvas/layer_renderer_factory';
 import { parseCoordenada } from '../src/gerencigeo-canvas/utils';
+import { ZOOM_MAXIMO_MAPA } from '../src/gerencigeo-canvas/zoom_opcoes';
+import { TileLayerRenderer } from '../src/gerencigeo-canvas/renderers/tile_renderer';
 
 describe('Canvas CAD Engine & <ui-canvas-cad>', () => {
   it('deve ter todos os renderizadores padrão registrados na Factory', () => {
@@ -1907,6 +1909,59 @@ describe('Canvas CAD Engine & <ui-canvas-cad>', () => {
       }).not.toThrow();
 
       expect(el.getMap()).not.toBeNull();
+      document.body.removeChild(el);
+    });
+  });
+
+  describe('Zoom máximo do mapa do canvas (detalhes finos)', () => {
+    it('permite aproximar até ZOOM_MAXIMO_MAPA (>= 28) no mapa e na camada tile padrão', async () => {
+      const el = document.createElement('ui-canvas-cad') as UICanvasCAD;
+      document.body.appendChild(el);
+      await new Promise(r => setTimeout(r, 20));
+
+      const map = el.getMap()!;
+      expect(ZOOM_MAXIMO_MAPA).toBeGreaterThanOrEqual(28);
+      expect(map.getMaxZoom()).toBe(ZOOM_MAXIMO_MAPA);
+
+      map.setZoom(ZOOM_MAXIMO_MAPA, { animate: false });
+      expect(map.getZoom()).toBe(ZOOM_MAXIMO_MAPA);
+
+      const tileRenderer = new TileLayerRenderer();
+      const camadaPadrao = tileRenderer.render(
+        {
+          id: 'satelite',
+          nome: 'Satélite',
+          categoria: 'base',
+          tipo: 'tile',
+          visivel: true,
+          opacidade: 1,
+          zIndex: 1,
+          interativo: false,
+          estilo: { corPrimaria: '#fff' }
+        },
+        map,
+        {} as any
+      ) as L.TileLayer;
+      expect(camadaPadrao.options.maxZoom).toBe(ZOOM_MAXIMO_MAPA);
+
+      const camadaComNaN = tileRenderer.render(
+        {
+          id: 'satelite-nan',
+          nome: 'Satélite NaN',
+          categoria: 'base',
+          tipo: 'tile',
+          visivel: true,
+          opacidade: 1,
+          zIndex: 1,
+          interativo: false,
+          maxZoom: Number.NaN,
+          estilo: { corPrimaria: '#fff' }
+        },
+        map,
+        {} as any
+      ) as L.TileLayer;
+      expect(camadaComNaN.options.maxZoom).toBe(ZOOM_MAXIMO_MAPA);
+
       document.body.removeChild(el);
     });
   });

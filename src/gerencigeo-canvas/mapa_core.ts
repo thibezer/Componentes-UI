@@ -5,7 +5,7 @@ import { consultarSigefNoPonto, consultarSigefParaEvento, SigefConsultorState } 
 import type { SigefParcelasDetail } from './sigef_dados';
 import { preCarregarTilesRegiao } from './tile_preloader';
 import { PortaoPopups, lerModoPopups, MODO_POPUPS_PADRAO, type ModoPopups } from './popup_gate';
-import { OPCOES_ZOOM_FINO } from './zoom_opcoes';
+import { OPCOES_ZOOM_FINO, ZOOM_MAXIMO_MAPA } from './zoom_opcoes';
 import { liberarEscDoPopup } from './popup_residual';
 
 export interface MapaCoreControllerRef {
@@ -74,7 +74,7 @@ export class MapaCore {
     }
 
     this.map = L.map(container, {
-      maxZoom: 24,
+      maxZoom: ZOOM_MAXIMO_MAPA,
       scrollWheelZoom: true,
       preferCanvas: this.config.preferCanvas !== undefined ? this.config.preferCanvas : true,
       zoomControl: false,

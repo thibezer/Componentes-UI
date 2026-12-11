@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import type { ILayerRenderer } from '../layer_renderer_factory';
 import type { CanvasLayerDef, CanvasRenderContext } from '../types';
+import { ZOOM_MAXIMO_MAPA } from '../zoom_opcoes';
 
 export class TileLayerRenderer implements ILayerRenderer {
   public render(layerDef: CanvasLayerDef, _map: L.Map, context: CanvasRenderContext): L.Layer | null {
@@ -14,8 +15,12 @@ export class TileLayerRenderer implements ILayerRenderer {
     const subdomains = layerDef.dados?.subdomains || ['mt0', 'mt1', 'mt2', 'mt3'];
     const attribution = layerDef.dados?.attribution || 'Google Satélite';
 
+    const maxZoom = typeof layerDef.maxZoom === 'number' && Number.isFinite(layerDef.maxZoom)
+      ? layerDef.maxZoom
+      : ZOOM_MAXIMO_MAPA;
+
     const tileLayer = L.tileLayer(url, {
-      maxZoom: 24,
+      maxZoom,
       maxNativeZoom: 20,
       subdomains,
       attribution,

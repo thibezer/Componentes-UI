@@ -27,7 +27,7 @@ src/gerencigeo-canvas/
 ## 🧭 Pilares Técnicos Importados
 
 ### 1. Núcleo Cartográfico e Gerenciamento de Panes (`MapaCore`)
-- **Instância Leaflet:** `preferCanvas: true`, `maxZoom: 24`, `scrollWheelZoom: true`, zoom em passos finos (`zoomSnap: 0.25`, `zoomDelta: 0.5`, `wheelPxPerZoomLevel: 90`; ver `zoom_opcoes.ts`).
+- **Instância Leaflet:** `preferCanvas: true`, `maxZoom: 28` (`ZOOM_MAXIMO_MAPA`), `scrollWheelZoom: true`, zoom em passos finos (`zoomSnap: 0.25`, `zoomDelta: 0.5`, `wheelPxPerZoomLevel: 90`; ver `zoom_opcoes.ts`).
 - **Popups sob demanda (`popup_gate.ts`):** o clique seleciona e não abre popup nem move o mapa. O duplo clique sobre a camada (ou `abrirPopupFeicao`) abre, sem auto-pan. Modos `sob-demanda` (padrão), `automatico` (Leaflet original) e `desligado`; atributo `popups` do `<ui-canvas-cad>`.
 - **Camadas Base:** Google Satellite Híbrido com controle de opacidade + WMS INCRA/SIGEF (`certificada_sigef_particular_pr`).
 - **Arquitetura de Panes com Z-Index estrito:**
