@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.57.0 — 2026-12-10
+
+> No app: `npm install @thibezer/ui-components-kit@2.57.0` (ou `npm run update:kit`).
+
+### `<ui-canvas-cad>`: tracejado em metros do mundo (minor)
+
+- **`estilo.dashMetros` / `LayerStyleDef.dashMetros`:** tracejado em metros ("3 2" = traço de 3 m, vão de 2 m; traço e vão independentes). O pintor Canvas converte em px a cada zoom, então o tracejado acompanha a rua como uma sinalização real. Vence `dashArray` e `tipoLinha` da feição; sem o campo, nada muda (`dashArray` segue em px de tela). Longe demais (ciclo abaixo de 2 px) a linha fica contínua. O Leaflet de reserva não aplica.
+- **`estilo.espessuraMetros`:** espessura do traço em metros do mundo (mínimo de 0,5 px); cresce e encolhe com o zoom junto com o tracejado. Vence `espessuraTraco`; selecionada, +2 px. Só no Canvas.
+- **`estilo.setasSentido`:** chevrons de sentido ao longo de uma linha, em px de tela (`true` = 90 px entre setas, 5 px de tamanho; ou `{ intervaloPx, tamanhoPx }`). Só linhas, só no Canvas.
+- **Fix: Leaflet não simplifica mais polígonos e linhas** (`smoothFactor` 0 até 5000 vértices). O padrão do Leaflet descartava vértices a menos de 1 px um do outro e destruía geometria fina (a ponte de 1 cm da faixa de pedestres virava barras tortas) e facetava bordas. Acima de 5000 vértices a simplificação continua.
+
+### Rede de corredores: fim da esquina por braço e recorte de eixo (minor)
+
+- **`RamoNo.recuos`:** cada braço de um nó traz, por papel, onde a esquina acaba (`distancia` do nó, `posicao` no eixo, `ponto`, `direcao` e os `limites` da faixa na normal esquerda). É o lugar de faixas de pedestres, retenções e do início de ciclofaixas. Opção nova `recuoMaximo` (padrão 60 m).
+- **`trechoDaLinha(pontos, de, ate)`:** recorta o trecho de uma linha entre duas distâncias do início. Também saem `limitesDoPapel` e `recuoDoRamo`.
+
 ## 2.56.0 — 2026-12-10
 
 > No app: `npm install @thibezer/ui-components-kit@2.56.0` (ou `npm run update:kit`).
