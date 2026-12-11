@@ -172,3 +172,8 @@ exata é descartada (placeholder de erro, herdado de `parseCoordenada`).
 O módulo é empacotado em `<ui-canvas-cad>` (`src/components/ui-canvas-cad`), que recebe `pontos` e `segmentos` por propriedades
 e dispara `CustomEvent`s: `ui-ponto-selecionado`, `ui-camadas-alteradas` e os eventos `cad-*` das feições.
 O evento global `gerencigeo:ponto-selecionado` (window) continua sendo emitido pela mesa CAD antiga.
+
+### Ocultar rótulos (`sem-rotulos`)
+
+- O atributo booleano `sem-rotulos` (propriedade `rotulosVisiveis`) do `<ui-canvas-cad>` oculta todos os rótulos das feições de uma vez, nos dois renderizadores. Não mexe na flag `mostrarRotulo` de cada feição: ao tirar o atributo, voltam os que estavam ligados. Recria as camadas de feições; API, eventos e dados não mudam.
+- `MotorFormas.definirRotulosVisiveis(boolean)` é o gancho de baixo nível; `CanvasRenderContext.rotulosVisiveis` leva o estado aos renderers.

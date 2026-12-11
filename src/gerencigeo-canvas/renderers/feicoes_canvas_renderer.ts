@@ -204,6 +204,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
     const motor = new MotorFormas();
     const perfil = perfilDoContexto(context);
     motor.definirQualidade({ limiteMarcaPx: perfil.limiteMarcaPx, limiteMiudaPx: perfil.limiteMiudaPx, toleranciaPx: perfil.toleranciaPx });
+    try { motor.definirRotulosVisiveis(context.rotulosVisiveis?.() !== false); } catch { /* Regra #0: mantém visíveis */ }
     const regra = context.regraVersoes;
     if (regra) motor.definirRegra(Object.assign((f: Feicao, comOficial: Set<string>) => regra.visivel(f, comOficial), { soPrevias: true }));
     motor.definirCamada(this.defMotor(layerDef));

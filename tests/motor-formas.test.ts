@@ -458,6 +458,20 @@ describe('pontos, clusters e marcadores DOM', () => {
     expect(ids(l, 'poligono')).toEqual(['r']); // com rótulo: detalhe completo mesmo pequena
     expect(l.camadas[0].estatisticas.marcadoresDom).toBe(2);
   });
+
+  it('definirRotulosVisiveis(false) oculta todos os rótulos sem tocar a flag da feição, e true os traz de volta', () => {
+    const rotulado = quadrado('r', -23.5, -46.59, 500, { estilo: { mostrarRotulo: true, campoRotulo: 'nome' }, propriedades: { nome: 'Gleba' } });
+    const m = motorCom([rotulado]);
+    const v = vistaEm(14, [-23.5, -46.595]);
+    expect(ids(m.listaDesenho(v), 'rotulo')).toEqual(['rotulo:r']);
+    m.definirRotulosVisiveis(false);
+    const sem = m.listaDesenho(v);
+    expect(ids(sem, 'rotulo')).toEqual([]);
+    expect(ids(sem, 'poligono')).toEqual(['r']);
+    expect(rotulado.estilo?.mostrarRotulo).toBe(true);
+    m.definirRotulosVisiveis(true);
+    expect(ids(m.listaDesenho(v), 'rotulo')).toEqual(['rotulo:r']);
+  });
 });
 
 describe('delta = completo (sequências aleatórias)', () => {

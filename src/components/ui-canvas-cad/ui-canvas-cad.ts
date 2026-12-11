@@ -54,7 +54,7 @@ import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type 
  */
 export class UICanvasCAD extends SafeHTMLElement {
   static get observedAttributes() {
-    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef',
+    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef',
       // linha padrão (`cad-linha-padrao.ts`); literais para o manifesto e os tipos React/Vue enxergarem
       'linha-cor', 'linha-espessura', 'linha-tipo', 'linha-escala', 'linha-tracejado', 'linha-deslocamento', 'linha-opacidade', 'linha-terminacao', 'linha-juncao',
       ...ATRIBUTOS_DEGRADE];
@@ -126,7 +126,7 @@ export class UICanvasCAD extends SafeHTMLElement {
     const contextoRender = this.controller.context;
     const contextoInteracao = this.controller.canvasInteracao.ctx;
     Object.assign(contextoInteracao, { aoCaixaSelecao: (estado: unknown) => { this.dispatchEvent(new CustomEvent('cad-caixa-selecao', { detail: estado, bubbles: true, composed: true })); } });
-    Object.assign(contextoRender, { regraVersoes, renderizador: () => this.renderizador, qualidade: () => this.perfilQualidade });
+    Object.assign(contextoRender, { regraVersoes, renderizador: () => this.renderizador, qualidade: () => this.perfilQualidade, rotulosVisiveis: () => this.rotulosVisiveis });
     this.feicoes = new GerenciadorFeicoes({
       obterLayerManager: () => this.controller.layerManager,
       obterMapa: () => this.controller.getMap(),
@@ -343,6 +343,12 @@ export class UICanvasCAD extends SafeHTMLElement {
       if (modoRenderizadorEfetivo(oldVal, perfil) !== modoRenderizadorEfetivo(newVal, perfil)) this.controller?.layerManager.recriarCamadasDoTipo('feicoes');
       return;
     }
+    if (name === 'sem-rotulos') {
+      // as camadas de feições são refeitas sem (ou com) os rótulos; dados e flags `mostrarRotulo` não mudam
+      if ((oldVal === null) === (newVal === null)) return;
+      this.controller?.layerManager.recriarCamadasDoTipo('feicoes');
+      return;
+    }
     if (name === 'qualidade') {
       // opções do mapa na hora; as camadas de feições são refeitas para ler LOD, dpr e tracejado do perfil novo
       if (lerNivelQualidade(oldVal) === lerNivelQualidade(newVal)) return;
@@ -525,6 +531,13 @@ export class UICanvasCAD extends SafeHTMLElement {
    */
   public get qualidade(): NivelQualidade { return lerNivelQualidade(this.getAttribute('qualidade')); }
   public set qualidade(val: NivelQualidade) { this.setAttribute('qualidade', String(val)); }
+
+  /**
+   * Rótulos das feições visíveis (inverso do atributo booleano `sem-rotulos`). `false` oculta todos os rótulos sem mexer
+   * na flag `mostrarRotulo` de cada feição; ao voltar a `true`, reaparecem os que estavam ligados.
+   */
+  public get rotulosVisiveis(): boolean { return !this.hasAttribute('sem-rotulos'); }
+  public set rotulosVisiveis(val: boolean) { this.toggleAttribute('sem-rotulos', !val); }
 
   /** Perfil completo vigente (valores numéricos do nível em `qualidade`). */
   public get perfilQualidade(): PerfilQualidade { return perfilDe(this.qualidade); }

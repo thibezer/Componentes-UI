@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.59.0 — 2026-12-11
+
+> No app: `npm install @thibezer/ui-components-kit@2.59.0` (ou `npm run update:kit`).
+
+### `<ui-canvas-cad>`: atributo `sem-rotulos` (minor)
+
+- **`sem-rotulos` / `rotulosVisiveis`:** oculta todos os rótulos das feições de uma vez (canvas e Leaflet), sem alterar a flag `mostrarRotulo` de cada feição; ao religar, voltam os que estavam ligados. `MotorFormas.definirRotulosVisiveis(boolean)` é o gancho de baixo nível e `CanvasRenderContext.rotulosVisiveis` leva o estado aos renderers. Sem o atributo, nada muda.
+- **Zoom máximo do mapa 28** (`ZOOM_MAXIMO_MAPA`), já na `main` desde a 2.58.0 e agora publicado.
+
 ## 2.58.0 — 2026-12-11
 
 > No app: `npm install @thibezer/ui-components-kit@2.58.0` (ou `npm run update:kit`).

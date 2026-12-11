@@ -207,4 +207,6 @@ export interface CanvasRenderContext {
   renderizador?: () => 'leaflet' | 'canvas';
   /** Perfil de qualidade vigente (atributo `qualidade` do componente). Ausente = `alta` (comportamento de sempre). */
   qualidade?: () => import('./qualidade').PerfilQualidade;
+  /** Rótulos das feições visíveis (atributo `sem-rotulos` do componente desliga todos). Ausente = visíveis. */
+  rotulosVisiveis?: () => boolean;
 }

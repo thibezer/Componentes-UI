@@ -148,6 +148,19 @@ export class MotorFormas {
   private limiteMarcaPx = LIMITE_MARCA_PX;
   private limiteMiudaPx = LIMITE_MIUDA_PX;
   private toleranciaPx = TOLERANCIA_PX;
+  private rotulosVisiveis = true;
+
+  /** Liga/desliga o desenho de todos os rótulos das feições (a flag `mostrarRotulo` de cada feição não muda). */
+  public definirRotulosVisiveis(visiveis: boolean): void {
+    const v = visiveis !== false;
+    if (v === this.rotulosVisiveis) return;
+    this.rotulosVisiveis = v;
+    for (const est of this.camadas.values()) {
+      est.listasGuardadas.clear();
+      est.revLista++;
+      est.dados.revisao++;
+    }
+  }
 
   /**
    * Ajusta o LOD (diagonal em px abaixo da qual a feição vira marca, e abaixo da qual é miúda) e a tolerância da
@@ -891,7 +904,7 @@ export class MotorFormas {
     const st: EstatisticasCamada = { total: dados.loja.size, desenhadas: 0, marcasLOD: 0, miudas: 0, clusters: 0, marcadoresDom: 0, avaliacoesLOD: 0 };
 
     const adicionarRotulo = (f: Feicao): void => {
-      if (!querDom || !f.estilo?.mostrarRotulo || f.geometria.tipo === 'Text') return;
+      if (!querDom || !this.rotulosVisiveis || !f.estilo?.mostrarRotulo || f.geometria.tipo === 'Text') return;
       const texto = textoRotulo(f, f.estilo.campoRotulo);
       const caixa = dados.indice.caixaDe(f.id);
       if (!texto || !caixa) return;

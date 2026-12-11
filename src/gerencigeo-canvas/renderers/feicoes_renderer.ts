@@ -135,6 +135,11 @@ const FRACAO_REMONTAR_INDICE = 0.3;
 const agendarQuadro: (cb: () => void) => void =
   typeof requestAnimationFrame === 'function' ? (cb) => { requestAnimationFrame(cb); } : (cb) => { setTimeout(cb, 16); };
 
+/** Rótulos ligados no contexto (`true` se ausente ou se a leitura falhar: Regra #0). */
+function rotulosLigados(context: CanvasRenderContext): boolean {
+  try { return context.rotulosVisiveis?.() !== false; } catch { return true; }
+}
+
 export class FeicoesLayerRenderer implements ILayerRenderer {
   private estados = new WeakMap<Grupo, Estado>();
   /** Por definição de camada (uma por componente), para a seleção sobreviver à recriação do grupo. */
@@ -210,7 +215,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     const entrada = estado?.entradas.get(f.id);
     if (!estado || !entrada) return;
     const zoom = (estado.map as unknown as { _loaded?: boolean })._loaded ? estado.map.getZoom() : 0;
-    this.remendar(entrada.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, !!this.selecionadas.get(estado.layerDef)?.has(f.id), zoom);
+    this.remendar(entrada.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, !!this.selecionadas.get(estado.layerDef)?.has(f.id), zoom, rotulosLigados(estado.context));
   }
 
   /** Várias geometrias provisórias de uma vez; feições que a camada não tem são ignoradas. */
@@ -602,7 +607,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     if (atual && atual.forma === forma) {
       const geometriaMudou = atual.feicao !== f || this.ressimplificar(atual, zoom);
       if (repatch === true || geometriaMudou) {
-        this.remendar(atual.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, selecionada, zoom);
+        this.remendar(atual.layer, this.paraDesenho(f, zoom), estado.layerDef, estado.interativo, selecionada, zoom, rotulosLigados(estado.context));
         atual.feicao = f;
         atual.zoomDesenho = zoom;
       } else if (repatch === 'estilo') {
@@ -620,7 +625,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
 
     const layer = this.criar(fDesenho, estado.layerDef, estado.map, estado.interativo, selecionada);
     this.ligarEventos(layer, f.id, estado.layerDef, estado.entradas, estado.context);
-    this.aplicarRotulo(layer, f);
+    this.aplicarRotulo(layer, f, rotulosLigados(estado.context));
     group.addLayer(layer);
     estado.entradas.set(f.id, { layer, forma, feicao: f, zoomDesenho: zoom });
   }
@@ -1013,7 +1018,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     }
   }
 
-  private remendar(layer: L.Layer, f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada: boolean, zoom?: number): void {
+  private remendar(layer: L.Layer, f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada: boolean, zoom?: number, rotulos = true): void {
     const g = f.geometria;
     const estilo = this.estiloVetor(f, layerDef, interativo, selecionada);
 
@@ -1043,7 +1048,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
         else layer.dragging?.disable();
       }
     }
-    this.aplicarRotulo(layer, f);
+    this.aplicarRotulo(layer, f, rotulos);
   }
 
   /** Só o estilo (seleção): sem `setLatLngs`, que reprojetaria e recalcularia limites da forma. */
@@ -1063,9 +1068,9 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     return iconeTextoDe(f, layerDef.estilo, selecionada);
   }
 
-  private aplicarRotulo(layer: L.Layer, f: Feicao): void {
+  private aplicarRotulo(layer: L.Layer, f: Feicao, rotulos = true): void {
     const e = f.estilo;
-    if (!e?.mostrarRotulo || f.geometria.tipo === 'Text') {
+    if (!rotulos || !e?.mostrarRotulo || f.geometria.tipo === 'Text') {
       layer.unbindTooltip();
       return;
     }
