@@ -176,3 +176,79 @@ describe('montarRedeCorredores', () => {
     if (!r.ok) expect(r.motivo).toBe('limite-eixos');
   });
 });
+
+describe('recuos dos braços (fim da esquina)', () => {
+  const cruz = () => montarRedeCorredores([rua('a', [[-50, 0], [50, 0]]), rua('b', [[0, -50], [0, 50]])], opcoes());
+
+  it('cada braço do cruzamento tem o recuo da pista logo depois do arco e o da calçada depois do chanfro', () => {
+    const r = cruz();
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.nos).toHaveLength(1);
+    expect(r.nos[0].ramos).toHaveLength(4);
+    for (const ramo of r.nos[0].ramos) {
+      const pista = ramo.recuos.find((x) => x.papel === 'pista')!;
+      const calc = ramo.recuos.find((x) => x.papel === 'calcada')!;
+      // pista: 4 (meia pista transversal) + 6 (raio) = 10; o arco encosta na borda um pouco antes
+      expect(pista.distancia).toBeGreaterThan(9);
+      expect(pista.distancia).toBeLessThanOrEqual(10.01);
+      expect(pista.limites[0]).toBeCloseTo(-4, 9);
+      expect(pista.limites[1]).toBeCloseTo(4, 9);
+      // calçada: 7 + chanfro 2 = 9
+      expect(calc.distancia).toBeGreaterThan(8.8);
+      expect(calc.distancia).toBeLessThanOrEqual(9.01);
+      // o ponto está no eixo, a essa distância do nó, e a direção sai do nó
+      const d = Math.hypot(pista.ponto[0] - r.nos[0].ponto[0], pista.ponto[1] - r.nos[0].ponto[1]);
+      expect(d).toBeCloseTo(pista.distancia, 6);
+      expect(pista.direcao[0] * ramo.direcao[0] + pista.direcao[1] * ramo.direcao[1]).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('ajuste maior numa esquina afasta só os braços que ela toca', () => {
+    const r = montarRedeCorredores([rua('a', [[-50, 0], [50, 0]]), rua('b', [[0, -50], [0, 50]])],
+      opcoes({ ajustes: [{ ponto: [4, 4], raio: 12, papel: 'pista' }] }));
+    if (!r.ok) throw new Error(r.motivo);
+    const rec = (ang: number) => r.nos[0].ramos.find((x) => Math.abs(x.angulo - ang) < 1)!.recuos.find((x) => x.papel === 'pista')!.distancia;
+    expect(rec(0)).toBeGreaterThan(14);
+    expect(rec(90)).toBeGreaterThan(14);
+    expect(rec(180)).toBeLessThanOrEqual(10.01);
+    expect(rec(270)).toBeLessThanOrEqual(10.01);
+  });
+
+  it('faixa deslocada: no braço "atras" os limites trocam de lado', () => {
+    const a: EixoRede = { id: 'a', pontos: [[-50, 0], [50, 0]], faixas: [{ papel: 'pista', largura: 8 }, { papel: 'ciclo', largura: 2, deslocamento: 5 }] };
+    const b: EixoRede = { id: 'b', pontos: [[0, -50], [0, 50]], faixas: [{ papel: 'pista', largura: 8 }] };
+    const r = montarRedeCorredores([a, b], { papeis: [{ papel: 'pista', raio: 0 }, { papel: 'ciclo', raio: 0 }] });
+    if (!r.ok) throw new Error(r.motivo);
+    const ram = (sentido: string) => r.nos[0].ramos.find((x) => x.eixoId === 'a' && x.sentido === sentido)!;
+    expect(ram('adiante').recuos.find((x) => x.papel === 'ciclo')!.limites).toEqual([4, 6]);
+    expect(ram('atras').recuos.find((x) => x.papel === 'ciclo')!.limites).toEqual([-6, -4]);
+    // o eixo b não tem ciclovia: nenhum recuo desse papel
+    expect(r.nos[0].ramos.filter((x) => x.eixoId === 'b').every((x) => !x.recuos.some((y) => y.papel === 'ciclo'))).toBe(true);
+  });
+
+  it('braço curto demais para sair da esquina fica sem recuo', () => {
+    const r = montarRedeCorredores([rua('a', [[-50, 0], [50, 0]]), rua('b', [[0, -5], [0, 50]])], opcoes({ colarPontas: 0 }));
+    if (!r.ok) throw new Error(r.motivo);
+    const curto = r.nos[0].ramos.find((x) => x.eixoId === 'b' && x.sentido === 'atras')!;
+    expect(curto.recuos.find((x) => x.papel === 'pista')).toBeUndefined();
+  });
+});
+
+describe('trechoDaLinha', () => {
+  it('recorta entre duas distâncias, mantendo os vértices do meio', async () => {
+    const { trechoDaLinha } = await import('../src/blocos');
+    expect(trechoDaLinha([[0, 0], [10, 0], [10, 10]], 5, 15)).toEqual([[5, 0], [10, 0], [10, 5]]);
+    expect(trechoDaLinha([[0, 0], [10, 0]], 8, 2)).toEqual([[2, 0], [8, 0]]);
+    expect(trechoDaLinha([[0, 0], [10, 0]], 3, 3)).toBeNull();
+    expect(trechoDaLinha([[0, 0]] as Par[], 0, 1)).toBeNull();
+  });
+
+  it('posicao do recuo bate com a distância a partir do início do eixo', () => {
+    const r = montarRedeCorredores([rua('a', [[-50, 0], [50, 0]]), rua('b', [[0, -50], [0, 50]])], opcoes());
+    if (!r.ok) throw new Error(r.motivo);
+    for (const ramo of r.nos[0].ramos.filter((x) => x.eixoId === 'a')) {
+      const rec = ramo.recuos[0];
+      expect(rec.posicao).toBeCloseTo(rec.ponto[0] + 50, 6);
+    }
+  });
+});

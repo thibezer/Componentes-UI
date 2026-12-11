@@ -4,6 +4,7 @@ import type { PoligonoBooleano, RegiaoBooleana } from '../booleanas/tipos';
 import { faixaDeLinha } from '../blocos/corredor';
 import { concordarAnel, type PedidoCanto } from './cantos';
 import { colarPontas, limparEixo, nosDaRede, type EixoLimpo } from './eixos';
+import { limitesDoPapel, recuoDoRamo } from './recuos';
 import {
   TIPOS_CANTO, type AjusteCanto, type CantoRede, type EixoRede, type OpcoesRede, type PapelRede, type ResultadoRede,
   type SuperficieRede, type TipoCanto
@@ -17,7 +18,8 @@ import {
  *   1. cola as pontas dos eixos no eixo vizinho (até `colarPontas` m), para T e cruzamentos fecharem;
  *   2. para cada papel, na ordem: une as faixas desse papel e concorda os cantos reentrantes (raio do papel ou do ajuste);
  *   3. desconta dessa superfície a cobertura dos papéis anteriores (a calçada, de largura total, perde a pista);
- *   4. acha os nós (cruzamentos/entroncamentos) e os braços de cada um, para o app pôr faixas, retenções etc.
+ *   4. acha os nós (cruzamentos/entroncamentos) e os braços de cada um, com o fim da esquina de cada papel (`recuos`),
+ *      para o app pôr faixas de pedestres, retenções etc.
  *
  * Nunca lança: entrada ruim vira `{ ok: false, motivo }` ou aviso.
  */
@@ -25,6 +27,7 @@ import {
 export * from './tipos';
 export { concordarAnel, limparAnel, type CantoAplicado, type EscolherCanto, type PedidoCanto } from './cantos';
 export { colarPontas, limparEixo, nosDaRede, type EixoLimpo } from './eixos';
+export { limitesDoPapel, recuoDoRamo, trechoDaLinha } from './recuos';
 
 const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const limitar = (v: unknown, min: number, max: number, padrao: number): number => (fin(v) ? Math.min(max, Math.max(min, v)) : padrao);
@@ -71,6 +74,7 @@ export function montarRedeCorredores(eixosEntrada: ReadonlyArray<EixoRede>, opco
     const tolAjuste = limitar(opcoes.toleranciaAjuste, 0, 100, 4);
     const passoRad = (limitar(opcoes.passoArcoGraus, 1, 45, 5) * Math.PI) / 180;
     const ajustes = ajustesValidos(opcoes.ajustes);
+    const recuoMaximo = limitar(opcoes.recuoMaximo, 1, 500, 60);
     const avisos: string[] = [];
 
     // 1) eixos limpos e colados
@@ -161,6 +165,19 @@ export function montarRedeCorredores(eixosEntrada: ReadonlyArray<EixoRede>, opco
 
     // 4) nós
     const nos = nosDaRede(colados, 0.5);
+    const indice = new Map(colados.map((e, k) => [e.id, k]));
+    for (const no of nos) {
+      for (const ramo of no.ramos) {
+        const k = indice.get(ramo.eixoId);
+        if (k === undefined) continue;
+        papeis.forEach((papel, ip) => {
+          const lim = limitesDoPapel(limpos[k].faixas, papel.papel);
+          if (!lim) return;
+          const r = recuoDoRamo(colados[k].pontos, ramo, papel.papel, lim, coberturas[ip], recuoMaximo);
+          if (r) ramo.recuos.push(r);
+        });
+      }
+    }
     return { ok: true, superficies, cantos, nos, eixos: colados.map((e) => ({ id: e.id, pontos: e.pontos })), avisos };
   } catch (erro) {
     return { ok: false, motivo: 'erro-inesperado', detalhe: erro instanceof Error ? erro.message : String(erro) };

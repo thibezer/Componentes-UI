@@ -1,5 +1,6 @@
 import type { CamadaDesenho, ItemDesenho, ListaDesenho, PontoMundo, Vista } from '../motor/tipos';
 import type { EstiloVetor } from '../motor/estilo';
+import { metrosPorPixel } from '../motor/geometria-px';
 
 /*
  * Renderizador das formas: só pinta o que o motor decidiu desenhar (`ListaDesenho`), em Canvas 2D e sem Leaflet.
@@ -132,6 +133,23 @@ export function parseDash(dash: string | undefined): number[] {
   return n.length > 0 && n.some((v) => v > 0) ? (n.length % 2 === 1 ? [...n, ...n] : n) : [];
 }
 
+/** Metros por px da vista (latitude do centro e zoom); 0 se a vista não permite calcular. */
+function metrosPorPixelDaVista(vista: Vista): number {
+  const c = vista?.caixa;
+  if (!c || !finito(vista.zoom)) return 0;
+  const m = metrosPorPixel((c.minLat + c.maxLat) / 2, vista.zoom);
+  return finito(m) && m > 0 ? m : 0;
+}
+
+/** Tracejado em px: `dashMetros` convertido pelo zoom atual (some se a vista é inválida), senão o `dash` em px. */
+function tracejadoPx(e: EstiloVetor, mpp: number): number[] {
+  if (!e.dashMetros) return parseDash(e.dash);
+  if (!(mpp > 0)) return [];
+  const px = parseDash(e.dashMetros).map((m) => m / mpp);
+  // longe demais o padrão vira poeira (e custa caro no canvas): abaixo de 2 px por ciclo, linha contínua
+  return px.reduce((a, v) => a + v, 0) < 2 ? [] : px;
+}
+
 const finito = (v: number): boolean => Number.isFinite(v);
 
 const FORMAS_CANVAS = new Set<ItemDesenho['forma']>(['marca', 'caixa', 'poligono', 'circulo', 'linha', 'ponto', 'curva']);
@@ -190,6 +208,7 @@ export class PintorCanvas2D implements RenderizadorFormas {
     const sobre = opcoes.alvo === 'sobreposicao';
     const dpr = vista && finito(vista.dpr) && vista.dpr > 0 ? vista.dpr : 1;
     const origem = lista.origem;
+    const mpp = metrosPorPixelDaVista(vista);
     let camadas: CamadaLotes[] | null = null;
     let c = 0;
     let l = 0;
@@ -233,7 +252,7 @@ export class PintorCanvas2D implements RenderizadorFormas {
           ctx.lineCap = 'round';
           while (l < lotes.length) {
             const lote = lotes[l];
-            const pintor = this.pintorDoLote(ctx, lote, origem, est, i === 0);
+            const pintor = this.pintorDoLote(ctx, lote, origem, est, i === 0, mpp);
             if (!pintor) {
               l++;
               i = 0;
@@ -340,7 +359,7 @@ export class PintorCanvas2D implements RenderizadorFormas {
    * Define no contexto o estilo do lote e devolve quem pinta cada item dele (`null`: o lote não pinta nada).
    * `inicio`: primeira vez que o lote é pintado (conta as chamadas de estilo na estatística; numa retomada, não).
    */
-  private pintorDoLote(ctx: ContextoFormas2D, lote: Lote, o: PontoMundo, est: EstatisticasPintura, inicio: boolean): ((it: ItemDesenho) => void) | null {
+  private pintorDoLote(ctx: ContextoFormas2D, lote: Lote, o: PontoMundo, est: EstatisticasPintura, inicio: boolean, mpp: number): ((it: ItemDesenho) => void) | null {
     const e = lote.estilo;
     if (lote.tipo === 'halo') return (it) => this.halo(ctx, it, o, est);
     if (!e) return null;
@@ -392,8 +411,8 @@ export class PintorCanvas2D implements RenderizadorFormas {
     if (preencher) ctx.fillStyle = e.corPreenchimento;
     if (tracar) {
       ctx.strokeStyle = e.cor;
-      ctx.lineWidth = e.peso;
-      ctx.setLineDash(this.semTracejado ? [] : parseDash(e.dash));
+      ctx.lineWidth = e.pesoMetros && mpp > 0 ? Math.max(0.5, e.pesoMetros / mpp) + (e.pesoExtraPx ?? 0) : e.peso;
+      ctx.setLineDash(this.semTracejado ? [] : tracejadoPx(e, mpp));
       ctx.lineDashOffset = this.semTracejado ? 0 : (e.deslocamentoDash ?? 0);
       ctx.lineCap = e.terminacao ?? 'round';
       ctx.lineJoin = e.juncao ?? 'round';
@@ -415,8 +434,45 @@ export class PintorCanvas2D implements RenderizadorFormas {
         ctx.stroke();
         est.tracos++;
         est.chamadas++;
+        if (e.setas && it.forma === 'linha') {
+          this.setasDeSentido(ctx, it, o, e.setas.intervaloPx, e.setas.tamanhoPx, tracejadoPx(e, mpp));
+          est.chamadas++;
+        }
       }
     };
+  }
+
+  /** Chevrons no sentido do traçado, a cada `intervalo` px (o primeiro a meio intervalo do início). */
+  private setasDeSentido(ctx: ContextoFormas2D, it: ItemDesenho, o: PontoMundo, intervalo: number, tam: number, dash: number[]): void {
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    for (const p of it.geometriaEmPx) {
+      let falta = intervalo / 2;
+      for (let i = 2; i + 1 < p.length; i += 2) {
+        const x0 = p[i - 2] - o.x;
+        const y0 = p[i - 1] - o.y;
+        const x1 = p[i] - o.x;
+        const y1 = p[i + 1] - o.y;
+        if (!(finito(x0) && finito(y0) && finito(x1) && finito(y1))) continue;
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        if (len <= 0) continue;
+        const ux = (x1 - x0) / len;
+        const uy = (y1 - y0) / len;
+        let d = falta;
+        while (d <= len) {
+          const cx = x0 + ux * d;
+          const cy = y0 + uy * d;
+          // ponta em (cx,cy); asas para trás, abertas a ±140° da direção
+          ctx.moveTo(cx - ux * tam - uy * tam, cy - uy * tam + ux * tam);
+          ctx.lineTo(cx, cy);
+          ctx.lineTo(cx - ux * tam + uy * tam, cy - uy * tam - ux * tam);
+          d += intervalo;
+        }
+        falta = d - len;
+      }
+    }
+    ctx.stroke();
+    ctx.setLineDash(dash);
   }
 
   /** Caminho de um item: anéis/partes (polígono e linha), círculo ou ponto. */

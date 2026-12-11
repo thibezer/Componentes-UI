@@ -28,6 +28,14 @@ export interface EstiloVetor {
   peso: number;
   /** `dashArray` do Leaflet/SVG ("6 4"), ou `undefined` para linha contínua. */
   dash: string | undefined;
+  /** Tracejado em metros do mundo ("3 2"); o pintor converte em px a cada zoom. Quando existe, vence `dash`. */
+  dashMetros?: string;
+  /** Espessura em metros do mundo; o pintor converte em px a cada zoom (`peso` é o reserva). */
+  pesoMetros?: number;
+  /** Setas de sentido da linha (intervalo entre elas e tamanho, em px de tela). */
+  setas?: { intervaloPx: number; tamanhoPx: number };
+  /** Px somados à espessura em metros (seleção). */
+  pesoExtraPx?: number;
   /** Opacidade do traço, de 0 a 1 (ausente = 1). */
   opacidadeTraco?: number;
   /** Pontas do traço (ausente = `'round'`). */
@@ -61,6 +69,10 @@ export function estiloVetorDe(f: Feicao, camada: LayerStyleDef, selecionada = fa
     traco: !(pesoContorno === 0 && !selecionada),
     peso,
     dash: dashDe(f, camada, peso, terminacao),
+    ...dashMetrosDe(f, camada),
+    ...setasDe(e.setasSentido),
+    ...(numeroFinito(e.espessuraMetros) && e.espessuraMetros > 0 && !(ponto && pesoContorno !== undefined)
+      ? { pesoMetros: e.espessuraMetros, pesoExtraPx: selecionada ? 2 : 0 } : {}),
     // selecionada fica opaca: a seleção precisa aparecer mesmo numa linha quase transparente
     opacidadeTraco: selecionada ? 1 : Math.min(1, Math.max(0, opTraco)),
     terminacao,
@@ -88,6 +100,24 @@ function dashDe(f: Feicao, camada: LayerStyleDef, peso: number, terminacao: Canv
   return dashTipoLinha(camada.tipoLinha, peso, camada.escalaTipoLinha, terminacao);
 }
 
+/** Setas de sentido: `true` ou objeto (valores limitados a faixas razoáveis); qualquer outra coisa desliga. */
+function setasDe(v: unknown): { setas?: { intervaloPx: number; tamanhoPx: number } } {
+  if (v === true) return { setas: { intervaloPx: 90, tamanhoPx: 5 } };
+  if (!v || typeof v !== 'object') return {};
+  const o = v as { intervaloPx?: unknown; tamanhoPx?: unknown };
+  const lim = (x: unknown, padrao: number, min: number, max: number): number => (numeroFinito(x) ? Math.min(max, Math.max(min, x)) : padrao);
+  return { setas: { intervaloPx: lim(o.intervaloPx, 90, 20, 1000), tamanhoPx: lim(o.tamanhoPx, 5, 2, 30) } };
+}
+
+/** `dashMetros` da feição, ou o da camada quando a feição não define tracejado próprio nem é prévia. */
+function dashMetrosDe(f: Feicao, camada: LayerStyleDef): { dashMetros?: string } {
+  const e = f.estilo ?? {};
+  if (e.dashMetros) return { dashMetros: e.dashMetros };
+  const proprio = !!e.dashArray || (e.tipoLinha !== undefined && e.tipoLinha !== null);
+  if (camada.dashMetros && !proprio && statusDe(f) !== 'previa') return { dashMetros: camada.dashMetros };
+  return {};
+}
+
 /**
  * Raio, em px, do círculo de um ponto sem ícone. Com `estilo.tamanhoIconeMaxM` e o zoom da vista, o diâmetro nunca passa
  * desses metros: de longe o ponto encolhe junto com o desenho em vez de cobrir o que está em volta.
@@ -106,7 +136,7 @@ export class InternadorEstilos {
   private porChave = new Map<string, EstiloVetor>();
 
   public interno(e: EstiloVetor): EstiloVetor {
-    const k = `${e.cor}|${e.traco ? 1 : 0}|${e.peso}|${e.dash ?? ''}|${e.opacidadeTraco ?? 1}|${e.terminacao ?? ''}|${e.juncao ?? ''}|${e.deslocamentoDash ?? 0}|` +
+    const k = `${e.cor}|${e.traco ? 1 : 0}|${e.peso}|${e.dash ?? ''}|${e.dashMetros ?? ''}|${e.pesoMetros ?? ''}|${e.setas ? `${e.setas.intervaloPx}/${e.setas.tamanhoPx}` : ''}|${e.pesoExtraPx ?? 0}|${e.opacidadeTraco ?? 1}|${e.terminacao ?? ''}|${e.juncao ?? ''}|${e.deslocamentoDash ?? 0}|` +
       `${e.preencher ? 1 : 0}|${e.corPreenchimento}|${e.opacidadePreenchimento}`;
     const atual = this.porChave.get(k);
     if (atual) return atual;

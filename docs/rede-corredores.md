@@ -40,6 +40,26 @@ if (r.ok) {
 - **Ajuste por esquina:** `ajustes[i]` vale para o canto cujo vértice (antes de concordar) fica mais perto de `ponto`, até `toleranciaAjuste` m (padrão 4). Com `papel`, só naquele papel. O vértice original é a chave estável: o app grava o `ponto` de `r.cantos[k]` e ele continua achando a esquina quando a rua muda um pouco.
 - Esquinas com raio 0 ou `'vivo'` também aparecem em `cantos` (com `raio: 0`), para o app poder oferecer o ajuste.
 
+## Fim da esquina de cada braço (`recuos`)
+
+Cada braço de `r.nos[i].ramos` traz `recuos`: um por papel que o eixo tem. É o ponto do eixo, a partir do nó, em que a
+seção transversal da superfície desse papel volta a ser só a faixa do próprio eixo, sem a rua transversal e sem o arco
+da esquina, e continua assim por pelo menos 1 m. É onde o app põe faixa de pedestres, linha de retenção ou o início de uma
+ciclofaixa.
+
+- `distancia`: m do nó, ao longo do eixo. `posicao`: m do início do eixo (já colado), para recortar com `trechoDaLinha`.
+- `ponto` e `direcao`: o ponto do eixo e a direção dele ali, saindo do nó.
+- `limites: [min, max]`: bordas da faixa do papel, em m na normal ESQUERDA de `direcao`. No braço `'atras'`, esquerda e
+  direita do eixo se invertem, e os limites já vêm trocados.
+- O braço que não sai da esquina em `recuoMaximo` m (padrão 60) ou antes do fim do eixo fica sem recuo naquele papel.
+
+```ts
+import { trechoDaLinha, faixaDeLinha } from '@thibezer/ui-components-kit/blocos';
+// trecho do eixo entre 10 e 40 m do início, e uma faixa de 1,5 m à direita dele
+const trecho = trechoDaLinha(eixo.pontos, 10, 40);
+const anel = trecho && faixaDeLinha(trecho, -5.25, 1.5);
+```
+
 ## Opções
 
 | Opção | Padrão | O que faz |
@@ -50,6 +70,7 @@ if (r.ok) {
 | `toleranciaAjuste` | 4 | m |
 | `passoArcoGraus` | 5 | passo angular dos arcos, de 1 a 45 |
 | `maxEixos` | 2000 | acima disso, `{ ok: false, motivo: 'limite-eixos' }` |
+| `recuoMaximo` | 60 | m, de 1 a 500: até onde procurar o fim da esquina de cada braço |
 
 ## Garantias
 

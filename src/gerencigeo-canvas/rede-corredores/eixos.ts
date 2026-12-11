@@ -184,11 +184,11 @@ export function nosDaRede(eixos: EixoLimpo[], juntar = 0.5): NoRede[] {
       const tolPonta = Math.max(juntar, 1e-6);
       if (t.distancia < total - tolPonta) {
         const d = tangente(pts, acums[e], t.distancia, 'adiante');
-        if (d) ramos.push({ eixoId: eixos[e].id, direcao: d, angulo: anguloGraus(d), distancia: t.distancia, sentido: 'adiante' });
+        if (d) ramos.push({ eixoId: eixos[e].id, direcao: d, angulo: anguloGraus(d), distancia: t.distancia, sentido: 'adiante', recuos: [] });
       }
       if (t.distancia > tolPonta) {
         const d = tangente(pts, acums[e], t.distancia, 'atras');
-        if (d) ramos.push({ eixoId: eixos[e].id, direcao: d, angulo: anguloGraus(d), distancia: t.distancia, sentido: 'atras' });
+        if (d) ramos.push({ eixoId: eixos[e].id, direcao: d, angulo: anguloGraus(d), distancia: t.distancia, sentido: 'atras', recuos: [] });
       }
     }
     ramos.sort((x, y) => x.angulo - y.angulo);

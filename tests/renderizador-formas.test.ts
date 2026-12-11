@@ -282,6 +282,51 @@ describe('sobreposição: seleção, destaque e edição', () => {
   });
 });
 
+describe('tracejado em metros (dashMetros)', () => {
+  const dashes = (zoom: number, estilo: Partial<Feicao['estilo']>): number[][] => {
+    const { l, v } = lista([quad('q', -46.6, 80, { estilo })], zoom);
+    const a = alvos();
+    new PintorCanvas2D(a.alvos).desenhar(l, v);
+    return a.porCamada.get('c')!.chamadas.filter(([k]) => k === 'setLineDash').map(([, d]) => d as number[]);
+  };
+
+  it('traço e vão em metros crescem ao dobrar o zoom e vencem dashArray', () => {
+    const z17 = dashes(17, { dashMetros: '3 2', dashArray: '9 9' }).find((d) => d.length === 2)!;
+    const z18 = dashes(18, { dashMetros: '3 2', dashArray: '9 9' }).find((d) => d.length === 2)!;
+    expect(z18[0] / z17[0]).toBeCloseTo(2, 5);
+    expect(z18[1] / z17[1]).toBeCloseTo(2, 5);
+    expect(z17[0] / z17[1]).toBeCloseTo(1.5, 5); // traço e vão independentes
+  });
+
+  it('espessuraMetros dobra com o zoom e vence espessuraTraco', () => {
+    const larg = (z: number) => {
+      const { l, v } = lista([{ id: 'l', camadaId: 'c', propriedades: {}, geometria: { tipo: 'LineString', coordenadas: [[-23.5, -46.6], [-23.5, -46.599]] as LatLonPar[] }, estilo: { espessuraMetros: 0.3, espessuraTraco: 9 } }], z);
+      const a = alvos();
+      new PintorCanvas2D(a.alvos).desenhar(l, v);
+      return a.porCamada.get('c')!.chamadas.filter(([k]) => k === 'set:lineWidth').map(([, x]) => x as number)[0];
+    };
+    expect(larg(19) / larg(18)).toBeCloseTo(2, 5);
+    expect(larg(19)).not.toBe(9);
+  });
+
+  it('setasSentido desenha chevrons ao longo da linha (e só nela)', () => {
+    const linha = (estilo: Feicao['estilo']): number => {
+      const { l, v } = lista([{ id: 'l', camadaId: 'c', propriedades: {}, geometria: { tipo: 'LineString', coordenadas: [[-23.5, -46.6], [-23.5, -46.598]] as LatLonPar[] }, estilo }], 17);
+      const a = alvos();
+      new PintorCanvas2D(a.alvos).desenhar(l, v);
+      return a.porCamada.get('c')!.chamadas.filter(([k]) => k === 'moveTo').length;
+    };
+    const sem = linha({});
+    const com = linha({ setasSentido: true });
+    expect(com).toBeGreaterThan(sem + 1);
+    expect(linha({ setasSentido: { intervaloPx: 40, tamanhoPx: 4 } })).toBeGreaterThan(com);
+  });
+
+  it('muito longe vira linha contínua', () => {
+    expect(dashes(4, { dashMetros: '3 2' }).every((d) => d.length === 0)).toBe(true);
+  });
+});
+
 describe('entrada hostil (Regra #0)', () => {
   const estilo: EstiloVetor = { cor: '#f00', traco: true, peso: 2, dash: undefined, preencher: true, corPreenchimento: '#f00', opacidadePreenchimento: 0.2 };
   const item = (forma: ItemDesenho['forma'], g: number[][], raioPx = 5): ItemDesenho => ({

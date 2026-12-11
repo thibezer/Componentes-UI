@@ -13,6 +13,8 @@ export interface LayerStyleDef {
   tamanhoMarcador?: number;
   estiloMarcador?: 'circle' | 'square' | 'cross' | 'circle-dot' | 'triangle' | 'diamond' | string;
   dashArray?: string;
+  /** Tracejado padrão da camada em metros do mundo ("3 2"); ver `EstiloFeicao.dashMetros`. Vence o `dashArray` da camada. */
+  dashMetros?: string;
   /** Tipo de linha padrão das feições da camada (estilo CAD); a feição pode trocar o seu. */
   tipoLinha?: TipoLinha;
   /** Escala do tipo de linha padrão da camada (LTSCALE). */

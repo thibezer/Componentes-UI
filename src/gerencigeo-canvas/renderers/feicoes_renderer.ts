@@ -25,6 +25,19 @@ import { COR_PADRAO, COR_SELECAO, corSegura, estiloVetorDe, raioPontoPx } from '
  * (setLatLngs/setStyle/setRadius) em vez de recriada. Só troca de tipo ou de ícone recria.
  */
 
+/** Acima deste total de vértices o Leaflet volta a simplificar (formas enormes); abaixo, o desenho é fiel ao dado. */
+const MAX_VERTICES_SEM_SUAVIZAR = 5000;
+
+/**
+ * `smoothFactor` do Leaflet: por padrão ele descarta vértices a menos de 1 px um do outro, o que destrói geometria
+ * fina (ex.: a ponte de 1 cm que liga as barras de uma faixa de pedestres) e deixa bordas facetadas. 0 desliga.
+ */
+function suavizacaoLeaflet(partes: ReadonlyArray<ReadonlyArray<unknown>>): number {
+  let n = 0;
+  for (const p of partes) n += p.length;
+  return n <= MAX_VERTICES_SEM_SUAVIZAR ? 0 : 1;
+}
+
 // ícones e marcadores DOM compartilhados com o renderizador Canvas
 export { ICONES_FEICAO };
 
@@ -974,11 +987,11 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
 
     switch (g.tipo) {
       case 'Polygon':
-        return L.polygon(g.aneis.length === 1 ? g.aneis[0] : g.aneis, { ...estilo, pane });
+        return L.polygon(g.aneis.length === 1 ? g.aneis[0] : g.aneis, { ...estilo, pane, smoothFactor: suavizacaoLeaflet(g.aneis) });
       case 'Circle':
         return L.circle(g.centro, { ...estilo, radius: g.raioMetros, pane });
       case 'LineString':
-        return L.polyline(g.partes && g.partes.length > 1 ? partesDaLinha(g) : g.coordenadas, { ...estilo, pane });
+        return L.polyline(g.partes && g.partes.length > 1 ? partesDaLinha(g) : g.coordenadas, { ...estilo, pane, smoothFactor: suavizacaoLeaflet(g.partes ?? [g.coordenadas]) });
       case 'Point': {
         const nomeIcone = f.estilo?.icone;
         if (nomeIcone && ICONES_FEICAO[nomeIcone]) {

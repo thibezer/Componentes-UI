@@ -78,6 +78,22 @@ export interface EstiloFeicao {
   /** Tracejado explícito ("6 4"), no formato do SVG/Leaflet. Vence `tipoLinha`. */
   dashArray?: string;
   /**
+   * Tracejado em metros do mundo ("3 2" = traço de 3 m, vão de 2 m; vários pares são aceitos). Diferente de `dashArray`
+   * (px de tela), o desenho acompanha o zoom como uma sinalização de verdade. Vence `dashArray` e `tipoLinha`.
+   * Só o renderizador Canvas aplica; o Leaflet de reserva mostra linha contínua.
+   */
+  dashMetros?: string;
+  /**
+   * Espessura do traço em metros do mundo (ex.: 0,15): em px vira `metros / (m por px)` a cada zoom, com mínimo de 0,5 px.
+   * Vence `espessuraTraco`; selecionada, ganha +2 px. Só o renderizador Canvas aplica (o Leaflet usa `espessuraTraco`).
+   */
+  espessuraMetros?: number;
+  /**
+   * Setas de sentido ao longo da linha (chevrons no sentido do traçado), em px de tela: `true` usa 90 px entre setas e
+   * 5 px de tamanho. Úteis para mostrar o sentido de um eixo. Só linhas; só o renderizador Canvas aplica.
+   */
+  setasSentido?: boolean | { intervaloPx?: number; tamanhoPx?: number };
+  /**
    * Tipo de linha estilo CAD (`'tracejada'`, `'traco-ponto'`, `'centro'`...); ver `TIPOS_LINHA`. Os nomes do AutoCAD
    * (`'Dashed'`, `'Hidden'`, `'Center'`...) também são aceitos. Padrão: contínua.
    */

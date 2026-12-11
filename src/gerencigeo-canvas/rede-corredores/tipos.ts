@@ -57,6 +57,8 @@ export interface OpcoesRede {
   passoArcoGraus?: number;
   /** Teto de eixos (padrão 2000). */
   maxEixos?: number;
+  /** Até onde (m) procurar o fim da esquina de cada braço (`RamoNo.recuos`). Padrão 60, de 1 a 500. */
+  recuoMaximo?: number;
 }
 
 /** Um canto reentrante encontrado (e tratado) numa superfície. */
@@ -82,6 +84,29 @@ export interface RamoNo {
   distancia: number;
   /** `'adiante'` = sentido do eixo (do 1º ao último vértice); `'atras'` = contra. */
   sentido: 'adiante' | 'atras';
+  /** Onde o braço volta a ter só a sua seção, por papel (fim da esquina). Papéis que o eixo não tem ficam de fora. */
+  recuos: RecuoRamo[];
+}
+
+/**
+ * Fim da esquina num braço, para um papel: a partir de `distancia` m do nó (ao longo do eixo), a seção transversal da
+ * superfície desse papel é só a faixa do próprio eixo. É onde cabem faixa de pedestres, linha de retenção etc.
+ */
+export interface RecuoRamo {
+  papel: string;
+  /** m do nó, ao longo do eixo. */
+  distancia: number;
+  /** m do início do eixo (já colado) até o ponto: serve para recortar trechos com `trechoDaLinha`. */
+  posicao: number;
+  /** Ponto do eixo nessa distância. */
+  ponto: Par;
+  /** Direção do eixo ali, saindo do nó (unitária). */
+  direcao: Par;
+  /**
+   * Bordas da faixa do eixo, em m ao longo da normal ESQUERDA de `direcao` (`[min, max]`): a seção vai de
+   * `ponto + n·min` a `ponto + n·max`.
+   */
+  limites: [number, number];
 }
 
 /** Cruzamento ou entroncamento: onde dois ou mais eixos se encontram. */
