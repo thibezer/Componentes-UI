@@ -55,7 +55,7 @@ Ao concluir:
 
 ## Prontos
 
-- [x] `ui-tabela` — alterado (botão "Tentar novamente" parava de funcionar após remover/reinserir a tabela; 292 testes e tipos ok; aguardando lote)
+- [x] `ui-tabela` — alterado (botão "Tentar novamente" parava de funcionar após remover/reinserir a tabela; filtro não lança mais com Date inválida nem com termo que não é texto; comparador que lança ou devolve NaN vale como empate; 295 testes e tipos ok; aguardando lote)
 - [x] `ui-editor-bloco` — alterado (itens inválidos desalinhavam o índice; somente-leitura reabilita Aplicar JSON; digitar+change é 1 passo de desfazer; teste numérico vazio volta ao padrão; aguardando lote)
 - [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
 

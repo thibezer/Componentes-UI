@@ -88,7 +88,13 @@ export function aplicarOrdenacaoTabela(
     const nuloA = valA == null;
     const nuloB = valB == null;
     if (nuloA || nuloB) return nuloA === nuloB ? 0 : nuloA ? 1 : -1;
-    if (coluna?.comparador) return coluna.comparador(valA, valB, a, b) * factor;
+    if (coluna?.comparador) {
+      // comparador do consumidor que lança ou devolve NaN/não-número vale como empate (sort estável mantém a ordem)
+      try {
+        const r = Number(coluna.comparador(valA, valB, a, b));
+        return Number.isFinite(r) ? r * factor : 0;
+      } catch { return 0; }
+    }
     if (valA === valB) return 0;
     return compararValores(valA, valB, coluna?.tipo) * factor;
   });

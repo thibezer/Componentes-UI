@@ -611,3 +611,34 @@ describe('reconexão no DOM (idempotência de listeners)', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('regressão: filtro e ordenação com entrada hostil', () => {
+  it('Date inválida nos dados não lança ao filtrar (toISOString dava RangeError)', () => {
+    const t = criar(
+      [{ id: 'nome', rotulo: 'Nome' }, { id: 'data', rotulo: 'Data' }],
+      [{ id: 1, nome: 'Alpha', data: new Date('lixo') }, { id: 2, nome: 'Beta', data: new Date(2025, 0, 1) }]
+    );
+    expect(() => t.filtrar('alpha')).not.toThrow();
+    expect(t.shadowRoot!.querySelectorAll('tbody tr[data-index]').length).toBe(1);
+    expect(() => t.filtrar('2025')).not.toThrow();
+    expect(t.shadowRoot!.querySelectorAll('tbody tr[data-index]').length).toBe(1);
+  });
+
+  it('filtrar com valor que não é texto (número, null, objeto) não lança', () => {
+    const t = criar([{ id: 'n', rotulo: 'N' }], [{ id: 1, n: 123 }, { id: 2, n: 'x' }]);
+    expect(() => t.filtrar(12 as unknown as string)).not.toThrow();
+    expect(t.shadowRoot!.querySelectorAll('tbody tr[data-index]').length).toBe(1);
+    expect(() => t.filtrar(null as unknown as string)).not.toThrow();
+    expect(() => t.filtrar({} as unknown as string)).not.toThrow();
+    expect(() => t.filtrar(undefined as unknown as string)).not.toThrow();
+  });
+
+  it('comparador que lança não derruba a ordenação (vale como empate)', () => {
+    const dados = [{ id: 1, n: 'b' }, { id: 2, n: 'a' }];
+    const col: TabelaColuna = { id: 'n', rotulo: 'N', comparador: () => { throw new Error('boom'); } };
+    expect(() => aplicarOrdenacaoTabela(dados, 'n', 'asc', col)).not.toThrow();
+    expect(aplicarOrdenacaoTabela(dados, 'n', 'asc', col).map((d) => d.id)).toEqual([1, 2]);
+    const nan: TabelaColuna = { id: 'n', rotulo: 'N', comparador: () => NaN };
+    expect(aplicarOrdenacaoTabela(dados, 'n', 'asc', nan).map((d) => d.id)).toEqual([1, 2]);
+  });
+});
