@@ -22,21 +22,6 @@
 
 ## Pendentes
 
-### ui-canvas-cad
-```text
-O componente ui-canvas-cad é um canvas vetorial interativo para desenho, edição geométrica, snapping, histórico (undo/redo) e visualização de feições CAD/GIS.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-canvas-cad` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
-3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
-```
-
-
 ### ui-tabela-propriedades (aliases: `ui-painel-propriedades`, `ui-propriedades`)
 ```text
 O componente ui-tabela-propriedades é um inspetor de propriedades em árvore/categorias (com expressões matemáticas e editores tipados) para objetos CAD/GIS.
@@ -55,6 +40,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-canvas-cad` — alterado (API pública tolera listas, refs, visuais, snap e clique hostis; 1320 testes e tipos ok; aguardando lote)
 - [x] `ui-tabela` — alterado (botão "Tentar novamente" parava de funcionar após remover/reinserir a tabela; filtro não lança mais com Date inválida nem com termo que não é texto; comparador que lança ou devolve NaN vale como empate; 295 testes e tipos ok; aguardando lote)
 - [x] `ui-editor-bloco` — alterado (itens inválidos desalinhavam o índice; somente-leitura reabilita Aplicar JSON; digitar+change é 1 passo de desfazer; teste numérico vazio volta ao padrão; aguardando lote)
 - [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
