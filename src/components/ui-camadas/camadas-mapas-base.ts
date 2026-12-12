@@ -5,7 +5,7 @@
 
 import { MapaBaseItem } from './tipos';
 import { ICONES } from './camadas-icones';
-import { escapeHtml } from './camadas-utils';
+import { escapeHtml, sanitizarUrlImagem } from './camadas-utils';
 
 export const MAPAS_BASE_PADRAO: MapaBaseItem[] = [
   {
@@ -66,8 +66,9 @@ export function renderizarGridMapasBase(
       const safeDesc = escapeHtml(item.descricao || item.nome);
 
       let previewHtml = '';
-      if (item.thumbnailUrl) {
-        previewHtml = `<img class="ui-basemap-preview" src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-basemap-thumb />`;
+      const urlSegura = sanitizarUrlImagem(item.thumbnailUrl);
+      if (urlSegura) {
+        previewHtml = `<img class="ui-basemap-preview" src="${escapeHtml(urlSegura)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-basemap-thumb />`;
       } else {
         previewHtml = `<div class="ui-basemap-preview-none">${ICONES.gradeCad}</div>`;
       }

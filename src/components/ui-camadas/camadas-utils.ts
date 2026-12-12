@@ -95,6 +95,19 @@ export function buscarPorAtributo(
   return null;
 }
 
+const REGEX_URL_IMAGEM_SEGURA = /^(?:https?:\/\/|blob:|\/(?!\/)|\.{1,2}\/|data:image\/(?:png|jpe?g|webp|gif|avif|bmp|ico);)/i;
+
+/**
+ * Valida URL de imagem para evitar esquemas inseguros (ex.: `javascript:`, `data:text/html`).
+ * Retorna string vazia quando a URL não é segura.
+ */
+export function sanitizarUrlImagem(url: string | null | undefined): string {
+  if (!url || typeof url !== 'string') return '';
+  const limpa = url.trim();
+  if (!limpa) return '';
+  return REGEX_URL_IMAGEM_SEGURA.test(limpa) ? limpa : '';
+}
+
 /**
  * Cria uma função com debounce para limitar disparos de alta frequência (ex: busca rápida)
  */

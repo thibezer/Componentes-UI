@@ -13,7 +13,6 @@ import { conectarArrasteControles } from './camadas-arraste-controles';
 import {
   alternarBloqueioDoBloco,
   alternarVisibilidadeDoBloco,
-  conectarEventosBlocos,
   idsParaEnquadrar
 } from './camadas-eventos-blocos';
 
@@ -87,101 +86,101 @@ function conectarBusca(host: CamadasHostCompleto, shadow: ShadowRoot): void {
 }
 
 /**
- * Liga os eventos das linhas de feição que estão dentro de `raiz` (a árvore toda, no render completo; só as
- * linhas novas, na atualização incremental, para nunca duplicar listeners em linhas existentes).
+ * Delegação única de cliques para linhas de feição, seus controles (olho, cadeado, target, fit) e blocos.
+ * Evita anexar N listeners por linha a cada render ou entrada na janela virtual.
  */
-export function conectarEventosFeicoes(host: CamadasHostCompleto, raiz: ParentNode): void {
-  // 6. Linhas de Feições
-  raiz.querySelectorAll('[data-feat-select]').forEach((node) => {
-    node.addEventListener('click', (e: Event) => {
-      if (host.editingFeatureId) return;
-      const me = e as MouseEvent;
-      const target = me.target as HTMLElement;
-      if (
-        target.closest(
-          '[data-feat-eye], [data-feat-lock], [data-feat-fit], [data-feat-target], [data-bloco-toggle], input, button'
-        )
-      ) {
-        return;
-      }
-      const featId = node.getAttribute('data-feat-select');
-      if (!featId) return;
+export function tratarCliqueDelegadoFeicoes(host: CamadasHostCompleto, e: MouseEvent): void {
+  const alvo = e.target;
+  if (!(alvo instanceof Element)) return;
 
-      host.selecionarFeicao(featId, me.ctrlKey || me.metaKey, me.shiftKey, true);
-    });
-  });
+  const btnEye = alvo.closest('[data-feat-eye]');
+  if (btnEye) {
+    e.stopPropagation();
+    const featId = btnEye.getAttribute('data-feat-eye');
+    if (featId && alternarVisibilidadeDoBloco(host, btnEye, featId)) return;
+    const feat = host.feicoes.find((f) => f.id === featId);
+    if (feat) {
+      feat.visible = feat.visible === false;
+      const isVis = feat.visible !== false;
+      btnEye.innerHTML = isVis ? ICONES.olhoAberto : ICONES.olhoFechado;
+      definirRotuloControle(btnEye, isVis ? 'Ocultar Feição' : 'Exibir Feição');
+      const row = btnEye.closest('.ui-feat-row');
+      if (row) row.classList.toggle('hidden-row', !isVis);
 
-  // Target circle da feição
-  raiz.querySelectorAll('[data-feat-target]').forEach((target) => {
-    target.addEventListener('click', (e: Event) => {
-      e.stopPropagation();
-      const me = e as MouseEvent;
-      const featId = target.getAttribute('data-feat-target');
-      if (featId) {
-        host.selecionarFeicao(featId, me.ctrlKey || me.metaKey, me.shiftKey, true);
-      }
-    });
-  });
+      host.dispararEvento('ui-feicao-visibilidade', {
+        feicaoId: feat.id,
+        visivel: isVis
+      });
+    }
+    return;
+  }
 
-  // Olho (visibilidade) da feição (cirúrgico in-place 0ms)
-  raiz.querySelectorAll('[data-feat-eye]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const featId = btn.getAttribute('data-feat-eye');
-      if (featId && alternarVisibilidadeDoBloco(host, btn, featId)) return;
-      const feat = host.feicoes.find((f) => f.id === featId);
-      if (feat) {
-        feat.visible = feat.visible === false;
-        const isVis = feat.visible !== false;
-        btn.innerHTML = isVis ? ICONES.olhoAberto : ICONES.olhoFechado;
-        definirRotuloControle(btn, isVis ? 'Ocultar Feição' : 'Exibir Feição');
-        const row = btn.closest('.ui-feat-row');
-        if (row) row.classList.toggle('hidden-row', !isVis);
+  const btnLock = alvo.closest('[data-feat-lock]');
+  if (btnLock) {
+    e.stopPropagation();
+    // Enquanto a camada estiver travada, o bloqueio da feição não pode ser alterado individualmente
+    if (btnLock.hasAttribute('data-locked-by-layer')) return;
+    const featId = btnLock.getAttribute('data-feat-lock');
+    if (featId && alternarBloqueioDoBloco(host, btnLock, featId)) return;
+    const feat = host.feicoes.find((f) => f.id === featId);
+    if (feat) {
+      feat.locked = !feat.locked;
+      btnLock.innerHTML = feat.locked ? ICONES.cadeadoTrancado : ICONES.cadeadoAberto;
+      btnLock.classList.toggle('ui-lock-open', !feat.locked);
+      definirRotuloControle(btnLock, feat.locked ? 'Desbloquear Feição' : 'Bloquear Feição');
+      host.dispararEvento('ui-feicao-bloqueio', {
+        feicaoId: feat.id,
+        bloqueado: feat.locked
+      });
+    }
+    return;
+  }
 
-        host.dispararEvento('ui-feicao-visibilidade', {
-          feicaoId: feat.id,
-          visivel: isVis
-        });
-      }
-    });
-  });
+  const btnBloco = alvo.closest('[data-bloco-toggle]');
+  if (btnBloco) {
+    e.stopPropagation();
+    const grupoId = btnBloco.getAttribute('data-bloco-toggle');
+    if (grupoId) host.alternarBloco?.(grupoId, true);
+    return;
+  }
 
-  // Bloqueio da feição
-  raiz.querySelectorAll('[data-feat-lock]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // Enquanto a camada estiver travada, o bloqueio da feição não pode ser alterado individualmente
-      if (btn.hasAttribute('data-locked-by-layer')) return;
-      const featId = btn.getAttribute('data-feat-lock');
-      if (featId && alternarBloqueioDoBloco(host, btn, featId)) return;
-      const feat = host.feicoes.find((f) => f.id === featId);
-      if (feat) {
-        feat.locked = !feat.locked;
-        btn.innerHTML = feat.locked ? ICONES.cadeadoTrancado : ICONES.cadeadoAberto;
-        btn.classList.toggle('ui-lock-open', !feat.locked);
-        definirRotuloControle(btn, feat.locked ? 'Desbloquear Feição' : 'Bloquear Feição');
-        host.dispararEvento('ui-feicao-bloqueio', {
-          feicaoId: feat.id,
-          bloqueado: feat.locked
-        });
-      }
-    });
-  });
+  const btnFit = alvo.closest('[data-feat-fit]');
+  if (btnFit) {
+    e.stopPropagation();
+    const featId = btnFit.getAttribute('data-feat-fit');
+    if (featId) {
+      const feicoesIds = idsParaEnquadrar(host, featId);
+      host.dispararEvento('ui-feicao-enquadrar', feicoesIds.length > 1 ? { feicaoId: featId, feicoesIds } : { feicaoId: featId });
+    }
+    return;
+  }
 
-  // Chevron da linha de bloco (expandir/recolher os membros)
-  conectarEventosBlocos(host, raiz);
+  const btnTarget = alvo.closest('[data-feat-target]');
+  if (btnTarget) {
+    e.stopPropagation();
+    const featId = btnTarget.getAttribute('data-feat-target');
+    if (featId) {
+      host.selecionarFeicao(featId, e.ctrlKey || e.metaKey, e.shiftKey, true);
+    }
+    return;
+  }
 
-  // Enquadrar feição
-  raiz.querySelectorAll('[data-feat-fit]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const featId = btn.getAttribute('data-feat-fit');
-      if (featId) {
-        const feicoesIds = idsParaEnquadrar(host, featId);
-        host.dispararEvento('ui-feicao-enquadrar', feicoesIds.length > 1 ? { feicaoId: featId, feicoesIds } : { feicaoId: featId });
-      }
-    });
-  });
+  const rowSelect = alvo.closest('[data-feat-select]');
+  if (rowSelect) {
+    if (host.editingFeatureId) return;
+    if (alvo.closest('input, button')) return;
+    const featId = rowSelect.getAttribute('data-feat-select');
+    if (!featId) return;
+    host.selecionarFeicao(featId, e.ctrlKey || e.metaKey, e.shiftKey, true);
+  }
+}
+
+/**
+ * Mantido para compatibilidade com a assinatura de atualização incremental: os cliques das feições
+ * agora são atendidos por delegação única em `corpoElement` (`tratarCliqueDelegadoFeicoes`).
+ */
+export function conectarEventosFeicoes(_host: CamadasHostCompleto, _raiz: ParentNode): void {
+  // Delegado em `corpoElement` via `tratarCliqueDelegadoFeicoes`.
 }
 
 function conectarEventosMapasBase(host: CamadasHostCompleto, shadow: ShadowRoot): void {

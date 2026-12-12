@@ -6,7 +6,7 @@ import type { UICamadas } from './ui-camadas';
 import { UIBus } from '../../core/ui-bus';
 import type { CamadaItem, FeicaoItem } from './tipos';
 import { calcularComprimentoLinha, calcularAreaPoligono, formatarMetricaFeicoes } from './camadas-metricas';
-import { MAPAS_BASE_PADRAO } from './camadas-mapas-base';
+import { MAPAS_BASE_PADRAO, renderizarGridMapasBase } from './camadas-mapas-base';
 import { escapeHtml, sanitizarCorCss } from './camadas-utils';
 
 describe('UICamadas - Painel de Camadas GIS/CAD', () => {
@@ -1248,6 +1248,66 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       painel.setAttribute('mostrar-mapas-base', 'true');
       const previewsOffline = painel.shadowRoot!.querySelectorAll('.ui-basemap-preview-none');
       expect(previewsOffline.length).toBe(MAPAS_BASE_PADRAO.length);
+    });
+  });
+
+  describe('Otimizações de Performance e Segurança (Revisão /ui-kit-autor)', () => {
+    it('deve declarar contain: layout style no :host para isolar reflow', () => {
+      const css = readFileSync(resolve(process.cwd(), 'src/components/ui-camadas/ui-camadas.css'), 'utf8');
+      expect(css).toContain('contain: layout style;');
+    });
+
+    it('não deve executar múltiplos renders ao configurar atributos antes de conectar ao DOM', () => {
+      const el = document.createElement('ui-painel-camadas') as UICamadas;
+      const spyRender = vi.spyOn(el, 'solicitarRenderizacao');
+
+      el.setAttribute('titulo', 'Objetos');
+      el.setAttribute('mostrar-busca', 'false');
+      el.setAttribute('mostrar-rodape', 'false');
+      el.setAttribute('flutuante', '');
+
+      expect(spyRender).not.toHaveBeenCalled();
+
+      document.body.appendChild(el);
+      expect(el.shadowRoot!.querySelector('[part~="titulo"]')?.textContent?.trim()).toBe('Objetos');
+      expect(el.shadowRoot!.getElementById('input-layer-search')).toBeNull();
+      expect(el.shadowRoot!.querySelector('.ui-tree-footer')).toBeNull();
+      el.remove();
+    });
+
+    it('deve sanitizar thumbnailUrl insegura nos mapas base e aceitar URLs seguras', () => {
+      const html = renderizarGridMapasBase(
+        [
+          { id: 'xss', nome: 'Inseguro', thumbnailUrl: 'javascript:alert(1)' },
+          { id: 'html', nome: 'DataHTML', thumbnailUrl: 'data:text/html,<script>alert(1)</script>' },
+          { id: 'seguro-rel', nome: 'Local', thumbnailUrl: '/assets/sat.png' },
+          { id: 'seguro-https', nome: 'Remoto', thumbnailUrl: 'https://exemplo.com/thumb.jpg' }
+        ],
+        'seguro-rel',
+        false
+      );
+
+      expect(html).not.toContain('javascript:');
+      expect(html).not.toContain('data:text/html');
+      expect(html).toContain('src="/assets/sat.png"');
+      expect(html).toContain('src="https://exemplo.com/thumb.jpg"');
+    });
+
+    it('deve manter cliques delegados de feição funcionando após desconexão e reconexão sem duplicar eventos', () => {
+      const el = document.createElement('ui-painel-camadas') as UICamadas;
+      document.body.appendChild(el);
+      el.definirCamadas(mockCamadas, mockFeicoes);
+
+      const spy = vi.fn();
+      el.addEventListener('ui-feicao-visibilidade', spy);
+
+      el.remove();
+      document.body.appendChild(el);
+
+      const btnOlho = el.shadowRoot!.querySelector('[data-feat-eye="feat-1"]') as HTMLElement;
+      btnOlho.click();
+      expect(spy).toHaveBeenCalledTimes(1);
+      el.remove();
     });
   });
 });

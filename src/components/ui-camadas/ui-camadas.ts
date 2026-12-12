@@ -43,6 +43,7 @@ import { CamadasDragDropManager } from './camadas-drag-drop';
 import { CamadasHostCompleto } from './camadas-host';
 import { cancelarArrasteControles } from './camadas-arraste-controles';
 import { conectarTecladoEAcessibilidade } from './camadas-teclado';
+import { tratarCliqueDelegadoFeicoes } from './camadas-eventos-arvore';
 import {
   sincronizarCamadaAtivaDOM,
   sincronizarSelecaoDOM,
@@ -75,6 +76,51 @@ import {
   criarControladorRedimensionamentoAltura,
   ControladorResizerCamadas
 } from './camadas-resizer';
+
+let folhaEstilosCamadas: CSSStyleSheet | null | undefined;
+let templateCamadasSemEstilo: HTMLTemplateElement | null = null;
+let templateCamadasComEstilo: HTMLTemplateElement | null = null;
+
+function obterFolhaEstilosCamadas(): CSSStyleSheet | null {
+  if (folhaEstilosCamadas !== undefined) return folhaEstilosCamadas;
+  if (typeof CSSStyleSheet === 'undefined') {
+    folhaEstilosCamadas = null;
+    return null;
+  }
+  try {
+    const sheet = new CSSStyleSheet();
+    if (typeof sheet.replaceSync !== 'function') {
+      folhaEstilosCamadas = null;
+      return null;
+    }
+    sheet.replaceSync(estilos);
+    folhaEstilosCamadas = sheet;
+  } catch {
+    folhaEstilosCamadas = null;
+  }
+  return folhaEstilosCamadas;
+}
+
+function obterTemplateCamadas(comStyleInline: boolean): HTMLTemplateElement {
+  const existente = comStyleInline ? templateCamadasComEstilo : templateCamadasSemEstilo;
+  if (existente) return existente;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = `${comStyleInline ? `<style>${estilos}</style>` : ''}
+      <div class="ui-camadas-container" id="panel-container" part="base" role="region" aria-label="Painel de Camadas">
+        <slot name="topo"></slot>
+        <div class="ui-camadas-corpo" id="painel-corpo" part="corpo"></div>
+        <slot name="rodape-extra"></slot>
+        <div class="ui-camadas-resizer-altura" id="resizer-altura" part="resizer" title="Arraste para redimensionar a altura (duplo-clique para resetar)" aria-label="Redimensionar altura">
+          <span class="ui-camadas-resizer-grip"></span>
+        </div>
+      </div>
+      <button type="button" class="ui-camadas-toggle-flutuante" id="btn-expandir-flutuante" part="botao-expandir" title="Expandir Painel de Camadas" aria-label="Expandir Painel de Camadas">
+        ${ICONES.camadas}
+      </button>`;
+  if (comStyleInline) templateCamadasComEstilo = tpl;
+  else templateCamadasSemEstilo = tpl;
+  return tpl;
+}
 
 /**
  * Painel hierárquico de camadas e feições GIS/CAD (`<ui-camadas>` / `<ui-painel-camadas>`).
@@ -203,20 +249,18 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   constructor() {
     super();
     this.shadow = this.attachShadow({ mode: 'open' });
-    this.shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-camadas-container" id="panel-container" part="base" role="region" aria-label="Painel de Camadas">
-        <slot name="topo"></slot>
-        <div class="ui-camadas-corpo" id="painel-corpo" part="corpo"></div>
-        <slot name="rodape-extra"></slot>
-        <div class="ui-camadas-resizer-altura" id="resizer-altura" part="resizer" title="Arraste para redimensionar a altura (duplo-clique para resetar)" aria-label="Redimensionar altura">
-          <span class="ui-camadas-resizer-grip"></span>
-        </div>
-      </div>
-      <button type="button" class="ui-camadas-toggle-flutuante" id="btn-expandir-flutuante" part="botao-expandir" title="Expandir Painel de Camadas" aria-label="Expandir Painel de Camadas">
-        ${ICONES.camadas}
-      </button>
-    `;
+    const folha = obterFolhaEstilosCamadas();
+    const raizComAdotadas = this.shadow as ShadowRoot & { adoptedStyleSheets?: CSSStyleSheet[] };
+    let usouAdotada = false;
+    if (folha && Array.isArray(raizComAdotadas.adoptedStyleSheets)) {
+      try {
+        raizComAdotadas.adoptedStyleSheets = [...raizComAdotadas.adoptedStyleSheets, folha];
+        usouAdotada = true;
+      } catch {
+        usouAdotada = false;
+      }
+    }
+    this.shadow.appendChild(obterTemplateCamadas(!usouAdotada).content.cloneNode(true));
 
     this.corpoElement = this.shadow.getElementById('painel-corpo') as HTMLDivElement;
     this.btnExpandirFlutuante = this.shadow.getElementById('btn-expandir-flutuante') as HTMLButtonElement;
@@ -358,7 +402,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
       name === 'colapsavel' ||
       name === 'flutuante'
     ) {
-      this.solicitarRenderizacao();
+      if (this.conectado) this.solicitarRenderizacao();
     } else if (name === 'altura') {
       this.resizerController?.definirAltura(newVal, false);
     } else if (name === 'min-altura' || name === 'max-altura') {
@@ -1068,6 +1112,8 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   private conectarEventosGerais(): void {
     // Botão flutuante de expansão (persiste entre renders; o listener é limpo ao desconectar)
     this.listeners.add(this.btnExpandirFlutuante, 'click', () => this.expandir(true));
+    // Delegação única de cliques para feições e blocos (persiste entre renders e janela virtual)
+    this.listeners.add(this.corpoElement, 'click', (e: Event) => tratarCliqueDelegadoFeicoes(this, e as MouseEvent));
   }
 
   // --- Sincronização de DOM (delegada) ---
