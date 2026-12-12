@@ -49,6 +49,22 @@ describe('<ui-linha> - robustez', () => {
     for (const e of ['nenhum', 'xs', 'sm', 'md', 'lg']) expect(estilos).toContain(`:host([espaco='${e}'])`);
   });
 
+  it('propriedades inline e densidade espelham os atributos e ignoram valores hostis', () => {
+    const linha = document.createElement('ui-linha') as UILinha;
+    document.body.appendChild(linha);
+    expect(linha.inline).toBe(false);
+    linha.inline = true;
+    expect(linha.hasAttribute('inline')).toBe(true);
+    linha.inline = false;
+    expect(linha.hasAttribute('inline')).toBe(false);
+    linha.densidade = 'sm';
+    expect(linha.getAttribute('densidade')).toBe('sm');
+    expect(linha.style.getPropertyValue('--ui-campo-altura')).toBe('var(--ui-altura-sm, 26px)');
+    linha.densidade = null;
+    expect(linha.hasAttribute('densidade')).toBe(false);
+    expect(() => { (linha as unknown as { densidade: unknown }).densidade = undefined; }).not.toThrow();
+  });
+
   it('o CSS não usa cores fixas', () => {
     expect(estilos).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });

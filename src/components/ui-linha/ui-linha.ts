@@ -62,6 +62,12 @@ export class UILinha extends SafeHTMLElement {
   get tamanho(): string | null { return this.lerTexto('tamanho'); }
   set tamanho(v: string | null) { this.definirTexto('tamanho', v); }
 
+  get densidade(): string | null { return this.lerTexto('densidade'); }
+  set densidade(v: string | null) { this.definirTexto('densidade', v); }
+
+  get inline(): boolean { return this.hasAttribute('inline'); }
+  set inline(v: boolean) { this.toggleAttribute('inline', Boolean(v)); }
+
   get altura(): string | null { return this.lerTexto('altura'); }
   set altura(v: string | number | null) { this.definirTexto('altura', v === null ? null : String(v)); }
 
