@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.60.1 — 2026-12-12
+
+> No app: `npm install @thibezer/ui-components-kit@2.60.1` (ou `npm run update:kit`).
+
+### `<ui-camadas>` / `<ui-painel-camadas>`: performance e segurança (patch)
+
+- **Shadow DOM leve e isolamento:** CSS compartilhado via `CSSStyleSheet` (`adoptedStyleSheets` com fallback `<style>`), esqueleto inicial clonado de `<template>` estático e `contain: layout style;` no `:host`.
+- **Menos trabalho no boot e em árvores grandes:** atributos declarados antes de conectar ao DOM não disparam renders extras; cliques de feições e blocos passaram para delegação única no container do corpo.
+- **Sanitização de miniaturas:** validação de URL (`sanitizarUrlImagem`) bloqueando esquemas inseguros em `thumbnailUrl` de mapas base.
+
 ## 2.60.0 — 2026-12-12
 
 > No app: `npm install @thibezer/ui-components-kit@2.60.0` (ou `npm run update:kit`).
