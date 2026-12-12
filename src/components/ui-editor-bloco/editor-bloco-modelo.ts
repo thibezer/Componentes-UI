@@ -83,6 +83,18 @@ export class ModeloEditorBloco {
     return Array.isArray(l) ? (l.filter(simples) as Obj[]) : [];
   }
 
+  /**
+   * Índice no rascunho do `indice`-ésimo item válido da seção (a tela e a API só enxergam objetos; `null`, números e
+   * textos soltos no array ficam de fora). `-1` se não existir.
+   */
+  private bruto(secao: SecaoLista, indice: number): number {
+    const l = this.rascunho[secao];
+    if (!Array.isArray(l) || !Number.isInteger(indice) || indice < 0) return -1;
+    let n = -1;
+    for (let i = 0; i < l.length; i++) if (simples(l[i]) && ++n === indice) return i;
+    return -1;
+  }
+
   /** O item da seleção atual (`null` em Geral ou fora da lista). */
   public itemSelecionado(): Obj | null {
     const s = this.selecao;
@@ -209,9 +221,10 @@ export class ModeloEditorBloco {
 
   public remover(secao: SecaoLista, indice: number): boolean {
     const l = this.rascunho[secao];
-    if (!Array.isArray(l) || !Number.isInteger(indice) || indice < 0 || indice >= l.length) return false;
+    const b = this.bruto(secao, indice);
+    if (!Array.isArray(l) || b < 0) return false;
     this.registrar(null);
-    l.splice(indice, 1);
+    l.splice(b, 1);
     this.ajustarSelecao();
     return true;
   }
@@ -219,10 +232,11 @@ export class ModeloEditorBloco {
   /** Sobe (-1) ou desce (+1) o item; a seleção o acompanha. */
   public mover(secao: SecaoLista, indice: number, delta: -1 | 1): boolean {
     const l = this.rascunho[secao];
-    const j = indice + delta;
-    if (!Array.isArray(l) || !Number.isInteger(indice) || indice < 0 || indice >= l.length || j < 0 || j >= l.length) return false;
+    const b = this.bruto(secao, indice);
+    const j = this.bruto(secao, indice + delta);
+    if (!Array.isArray(l) || b < 0 || j < 0) return false;
     this.registrar(null);
-    [l[indice], l[j]] = [l[j], l[indice]];
+    [l[b], l[j]] = [l[j], l[b]];
     if (this.selecao.secao === secao && this.selecao.indice === indice) this.selecao = { secao, indice: j };
     return true;
   }
@@ -230,11 +244,12 @@ export class ModeloEditorBloco {
   /** Duplica o item (id novo) logo abaixo e o seleciona. */
   public duplicar(secao: SecaoLista, indice: number): number {
     const l = this.rascunho[secao];
-    if (!Array.isArray(l) || !simples(l[indice]) || l.length >= LIMITE_SECAO[secao]) return -1;
-    const copia = clonar(l[indice]) as Obj;
+    const b = this.bruto(secao, indice);
+    if (!Array.isArray(l) || b < 0 || l.length >= LIMITE_SECAO[secao]) return -1;
+    const copia = clonar(l[b]) as Obj;
     if (typeof copia.id === 'string') copia.id = this.idLivre(secao, `${copia.id}_`);
     this.registrar(null);
-    l.splice(indice + 1, 0, copia);
+    l.splice(b + 1, 0, copia);
     this.selecao = { secao, indice: indice + 1 };
     return indice + 1;
   }
@@ -251,7 +266,8 @@ export class ModeloEditorBloco {
     if (secao === 'geral') alvo = this.rascunho;
     else {
       const l = this.rascunho[secao];
-      alvo = Array.isArray(l) && simples(l[indice]) ? (l[indice] as Obj) : undefined;
+      const b = this.bruto(secao, indice);
+      alvo = Array.isArray(l) && b >= 0 ? (l[b] as Obj) : undefined;
     }
     if (!alvo) return false;
     const v = valor === undefined ? undefined : clonar(valor);

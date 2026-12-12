@@ -107,4 +107,19 @@ describe('<ui-editor-bloco>: entradas hostis e regressões', () => {
     expect(a.definicao.elementos).toHaveLength(1);
     expect(b.definicao.elementos).toHaveLength(0);
   });
+
+  it('itens inválidos (null/número) no array não desalinham a edição: o índice da tela é o do item válido', async () => {
+    const el = criar();
+    el.definicao = { parametros: [null, { id: 'a', tipo: 'linear', padrao: 1 }, 5, { id: 'b', tipo: 'linear', padrao: 2 }] };
+    await tick();
+    expect(el.definirCampo('parametros', 0, 'padrao', 9)).toBe(true);
+    expect(el.duplicar('parametros', 1)).toBe(2);
+    expect(el.mover('parametros', 0, 1)).toBe(true);
+    expect(el.remover('parametros', 2)).toBe(true);
+    const ids = (el.definicao.parametros as unknown[]).filter((p) => p && typeof p === 'object').map((p) => (p as { id: string }).id);
+    expect(ids).toEqual(['b', 'a']);
+    expect(((el.definicao.parametros as Array<{ id: string; padrao: number } | null>).find((p) => p?.id === 'a'))?.padrao).toBe(9);
+    expect(el.remover('parametros', 5)).toBe(false);
+    expect(el.desfazer()).toBe(true);
+  });
 });

@@ -37,21 +37,6 @@ Ao concluir:
 ```
 
 
-### ui-editor-bloco
-```text
-O componente ui-editor-bloco é um editor visual de blocos paramétricos e suas definições geométricas para uso integrado ao canvas CAD.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-editor-bloco` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
-3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
-```
-
-
 ### ui-tabela
 ```text
 O componente ui-tabela é um grid de dados de alta densidade estilo planilha, com suporte a ordenação, seleção, foco por célula, paginação remota e impressão.
@@ -84,6 +69,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-editor-bloco` — alterado (itens inválidos no array desalinhavam o índice da tela; 55 testes e tipos ok; aguardando lote)
 - [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
 
 - [x] `ui-paleta-ferramentas` — alterado (itens/filhos hostis não lançam mais; 233 testes e tipos ok)
