@@ -84,4 +84,42 @@ describe('UICard', () => {
     // O contador de chamadas não deve ter subido
     expect(spy).toHaveBeenCalledTimes(1);
   });
+
+  it('deve refletir propriedades JS (elevacao, variante, raio e compacto)', () => {
+    element.elevacao = 'elevado';
+    element.variante = 'destaque';
+    element.raio = 'xl';
+    element.compacto = true;
+
+    const card = element.shadowRoot.querySelector('.ui-card');
+    expect(element.elevacao).toBe('elevado');
+    expect(element.variante).toBe('destaque');
+    expect(element.raio).toBe('xl');
+    expect(element.compacto).toBe(true);
+    expect(card.classList.contains('ui-card--elevado')).toBe(true);
+    expect(card.classList.contains('ui-card--destaque')).toBe(true);
+    expect(card.classList.contains('ui-card--raio-xl')).toBe(true);
+    expect(card.classList.contains('ui-card--compacto')).toBe(true);
+
+    element.variante = null;
+    element.raio = undefined;
+    element.compacto = false;
+    expect(element.variante).toBeNull();
+    expect(element.raio).toBeNull();
+    expect(element.compacto).toBe(false);
+    expect(card.classList.contains('ui-card--destaque')).toBe(false);
+    expect(card.classList.contains('ui-card--raio-xl')).toBe(false);
+    expect(card.classList.contains('ui-card--compacto')).toBe(false);
+  });
+
+  it('deve compartilhar CSSStyleSheet via adoptedStyleSheets entre instâncias quando suportado', () => {
+    const outro = document.createElement('ui-card') as any;
+    document.body.appendChild(outro);
+    const s1 = element.shadowRoot.adoptedStyleSheets;
+    const s2 = outro.shadowRoot.adoptedStyleSheets;
+    if (Array.isArray(s1) && s1.length > 0) {
+      expect(s1[0]).toBe(s2[0]);
+    }
+    outro.remove();
+  });
 });
