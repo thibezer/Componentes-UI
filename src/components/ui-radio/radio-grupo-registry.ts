@@ -76,6 +76,7 @@ export class RadioGrupoRegistry {
   }
 
   public static tratarNavegacaoTeclado(e: KeyboardEvent, radioAtual: UIRadio): void {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(e.key)) return;
     e.preventDefault();
     const habilitados = this.obterRadiosDoGrupo(radioAtual).filter((r) => !r.disabled && r.isConnected);

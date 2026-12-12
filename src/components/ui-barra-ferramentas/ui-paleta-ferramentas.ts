@@ -22,6 +22,7 @@ import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '
 import { PressaoLonga } from './paleta-pressao-longa';
 import { atalhoBloqueadoPeloContexto, paletaDonaDosAtalhos, resolverAtalho } from './paleta-atalhos';
 import { calcularAjuste, particionarItens, type ResultadoAjuste } from './paleta-ajuste';
+import { higienizarFerramentas } from './paleta-higienizar';
 import { acharAtivoOculto, criarBotaoMais, idsOcultos } from './paleta-excesso';
 
 const TAMANHO_ICONE: Record<string, number> = { sm: 16, md: 18, lg: 22 };
@@ -170,7 +171,7 @@ export class UIPaletaFerramentas extends SafeHTMLElement {
   }
 
   set ferramentas(val: FerramentaItem[]) {
-    const lista = Array.isArray(val) ? val : [];
+    const lista = higienizarFerramentas(val);
     this._ferramentas = this.modoControlado
       ? lista.map(f => ({ ...f, filhos: f.filhos?.map(c => ({ ...c })) }))
       : lista;
@@ -286,6 +287,7 @@ export class UIPaletaFerramentas extends SafeHTMLElement {
 
   public atualizarItem(id: string, parcial: Partial<FerramentaItem>) {
     const item = acharItem(this._ferramentas, id);
+    if (!parcial || typeof parcial !== 'object') return;
     if (!item) {
       console.warn(`[ui-paleta-ferramentas] atualizarItem("${id}"): item não encontrado.`);
       return;

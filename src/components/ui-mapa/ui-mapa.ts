@@ -64,7 +64,7 @@ function obterTemplateMapa(incluirStyleInline: boolean): HTMLTemplateElement {
  * @attr {string} camadas - Camadas base separadas por vírgula (`osm`, `satelite`, `topografia`, `ruas`).
  * @attr {string} aria-label - Nome acessível da região do mapa (padrão: "Mapa").
  * @fires ui-mapa-pronto - O mapa foi criado (`detail.map`); é emitido de novo se o elemento for reconectado.
- * @fires ui-mapa-erro - Falha ao carregar o Leaflet ou inicializar o mapa (`detail.motivo`, `detail.erro`).
+ * @fires ui-mapa-erro - Falha ao carregar o Leaflet, inicializar o mapa ou aplicar camadas/vista (`detail.motivo`: `leaflet-ausente`, `erro-inicializacao`, `erro-camadas`, `erro-vista`; `detail.erro`).
  * @csspart base - Contêiner interno do mapa Leaflet.
  */
 export class UIMapa extends SafeHTMLElement {
@@ -81,6 +81,8 @@ export class UIMapa extends SafeHTMLElement {
   private _resizeObserver?: ResizeObserver;
   private _resizeTimer?: ReturnType<typeof setTimeout>;
   private _invalidarTimer?: ReturnType<typeof setTimeout>;
+  /** Verdadeiro enquanto `centralizar()` grava lat/lng/zoom: a vista é aplicada uma só vez no fim. */
+  private _emLote = false;
 
   constructor() {
     super();
@@ -124,9 +126,12 @@ export class UIMapa extends SafeHTMLElement {
     this.camadasAtivasInstancias = [];
     this.controleCamadas = null;
     this.leafletModulo = null;
-    if (this.mapInstance) {
-      this.mapInstance.remove();
-      this.mapInstance = null;
+    const mapa = this.mapInstance;
+    this.mapInstance = null;
+    try {
+      mapa?.remove();
+    } catch {
+      // Leaflet falhou ao se desmontar: o elemento segue sem mapa e pode ser reconectado
     }
   }
 
@@ -139,12 +144,34 @@ export class UIMapa extends SafeHTMLElement {
     if (!this.mapInstance) return;
     if (name === 'camadas') {
       if (this.leafletModulo) {
-        this.aplicarCamadas(this.leafletModulo, this.mapInstance);
+        try {
+          this.aplicarCamadas(this.leafletModulo, this.mapInstance);
+        } catch (erro) {
+          this.emitirErro('erro-camadas', erro);
+        }
       }
       return;
     }
+    if (this._emLote) return;
+    this.aplicarVista();
+  }
+
+  private aplicarVista(): void {
+    if (!this.mapInstance) return;
     const v = lerVista(this.getAttribute('lat'), this.getAttribute('lng'), this.getAttribute('zoom'));
-    this.mapInstance.setView([v.lat, v.lng], v.zoom);
+    try {
+      this.mapInstance.setView([v.lat, v.lng], v.zoom);
+    } catch (erro) {
+      this.emitirErro('erro-vista', erro);
+    }
+  }
+
+  private emitirErro(motivo: string, erro?: unknown): void {
+    this.dispatchEvent(new CustomEvent('ui-mapa-erro', {
+      detail: erro === undefined ? { motivo } : { motivo, erro },
+      bubbles: true,
+      composed: true
+    }));
   }
 
   /** Nome acessível da região: o `aria-label` do host ou "Mapa". */
@@ -190,18 +217,15 @@ export class UIMapa extends SafeHTMLElement {
 
     if (!L) {
       this.mapContainer.innerHTML = AVISO_SEM_LEAFLET;
-      this.dispatchEvent(new CustomEvent('ui-mapa-erro', {
-        detail: { motivo: 'leaflet-ausente' },
-        bubbles: true,
-        composed: true
-      }));
+      this.emitirErro('leaflet-ausente');
       return;
     }
 
+    let mapa: L.Map | null = null;
     try {
       this.mapContainer.replaceChildren();
       const v = lerVista(this.getAttribute('lat'), this.getAttribute('lng'), this.getAttribute('zoom'));
-      const mapa = L.map(this.mapContainer).setView([v.lat, v.lng], v.zoom);
+      mapa = L.map(this.mapContainer).setView([v.lat, v.lng], v.zoom);
       this.mapInstance = mapa;
       this.leafletModulo = L;
 
@@ -231,13 +255,19 @@ export class UIMapa extends SafeHTMLElement {
         composed: true
       }));
     } catch (erro) {
+      this._resizeObserver?.disconnect();
+      this._resizeObserver = undefined;
       this.mapInstance = null;
       this.leafletModulo = null;
-      this.dispatchEvent(new CustomEvent('ui-mapa-erro', {
-        detail: { motivo: 'erro-inicializacao', erro },
-        bubbles: true,
-        composed: true
-      }));
+      this.camadasAtivasInstancias = [];
+      this.controleCamadas = null;
+      // Libera o contêiner: sem isso o Leaflet recusa recriar o mapa ("Map container is already initialized")
+      try {
+        mapa?.remove();
+      } catch {
+        // contêiner meio montado: nada mais a desfazer
+      }
+      this.emitirErro('erro-inicializacao', erro);
     }
   }
 
@@ -246,11 +276,17 @@ export class UIMapa extends SafeHTMLElement {
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
       return;
     }
-    this.setAttribute('lat', String(lat));
-    this.setAttribute('lng', String(lng));
-    if (zoom !== undefined && Number.isFinite(zoom) && zoom >= 0 && zoom <= 22) {
-      this.setAttribute('zoom', String(Math.trunc(zoom)));
+    this._emLote = true;
+    try {
+      this.setAttribute('lat', String(lat));
+      this.setAttribute('lng', String(lng));
+      if (zoom !== undefined && Number.isFinite(zoom) && zoom >= 0 && zoom <= 22) {
+        this.setAttribute('zoom', String(Math.trunc(zoom)));
+      }
+    } finally {
+      this._emLote = false;
     }
+    this.aplicarVista();
   }
 
   /** Força o recálculo de dimensões do contêiner Leaflet. */

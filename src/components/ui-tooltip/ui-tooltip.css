@@ -6,16 +6,16 @@
   vertical-align: middle;
   box-sizing: border-box;
   --ui-tooltip-texto-distancia: 260px;
-  --ui-tooltip-seta-espaco: 70px;
 }
 
 .ui-tooltip__bubble {
   position: fixed;
   z-index: var(--ui-z-tooltip, 1200);
   padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 500;
+  border-radius: var(--ui-raio-borda, 6px);
+  font-family: var(--ui-fonte-base, system-ui, sans-serif);
+  font-size: var(--ui-tamanho-caption, 11px);
+  font-weight: var(--ui-peso-medio, 500);
   background: var(--ui-degrade-interno, var(--ui-tooltip-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1e1e24))));
   color: var(--ui-cor-texto, #e1e1e6);
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.16));
@@ -26,11 +26,14 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.15s ease, visibility 0.15s ease;
+  transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease;
   line-height: 1.35;
   box-sizing: border-box;
-  user-select: none;
   margin: 0;
+}
+
+.ui-tooltip__bubble:not([role="dialog"]) {
+  user-select: none;
 }
 
 .ui-tooltip__bubble[popover] {
@@ -65,7 +68,7 @@
   left: 50%;
   transform: translateX(-50%);
   border-width: 5px 5px 0 5px;
-  border-color: var(--ui-cor-fundo-elevado, #1e1e24) transparent transparent transparent;
+  border-color: var(--ui-tooltip-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1e1e24))) transparent transparent transparent;
 }
 
 .ui-tooltip--baixo .ui-tooltip__arrow {
@@ -73,7 +76,7 @@
   left: 50%;
   transform: translateX(-50%);
   border-width: 0 5px 5px 5px;
-  border-color: transparent transparent var(--ui-cor-fundo-elevado, #1e1e24) transparent;
+  border-color: transparent transparent var(--ui-tooltip-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1e1e24))) transparent;
 }
 
 .ui-tooltip--esquerda .ui-tooltip__arrow {
@@ -81,7 +84,7 @@
   top: 50%;
   transform: translateY(-50%);
   border-width: 5px 0 5px 5px;
-  border-color: transparent transparent transparent var(--ui-cor-fundo-elevado, #1e1e24);
+  border-color: transparent transparent transparent var(--ui-tooltip-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1e1e24)));
 }
 
 .ui-tooltip--direita .ui-tooltip__arrow {
@@ -89,7 +92,7 @@
   top: 50%;
   transform: translateY(-50%);
   border-width: 5px 5px 5px 0;
-  border-color: transparent var(--ui-cor-fundo-elevado, #1e1e24) transparent transparent;
+  border-color: transparent var(--ui-tooltip-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1e1e24))) transparent transparent;
 }
 
 /* Estado Visível */

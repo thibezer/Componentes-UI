@@ -4,18 +4,72 @@ import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade'
 
 /** Limite de linhas: um atributo hostil (`linhas="100000000"`) não pode criar milhões de nós. */
 const MAX_LINHAS = 100;
+const NUMERO_PURO_RE = /^\d+(\.\d+)?$/;
 
 export type VarianteSkeleton = 'texto' | 'circular' | 'retangular' | 'card';
 export type AnimacaoSkeleton = 'shimmer' | 'pulso' | 'nenhum';
 
+const HTML_INTERNO_SKELETON = '<div class="ui-skeleton-container"></div>';
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+function montarShadowSkeleton(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_SKELETON;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO_SKELETON}`;
+}
+
+function normalizarMedida(valor: string | null): string | null {
+  if (!valor) return null;
+  const limpo = valor.trim();
+  if (!limpo) return null;
+  return NUMERO_PURO_RE.test(limpo) ? `${limpo}px` : limpo;
+}
+
 /**
  * Placeholder estrutural animado (Skeleton Loader) para estados de carregamento.
  *
+ * @tag ui-skeleton
+ * @alias ui-esqueleto
+ *
+ * @attr {string} variante - Forma do placeholder: `texto` | `circular` | `retangular` | `card` (sinônimo: `variant`)
+ * @attr {string} largura - Largura CSS ou número em px (sinônimo: `width`)
+ * @attr {string} altura - Altura CSS ou número em px (sinônimo: `height`)
+ * @attr {string} raio - Raio de borda CSS ou número em px (sinônimo: `radius`)
+ * @attr {number} linhas - Quantidade de linhas de texto, limitado a 100 (sinônimos: `lines`, `count`)
+ * @attr {string} animado - Tipo de animação: `shimmer` | `pulso` | `nenhum` (sinônimo: `animated`)
+ * @attr {boolean} inline - Exibe o componente como `inline-block`
+ * @attr {string} aria-label - Quando definido, promove o esqueleto para região de status anunciável
+ *
  * @csspart base - Elemento ou contêiner principal do esqueleto.
  * @csspart midia - Bloco de mídia na variante `card`.
+ * @csspart cabecalho - Cabeçalho na variante `card`.
  * @csspart avatar - Bloco circular na variante `card`.
  * @csspart titulo - Bloco de título na variante `card`.
+ * @csspart corpo - Contêiner de linhas na variante `card`.
  * @csspart linha - Cada linha individual de texto.
+ *
+ * @cssprop --ui-skeleton-fundo - Cor de fundo customizada do esqueleto
+ * @cssprop --ui-skeleton-largura - Largura padrão da variante `circular`
+ * @cssprop --ui-skeleton-altura - Altura padrão da variante `circular`
  */
 export class UISkeleton extends SafeHTMLElement {
   static get observedAttributes() {
@@ -33,7 +87,10 @@ export class UISkeleton extends SafeHTMLElement {
       'count',
       'animado',
       'animated',
+      'inline',
       'aria-label',
+      'aria-hidden',
+      'role',
       ...ATRIBUTOS_DEGRADE
     ];
   }
@@ -47,10 +104,7 @@ export class UISkeleton extends SafeHTMLElement {
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-skeleton-container"></div>
-    `;
+    montarShadowSkeleton(shadow, estilos);
     this.rootElement = shadow.querySelector('.ui-skeleton-container')!;
   }
 
@@ -59,8 +113,13 @@ export class UISkeleton extends SafeHTMLElement {
     this.syncState();
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(name: string, _old: string | null, _value: string | null) {
     if (this._sincronizando) return;
+    if (name === 'aria-hidden') {
+      this._ocultoAuto = false;
+    } else if (name === 'role') {
+      this._papelAuto = false;
+    }
     this.sincronizarAcessibilidade();
     this.syncState();
   }
@@ -71,7 +130,7 @@ export class UISkeleton extends SafeHTMLElement {
    */
   private sincronizarAcessibilidade() {
     this._sincronizando = true;
-    const rotulado = !!this.getAttribute('aria-label');
+    const rotulado = !!this.getAttribute('aria-label')?.trim();
     const ocultoDoConsumidor = this.hasAttribute('aria-hidden') && !this._ocultoAuto;
     if (rotulado) {
       if (this._ocultoAuto) this.removeAttribute('aria-hidden');
@@ -123,40 +182,78 @@ export class UISkeleton extends SafeHTMLElement {
     this.setAttribute('linhas', String(val));
   }
 
+  get largura(): string | null {
+    return this.getAttribute('largura') ?? this.getAttribute('width');
+  }
+
+  set largura(val: string | null) {
+    if (val === null || val === '') this.removeAttribute('largura');
+    else this.setAttribute('largura', val);
+  }
+
+  get altura(): string | null {
+    return this.getAttribute('altura') ?? this.getAttribute('height');
+  }
+
+  set altura(val: string | null) {
+    if (val === null || val === '') this.removeAttribute('altura');
+    else this.setAttribute('altura', val);
+  }
+
+  get raio(): string | null {
+    return this.getAttribute('raio') ?? this.getAttribute('radius');
+  }
+
+  set raio(val: string | null) {
+    if (val === null || val === '') this.removeAttribute('raio');
+    else this.setAttribute('raio', val);
+  }
+
+  get inline(): boolean {
+    return this.hasAttribute('inline');
+  }
+
+  set inline(val: boolean) {
+    if (val) this.setAttribute('inline', '');
+    else this.removeAttribute('inline');
+  }
+
   private syncState() {
     const variante = this.variante;
     const animado = this.animado;
-    const largura = this.getAttribute('largura') || this.getAttribute('width');
-    const altura = this.getAttribute('altura') || this.getAttribute('height');
-    const raio = this.getAttribute('raio') || this.getAttribute('radius');
+    const largura = normalizarMedida(this.getAttribute('largura') || this.getAttribute('width'));
+    const altura = normalizarMedida(this.getAttribute('altura') || this.getAttribute('height'));
+    const raio = normalizarMedida(this.getAttribute('raio') || this.getAttribute('radius'));
     const totalLinhas = this.linhas;
 
-    this.rootElement.innerHTML = '';
-
-    const animClasse = animado === 'pulso' 
-      ? 'ui-skeleton--pulso' 
-      : animado === 'nenhum' 
-        ? 'ui-skeleton--estatico' 
+    const animClasse = animado === 'pulso'
+      ? 'ui-skeleton--pulso'
+      : animado === 'nenhum'
+        ? 'ui-skeleton--estatico'
         : '';
 
     if (variante === 'card') {
       const card = document.createElement('div');
       card.className = 'ui-skeleton ui-skeleton--card';
       card.setAttribute('part', 'base');
+      if (largura) card.style.width = largura;
+      if (altura) card.style.height = altura;
+      if (raio) card.style.borderRadius = raio;
 
       const media = document.createElement('div');
-      media.className = `ui-skeleton ui-skeleton__card-media ${animClasse}`;
+      media.className = `ui-skeleton ui-skeleton__card-media ${animClasse}`.trim();
       media.setAttribute('part', 'midia');
 
       const header = document.createElement('div');
       header.className = 'ui-skeleton__card-header';
+      header.setAttribute('part', 'cabecalho');
 
       const avatar = document.createElement('div');
-      avatar.className = `ui-skeleton ui-skeleton__card-avatar ${animClasse}`;
+      avatar.className = `ui-skeleton ui-skeleton__card-avatar ${animClasse}`.trim();
       avatar.setAttribute('part', 'avatar');
 
       const title = document.createElement('div');
-      title.className = `ui-skeleton ui-skeleton__card-title ${animClasse}`;
+      title.className = `ui-skeleton ui-skeleton__card-title ${animClasse}`.trim();
       title.setAttribute('part', 'titulo');
 
       header.appendChild(avatar);
@@ -164,10 +261,15 @@ export class UISkeleton extends SafeHTMLElement {
 
       const body = document.createElement('div');
       body.className = 'ui-skeleton__linhas';
+      body.setAttribute('part', 'corpo');
 
-      for (let i = 0; i < 2; i++) {
+      const temLinhasExplicito =
+        this.hasAttribute('linhas') || this.hasAttribute('lines') || this.hasAttribute('count');
+      const linhasCard = temLinhasExplicito ? totalLinhas : 2;
+
+      for (let i = 0; i < linhasCard; i++) {
         const linha = document.createElement('div');
-        linha.className = `ui-skeleton ui-skeleton--texto ${animClasse}`;
+        linha.className = `ui-skeleton ui-skeleton--texto ${animClasse}`.trim();
         linha.setAttribute('part', 'linha');
         body.appendChild(linha);
       }
@@ -175,7 +277,7 @@ export class UISkeleton extends SafeHTMLElement {
       card.appendChild(media);
       card.appendChild(header);
       card.appendChild(body);
-      this.rootElement.appendChild(card);
+      this.rootElement.replaceChildren(card);
       aplicarDegradeNoElemento(this, this.rootElement);
       return;
     }
@@ -187,17 +289,17 @@ export class UISkeleton extends SafeHTMLElement {
 
       for (let i = 0; i < totalLinhas; i++) {
         const linha = document.createElement('div');
-        linha.className = `ui-skeleton ui-skeleton--texto ${animClasse}`;
+        linha.className = `ui-skeleton ui-skeleton--texto ${animClasse}`.trim();
         linha.setAttribute('part', 'linha');
-        if (altura) linha.style.height = isNaN(Number(altura)) ? altura : `${altura}px`;
-        if (raio) linha.style.borderRadius = isNaN(Number(raio)) ? raio : `${raio}px`;
+        if (altura) linha.style.height = altura;
+        if (raio) linha.style.borderRadius = raio;
         containerLinhas.appendChild(linha);
       }
 
       if (largura) {
-        containerLinhas.style.width = isNaN(Number(largura)) ? largura : `${largura}px`;
+        containerLinhas.style.width = largura;
       }
-      this.rootElement.appendChild(containerLinhas);
+      this.rootElement.replaceChildren(containerLinhas);
       aplicarDegradeNoElemento(this, this.rootElement);
       return;
     }
@@ -207,11 +309,11 @@ export class UISkeleton extends SafeHTMLElement {
     el.className = `ui-skeleton ui-skeleton--${variante} ${animClasse}`.trim();
     el.setAttribute('part', 'base');
 
-    if (largura) el.style.width = isNaN(Number(largura)) ? largura : `${largura}px`;
-    if (altura) el.style.height = isNaN(Number(altura)) ? altura : `${altura}px`;
-    if (raio) el.style.borderRadius = isNaN(Number(raio)) ? raio : `${raio}px`;
+    if (largura) el.style.width = largura;
+    if (altura) el.style.height = altura;
+    if (raio) el.style.borderRadius = raio;
 
-    this.rootElement.appendChild(el);
+    this.rootElement.replaceChildren(el);
     aplicarDegradeNoElemento(this, this.rootElement);
   }
 }

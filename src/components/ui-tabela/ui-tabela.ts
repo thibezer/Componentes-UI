@@ -522,8 +522,6 @@ export class UITabela extends SafeHTMLElement {
       this._loadingElement = dom.loadingElement;
       this._erroElement = dom.erroElement;
       this._anuncioElement = dom.anuncioElement;
-      const erroAcao = dom.erroElement.querySelector('.ui-tabela__erro-acao');
-      if (erroAcao) this._erroListeners.add(erroAcao, 'click', () => { void this.recarregar(); });
     } else {
       this._containerElement.style.maxHeight = this.getAttribute('max-height') || '';
       if (this._emptyElement) {
@@ -531,6 +529,9 @@ export class UITabela extends SafeHTMLElement {
         if (textSpan) textSpan.textContent = this._textoVazio;
       }
     }
+    // reconexão: o disconnectedCallback limpou a bag, então o botão de erro é religado aqui (idempotente)
+    const erroAcao = this._erroElement?.querySelector('.ui-tabela__erro-acao');
+    if (erroAcao && this._erroListeners.size === 0) this._erroListeners.add(erroAcao, 'click', () => { void this.recarregar(); });
     aplicarDegradeNoElemento(this, this._containerElement);
     this.sincronizarCabecalhoVisivel();
     this.renderHeader();

@@ -5,6 +5,7 @@
 
 :host {
   display: inline-block;
+  contain: style;
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   color: var(--ui-cor-texto, #f1f1f5);
   box-sizing: border-box;
@@ -428,6 +429,23 @@
   --ui-basemap-popover-fundo: var(--ui-gradiente-elevado);
 }
 
+
+/* Acessibilidade: área de toque confortável em dispositivos táteis */
+@media (pointer: coarse) {
+  .ui-basemap-trigger {
+    min-height: 44px;
+  }
+
+  :host([compacto]) .ui-basemap-trigger,
+  .ui-basemap-trigger.compacto {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ui-basemap-item {
+    min-height: 44px;
+  }
+}
 
 /* Acessibilidade: redução de movimento (WCAG 2.3.3) */
 @media (prefers-reduced-motion: reduce) {

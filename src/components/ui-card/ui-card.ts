@@ -9,6 +9,59 @@ import { secaoTemConteudo } from './card-secoes';
 const ELEVACOES = ['plano', 'elevado', 'destaque'] as const;
 const RAIOS = ['nenhum', 'sm', 'md', 'lg', 'xl'] as const;
 
+export type ElevacaoCard = (typeof ELEVACOES)[number];
+export type RaioCard = (typeof RAIOS)[number];
+
+export interface UICardClickDetail {
+  id: string;
+}
+
+const HTML_INTERNO_CARD = `
+  <div class="ui-card" part="base">
+    <div class="ui-card__media" part="midia">
+      <slot name="midia"></slot>
+      <slot name="media"></slot>
+    </div>
+    <div class="ui-card__header" part="cabecalho">
+      <slot name="cabecalho"></slot>
+      <slot name="header"></slot>
+    </div>
+    <div class="ui-card__body" part="corpo">
+      <slot></slot>
+    </div>
+    <div class="ui-card__footer" part="rodape">
+      <slot name="rodape"></slot>
+      <slot name="footer"></slot>
+    </div>
+  </div>
+`;
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+function montarShadowCard(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_CARD;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO_CARD}`;
+}
+
 /**
  * Cartão de conteúdo com mídia, cabeçalho, corpo e rodapé opcionais; pode ser clicável (vira um botão).
  *
@@ -16,6 +69,7 @@ const RAIOS = ['nenhum', 'sm', 'md', 'lg', 'xl'] as const;
  * @attr {'plano'|'elevado'|'destaque'} variante - Estilo adicional (alias `variant`); valores desconhecidos são ignorados.
  * @attr {'nenhum'|'sm'|'md'|'lg'|'xl'} raio - Degrau do raio dos cantos (alias `radius`); sem o atributo vale `--ui-raio-lg`
  *   (ou o do card pai, quando aninhado: raio do pai − folga, ou seja, cantos concêntricos). Valores desconhecidos são ignorados.
+ * @attr {'squarecircle'|'squarecircles'|'squircle'} formato - Ajusta o raio padrão para cantos mais generosos quando `raio` não é definido.
  * @attr {boolean} clicavel - Torna o card um botão focável que emite `ui-clique` (alias `clickable`).
  * @attr {boolean} compacto - Reduz os espaçamentos internos (alias `compact`).
  * @attr {boolean} disabled - Desativa a interação e reduz a opacidade.
@@ -36,7 +90,8 @@ const RAIOS = ['nenhum', 'sm', 'md', 'lg', 'xl'] as const;
  * @csspart cabecalho - A seção de cabeçalho.
  * @csspart corpo - A seção do corpo.
  * @csspart rodape - A seção de rodapé.
- * @fires ui-clique - Card clicável ativado por clique, Enter ou Espaço (`detail.id`); também emitido como `ui-click`.
+ * @fires ui-clique - Card clicável ativado por clique, Enter ou Espaço (`detail.id`).
+ * @fires ui-click - Alias em inglês para `ui-clique` (`detail.id`).
  */
 export class UICard extends SafeHTMLElement {
   static get observedAttributes() {
@@ -59,41 +114,31 @@ export class UICard extends SafeHTMLElement {
   }
 
   private cardElement: HTMLDivElement;
+  private mediaElement: HTMLElement;
+  private headerElement: HTMLElement;
+  private footerElement: HTMLElement;
+  private slots: HTMLSlotElement[];
   private listeners = new ListenerBag();
 
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-card" part="base">
-        <div class="ui-card__media" part="midia">
-          <slot name="midia"></slot>
-          <slot name="media"></slot>
-        </div>
-        <div class="ui-card__header" part="cabecalho">
-          <slot name="cabecalho"></slot>
-          <slot name="header"></slot>
-        </div>
-        <div class="ui-card__body" part="corpo">
-          <slot></slot>
-        </div>
-        <div class="ui-card__footer" part="rodape">
-          <slot name="rodape"></slot>
-          <slot name="footer"></slot>
-        </div>
-      </div>
-    `;
+    montarShadowCard(shadow, estilos);
 
     this.cardElement = shadow.querySelector('.ui-card')!;
+    this.mediaElement = shadow.querySelector('.ui-card__media')!;
+    this.headerElement = shadow.querySelector('.ui-card__header')!;
+    this.footerElement = shadow.querySelector('.ui-card__footer')!;
+    this.slots = Array.from(shadow.querySelectorAll('slot'));
   }
 
   connectedCallback() {
     this.listeners.cleanup();
     this.listeners.add(this.cardElement, 'click', this.handleClick);
     this.listeners.add(this.cardElement, 'keydown', this.handleKeyDown);
-    const slots = this.shadowRoot?.querySelectorAll('slot');
-    slots?.forEach(s => this.listeners.add(s, 'slotchange', this.handleSlotChange));
+    for (const s of this.slots) {
+      this.listeners.add(s, 'slotchange', this.handleSlotChange);
+    }
     this.syncState();
   }
 
@@ -101,7 +146,8 @@ export class UICard extends SafeHTMLElement {
     this.listeners.cleanup();
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(_name: string, old: string | null, value: string | null) {
+    if (old === value) return;
     this.syncState();
   }
 
@@ -113,6 +159,53 @@ export class UICard extends SafeHTMLElement {
   focus(options?: FocusOptions) {
     if (this.clicavel && !this.disabled) this.cardElement.focus(options);
     else super.focus(options);
+  }
+
+  get elevacao(): ElevacaoCard {
+    return escolherOpcao(this.getAttribute('elevacao') || this.getAttribute('elevation'), ELEVACOES, 'plano');
+  }
+
+  set elevacao(val: ElevacaoCard) {
+    this.setAttribute('elevacao', val);
+  }
+
+  get variante(): ElevacaoCard | null {
+    return escolherOpcaoOpcional(this.getAttribute('variante') || this.getAttribute('variant'), ELEVACOES);
+  }
+
+  set variante(val: ElevacaoCard | null | undefined) {
+    if (val) {
+      this.setAttribute('variante', val);
+    } else {
+      this.removeAttribute('variante');
+      this.removeAttribute('variant');
+    }
+  }
+
+  get raio(): RaioCard | null {
+    return escolherOpcaoOpcional(this.getAttribute('raio') || this.getAttribute('radius'), RAIOS);
+  }
+
+  set raio(val: RaioCard | null | undefined) {
+    if (val) {
+      this.setAttribute('raio', val);
+    } else {
+      this.removeAttribute('raio');
+      this.removeAttribute('radius');
+    }
+  }
+
+  get compacto(): boolean {
+    return this.hasAttribute('compacto') || this.hasAttribute('compact');
+  }
+
+  set compacto(val: boolean) {
+    if (val) {
+      this.setAttribute('compacto', '');
+    } else {
+      this.removeAttribute('compacto');
+      this.removeAttribute('compact');
+    }
   }
 
   get clicavel(): boolean {
@@ -143,10 +236,10 @@ export class UICard extends SafeHTMLElement {
   }
 
   private syncState() {
-    const elevacao = escolherOpcao(this.getAttribute('elevacao') || this.getAttribute('elevation'), ELEVACOES, 'plano');
-    const variante = escolherOpcaoOpcional(this.getAttribute('variante') || this.getAttribute('variant'), ELEVACOES);
+    const elevacao = this.elevacao;
+    const variante = this.variante;
     const isClicavel = this.clicavel;
-    const isCompacto = this.hasAttribute('compacto') || this.hasAttribute('compact');
+    const isCompacto = this.compacto;
     const isDisabled = this.disabled;
 
     this.cardElement.className = 'ui-card';
@@ -154,7 +247,7 @@ export class UICard extends SafeHTMLElement {
     if (variante) {
       this.cardElement.classList.add(`ui-card--${variante}`);
     }
-    const raio = escolherOpcaoOpcional(this.getAttribute('raio') || this.getAttribute('radius'), RAIOS);
+    const raio = this.raio;
     if (raio) this.cardElement.classList.add(`ui-card--raio-${raio}`);
 
     if (isClicavel) {
@@ -183,24 +276,11 @@ export class UICard extends SafeHTMLElement {
     }
     aplicarDegradeNoElemento(this, this.cardElement);
 
-    // Ocultar seções de slots se não tiverem elementos atribuídos
-    const headerSlot = this.shadowRoot?.querySelector('.ui-card__header') as HTMLElement | null;
-    const footerSlot = this.shadowRoot?.querySelector('.ui-card__footer') as HTMLElement | null;
-    const mediaSlot = this.shadowRoot?.querySelector('.ui-card__media') as HTMLElement | null;
-
     const hasSlotContent = (slotNames: string[]) => secaoTemConteudo(this.shadowRoot, this, slotNames);
 
-    if (mediaSlot) {
-      mediaSlot.style.display = hasSlotContent(['midia', 'media']) ? 'block' : 'none';
-    }
-
-    if (headerSlot) {
-      headerSlot.style.display = hasSlotContent(['cabecalho', 'header']) ? 'flex' : 'none';
-    }
-
-    if (footerSlot) {
-      footerSlot.style.display = hasSlotContent(['rodape', 'footer']) ? 'flex' : 'none';
-    }
+    this.mediaElement.style.display = hasSlotContent(['midia', 'media']) ? 'block' : 'none';
+    this.headerElement.style.display = hasSlotContent(['cabecalho', 'header']) ? 'flex' : 'none';
+    this.footerElement.style.display = hasSlotContent(['rodape', 'footer']) ? 'flex' : 'none';
   }
 
   private handleClick = (e?: Event) => {

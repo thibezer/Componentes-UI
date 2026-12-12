@@ -317,3 +317,108 @@ describe('<ui-mapa> e <ui-mapa-marcador> - revisão ui-kit-autor', () => {
     expect(aoClicar).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('<ui-mapa-linha> - revisão ui-kit-autor (adversarial)', () => {
+  const PTS = '[[-23.5,-46.6],[-23.6,-46.7]]';
+  async function linha(mapa: UIMapa, atributos: Record<string, string>): Promise<HTMLElement> {
+    const l = document.createElement('ui-mapa-linha');
+    for (const [k, v] of Object.entries(atributos)) l.setAttribute(k, v);
+    mapa.appendChild(l);
+    await esperar(10);
+    return l;
+  }
+  const paths = (mapa: UIMapa) => Array.from(mapa.getMap()!.getContainer().querySelectorAll('path.leaflet-interactive'));
+
+  it('trocar pontos, cor e espessura atualiza o traço; remover pontos esvazia sem lançar', async () => {
+    const mapa = await montarMapa();
+    const l = await linha(mapa, { pontos: PTS, cor: '#ff0000', espessura: '5' });
+    expect(paths(mapa)[0].getAttribute('stroke-width')).toBe('5');
+    l.setAttribute('espessura', '0');
+    expect(paths(mapa)[0].getAttribute('stroke-width')).toBe('3');
+    l.setAttribute('cor', 'url(javascript:alert(1))');
+    expect(paths(mapa)[0].getAttribute('stroke')).toBe('#3388ff');
+    expect(() => l.removeAttribute('pontos')).not.toThrow();
+  });
+
+  it('coordenadas fora de escala e Infinity são descartadas', async () => {
+    const mapa = await montarMapa();
+    const l = await linha(mapa, { pontos: '[[999,0],[1e999,1],[-23.5,-46.6]]' });
+    expect(l.isConnected).toBe(true);
+  });
+
+  it('reconexão rápida não duplica a linha nem vaza', async () => {
+    const mapa = await montarMapa();
+    const l = await linha(mapa, { pontos: PTS });
+    for (let i = 0; i < 5; i++) {
+      l.remove();
+      mapa.appendChild(l);
+    }
+    await esperar(30);
+    expect(paths(mapa).length).toBe(1);
+    l.remove();
+    expect(paths(mapa).length).toBe(0);
+  });
+
+  it('10.000 pontos não travam nem lançam', async () => {
+    const mapa = await montarMapa();
+    const grande = JSON.stringify(Array.from({ length: 10000 }, (_, i) => [-23 - i * 1e-5, -46 - i * 1e-5]));
+    const t = performance.now();
+    await linha(mapa, { pontos: grande });
+    expect(paths(mapa).length).toBe(1);
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+});
+
+describe('<ui-mapa> - revisão ui-kit-autor (2ª rodada)', () => {
+  it('falha ao inicializar não deixa o contêiner preso: reconectar recria o mapa (falhava antes: "Map container is already initialized")', async () => {
+    const base = await montarMapa();
+    const L = (window as unknown as { L: { control: { layers: (...a: unknown[]) => unknown } } }).L;
+    base.remove();
+    const original = L.control.layers;
+    L.control.layers = () => { throw new Error('falha simulada'); };
+    const aoErro = vi.fn();
+    const el = document.createElement('ui-mapa') as UIMapa;
+    el.setAttribute('camadas', 'osm,satelite');
+    el.addEventListener('ui-mapa-erro', aoErro);
+    document.body.appendChild(el);
+    await esperar(60);
+    expect(aoErro).toHaveBeenCalledTimes(1);
+    expect(aoErro.mock.calls[0][0].detail.motivo).toBe('erro-inicializacao');
+    expect(el.getMap()).toBeNull();
+
+    L.control.layers = original;
+    el.remove();
+    document.body.appendChild(el);
+    for (let i = 0; i < 40 && !el.getMap(); i++) await esperar(5);
+    expect(el.getMap()).not.toBeNull();
+  });
+
+  it('trocar camadas com falha do Leaflet não lança e emite ui-mapa-erro (falhava antes: exceção no attributeChangedCallback)', async () => {
+    const mapa = await montarMapa();
+    const L = (window as unknown as { L: { control: { layers: (...a: unknown[]) => unknown } } }).L;
+    const original = L.control.layers;
+    L.control.layers = () => { throw new Error('falha simulada'); };
+    const aoErro = vi.fn();
+    mapa.addEventListener('ui-mapa-erro', aoErro);
+    expect(() => mapa.setAttribute('camadas', 'osm,ruas')).not.toThrow();
+    L.control.layers = original;
+    expect(aoErro).toHaveBeenCalledTimes(1);
+    expect(aoErro.mock.calls[0][0].detail.motivo).toBe('erro-camadas');
+  });
+
+  it('mapa.remove() lançando ao desconectar não propaga (falhava antes)', async () => {
+    const mapa = await montarMapa();
+    vi.spyOn(mapa.getMap()!, 'remove').mockImplementation(() => { throw new Error('boom'); });
+    expect(() => mapa.remove()).not.toThrow();
+    expect(mapa.getMap()).toBeNull();
+  });
+
+  it('centralizar() com zoom aplica a vista uma única vez (falhava antes: 3 setView encadeados)', async () => {
+    const mapa = await montarMapa({ lat: '0', lng: '0', zoom: '5' });
+    const espiao = vi.spyOn(mapa.getMap()!, 'setView');
+    mapa.centralizar(-15.78, -47.93, 12);
+    expect(espiao).toHaveBeenCalledTimes(1);
+    expect(mapa.getAttribute('lat')).toBe('-15.78');
+    expect(mapa.getMap()!.getZoom()).toBe(12);
+  });
+});

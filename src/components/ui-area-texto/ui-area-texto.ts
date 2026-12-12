@@ -48,6 +48,7 @@ const LINHAS_MAX_AUTO = 200;
  * @attr {string} redimensionar - `nenhum` | `vertical` (padrão) | `horizontal` | `ambos`.
  * @attr {boolean} contador - Exibe o contador de caracteres.
  * @attr {boolean} mostrar-validacao - Mostra a mensagem de validação nativa depois que o usuário sai do campo ou que o envio do formulário falha.
+ * @attr {'linha'|'sublinhado'|'underline'} variante - Só a linha inferior, sem preenchimento nem borda lateral.
  *
  * @fires ui-input - A cada edição. `detail: { value }`.
  * @fires ui-change - Ao confirmar a edição (blur). `detail: { value }`.
@@ -61,9 +62,6 @@ const LINHAS_MAX_AUTO = 200;
  * @csspart rodape - Linha de ajuda e contador.
  * @csspart ajuda - Texto de ajuda ou erro.
  * @csspart contador - Contador de caracteres.
- */
-/**
- * @attr {'linha'|'sublinhado'|'underline'} variante - Só a linha inferior, sem preenchimento nem borda lateral.
  */
 export class UIAreaTexto extends CampoTextoBase<HTMLTextAreaElement> {
   static get observedAttributes() {

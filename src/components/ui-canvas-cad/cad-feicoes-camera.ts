@@ -58,6 +58,7 @@ export class CameraFeicoes {
   public zoomParaFeicoes(refs: RefFeicao[]): boolean {
     const fs: Feicao[] = [];
     for (const r of Array.isArray(refs) ? refs : []) {
+      if (r === null || typeof r !== 'object') continue;
       const f = this.p.buscar(r.camadaId, r.id);
       if (f && !f.excluida) {
         this.p.garantirVisivel(f);

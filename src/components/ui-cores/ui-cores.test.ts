@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import './index';
 import { normalizarCor, normalizarOpacidade, normalizarEspessura, coresUnicas } from './cores-utils';
 import { UISeletorCor, abrirSeletorCor, fecharSeletorCor } from './ui-seletor-cor';
@@ -623,5 +623,74 @@ describe('abrirSeletorCor: remoção externa (Regra #2, falhava antes)', () => {
     campo.addEventListener('keydown', () => (recebido = true));
     campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(recebido).toBe(true);
+  });
+});
+
+describe('<ui-seletor-cor>: regressão e robustez (Regra #0)', () => {
+  it('configurar(null/texto) não lança e usa os padrões', () => {
+    const el = document.createElement('ui-seletor-cor') as UISeletorCor;
+    document.body.appendChild(el);
+    expect(() => el.configurar(null)).not.toThrow();
+    expect(() => el.configurar('x' as never)).not.toThrow();
+    expect(el.cor).toBe('#00e08a');
+  });
+
+  it('abrirSeletorCor sem âncora válida não lança; clique fora ainda fecha', () => {
+    const aberto = abrirSeletorCor({ ancora: null as never, cor: '#10b981' });
+    expect(aberto.aberto).toBe(true);
+    pointerdownEm(document.body);
+    expect(aberto.aberto).toBe(false);
+    expect(() => abrirSeletorCor(undefined as never)).not.toThrow();
+  });
+
+  it('callback do consumidor que lança não impede o fechamento nem a limpeza', () => {
+    const ancora = document.createElement('button');
+    document.body.appendChild(ancora);
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const aberto = abrirSeletorCor({
+      ancora,
+      cor: '#10b981',
+      aoAlterar: () => { throw new Error('x'); },
+      aoConfirmar: () => { throw new Error('y'); }
+    });
+    expect(() => seletorNoDom()!.definirCor('#ff0000')).not.toThrow();
+    expect(() => aberto.fechar(true)).not.toThrow();
+    expect(aberto.aberto).toBe(false);
+    erro.mockRestore();
+  });
+
+  it('Cancelar restaura também o estado MISTO inicial', () => {
+    const el = document.createElement('ui-seletor-cor') as UISeletorCor;
+    document.body.appendChild(el);
+    el.configurar({ cor: '#112233', misto: true });
+    el.definirCor('#ff0000');
+    expect(sr(el).querySelector('.previa-rotulo-nova')!.textContent).toBe('NOVA');
+    el.cancelar();
+    expect(sr(el).querySelector('.previa-rotulo-nova')!.textContent).toBe('MISTO (?)');
+  });
+
+  it('abas: tabindex móvel e setas alternam Preenchimento/Traço com o foco', () => {
+    const el = document.createElement('ui-seletor-cor') as UISeletorCor;
+    document.body.appendChild(el);
+    el.configurar({ preenchimento: '#112233', traco: '#445566' });
+    const aba = (a: string) => sr(el).querySelector<HTMLElement>(`[data-alvo="${a}"]`)!;
+    expect(aba('preenchimento').tabIndex).toBe(0);
+    expect(aba('traco').tabIndex).toBe(-1);
+    aba('preenchimento').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(el.alvo).toBe('traco');
+    expect(aba('traco').tabIndex).toBe(0);
+    aba('traco').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    expect(el.alvo).toBe('preenchimento');
+  });
+
+  it('reconectar o elemento não duplica ouvintes (um clique, um evento)', () => {
+    const el = document.createElement('ui-seletor-cor') as UISeletorCor;
+    document.body.appendChild(el);
+    el.remove();
+    document.body.appendChild(el);
+    let n = 0;
+    el.addEventListener('ui-cor-confirmar', () => n++);
+    sr(el).querySelector<HTMLElement>('[data-acao="concluir"]')!.click();
+    expect(n).toBe(1);
   });
 });

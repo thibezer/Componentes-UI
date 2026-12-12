@@ -173,3 +173,90 @@ describe('ui-seletor-mapa-base: revisão 2.30 (catálogo, posição, miniaturas)
     expect(el.mapasBase.find((m) => m.id === 'osm')!.tileUrl).toMatch(/^https:\/\/\{s\}\.tile\.openstreetmap\.org\//);
   });
 });
+
+describe('ui-seletor-mapa-base: revisão ui-kit-autor (segurança, acessibilidade, ciclo de vida)', () => {
+  it('higieniza SVG de item.icone contra XSS (remove script e onclick)', () => {
+    const el = document.createElement('ui-seletor-mapa-base') as UISeletorMapaBase;
+    el.definirMapasBase([
+      {
+        id: 'cad',
+        nome: 'CAD',
+        icone: '<svg viewBox="0 0 24 24" onclick="alert(1)"><circle cx="12" cy="12" r="5"></circle><script>alert(2)</script></svg>'
+      }
+    ]);
+    el.mapaBaseAtivo = 'cad';
+    document.body.appendChild(el);
+    el.abrir();
+
+    const thumbSvg = sr(el).querySelector('#thumb-container svg');
+    expect(thumbSvg).not.toBeNull();
+    expect(thumbSvg!.getAttribute('onclick')).toBeNull();
+    expect(thumbSvg!.querySelector('script')).toBeNull();
+    expect(thumbSvg!.querySelector('circle')).not.toBeNull();
+
+    const itemSvg = sr(el).querySelector('.ui-basemap-item-preview-none svg');
+    expect(itemSvg?.querySelector('script')).toBeNull();
+    expect(itemSvg?.querySelector('circle')).not.toBeNull();
+  });
+
+  it('ignora entradas hostis em definirMapasBase, selecionar e mapaBaseAtivo', () => {
+    const el = criar();
+    el.definirMapasBase(null as any);
+    expect(el.mapasBase.length).toBe(3);
+
+    el.definirMapasBase([
+      null as any,
+      { id: '', nome: 'Inválido' },
+      { id: 'valido', nome: '' }
+    ]);
+    expect(el.mapasBase.map((m) => m.id)).toEqual(['valido']);
+    expect(el.mapasBase[0].nome).toBe('valido');
+
+    el.selecionar(null as any);
+    el.mapaBaseAtivo = null as any;
+    expect(el.hasAttribute('mapa-base-ativo')).toBe(false);
+  });
+
+  it('reconectar no DOM não duplica listeners', () => {
+    const el = criar();
+    document.body.removeChild(el);
+    document.body.appendChild(el);
+    const gatilho = sr(el).getElementById('basemap-trigger') as HTMLButtonElement;
+    gatilho.click();
+    expect(el.aberto).toBe(true);
+    gatilho.click();
+    expect(el.aberto).toBe(false);
+  });
+
+  it('expõe listbox semântico, roving tabindex, parts e abertura por ArrowDown no gatilho', () => {
+    const el = criar();
+    const gatilho = sr(el).getElementById('basemap-trigger') as HTMLButtonElement;
+    const lista = sr(el).getElementById('basemap-list')!;
+    expect(lista.getAttribute('role')).toBe('listbox');
+    expect(gatilho.getAttribute('aria-controls')).toBe('basemap-list');
+
+    const itens = Array.from(sr(el).querySelectorAll<HTMLElement>('.ui-basemap-item'));
+    expect(itens.map((i) => i.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
+    expect(itens[1].getAttribute('part')).toContain('item-ativo');
+    expect(itens[0].getAttribute('part')).toBe('item');
+
+    gatilho.focus();
+    gatilho.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(el.aberto).toBe(true);
+    const itensAbertos = Array.from(sr(el).querySelectorAll<HTMLElement>('.ui-basemap-item'));
+    expect(sr(el).activeElement).toBe(itensAbertos[1]);
+  });
+
+  it('respeita compacto e desabilitado definidos antes de conectar ao DOM', () => {
+    const el = document.createElement('ui-seletor-mapa-base') as UISeletorMapaBase;
+    el.setAttribute('compacto', '');
+    el.setAttribute('desabilitado', '');
+    el.setAttribute('aberto', '');
+    document.body.appendChild(el);
+
+    const gatilho = sr(el).getElementById('basemap-trigger') as HTMLButtonElement;
+    expect(gatilho.disabled).toBe(true);
+    expect(gatilho.classList.contains('compacto')).toBe(true);
+    expect(el.aberto).toBe(false);
+  });
+});

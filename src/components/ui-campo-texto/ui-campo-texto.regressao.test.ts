@@ -97,3 +97,23 @@ describe('entradas hostis de texto', () => {
     expect(el.shadowRoot!.querySelector('img, script, b')).toBeNull();
   });
 });
+
+describe('controle que rejeita valor por código (tipo="file")', () => {
+  it('value no atributo, na propriedade, no reset e na restauração não lançam', () => {
+    const el = montar({ tipo: 'file' });
+    expect(() => el.setAttribute('value', 'x.txt')).not.toThrow();
+    expect(() => {
+      el.value = 'y.txt';
+    }).not.toThrow();
+    expect(() => el.formResetCallback()).not.toThrow();
+    expect(() => el.formStateRestoreCallback('z.txt', 'restore')).not.toThrow();
+  });
+
+  it('trocar para file com value inicial e reconectar não lança', () => {
+    const el = montar({ tipo: 'file', value: 'a.txt' });
+    expect(() => {
+      el.remove();
+      document.body.appendChild(el);
+    }).not.toThrow();
+  });
+});

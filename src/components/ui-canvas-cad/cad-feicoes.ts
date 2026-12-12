@@ -6,6 +6,12 @@ import { CursoresRemotos, type UsuarioRemoto } from '../../gerencigeo-canvas/fea
 import { LayerRendererFactory } from '../../gerencigeo-canvas/layer_renderer_factory';
 import type { IRenderizadorFeicoes } from '../../gerencigeo-canvas/renderers/renderizador_feicoes_tipos';
 import { SelecaoFeicoes, type RefFeicao } from '../../gerencigeo-canvas/feature_selecao';
+
+/** Refs vindas de fora: só objetos com `camadaId` e `id` em texto; o resto (null, números, objetos incompletos) é descartado. */
+export function refsValidas(refs: unknown): RefFeicao[] {
+  if (!Array.isArray(refs)) return [];
+  return refs.filter((r): r is RefFeicao => r !== null && typeof r === 'object' && typeof (r as RefFeicao).camadaId === 'string' && typeof (r as RefFeicao).id === 'string');
+}
 import type { CaixaPx, ModoCaixa } from '../../gerencigeo-canvas/feature_caixa';
 import { FeicaoPopup, coordenadaDeReferencia, type AcaoFeicao, type MargensPopup } from '../../gerencigeo-canvas/feature_popup';
 import L from 'leaflet';
@@ -397,7 +403,7 @@ export class GerenciadorFeicoes {
   // ---- seleção ----
 
   public selecionarFeicoes(refs: RefFeicao[], aditivo = false): void {
-    this.selecao.selecionar(Array.isArray(refs) ? refs : [], aditivo);
+    this.selecao.selecionar(refsValidas(refs), aditivo);
   }
 
   public alternarSelecaoFeicao(ref: RefFeicao): void {
@@ -496,6 +502,7 @@ export class GerenciadorFeicoes {
    * (A caixa de seleção, `caixaSelecao`, é aplicada pelo componente.)
    */
   public definirVisuais(v: VisuaisCad): void {
+    if (v === null || typeof v !== 'object') return;
     this.visuais = { ...this.visuais, ...v };
     if ('alcaEscala' in v) this.alcaEscala.redesenhar();
     if ('cursoresRemotos' in v) this.cursores.redesenhar();
@@ -600,7 +607,7 @@ export class GerenciadorFeicoes {
   }
 
   public zoomParaFeicoes(refs: RefFeicao[]): boolean {
-    return this.camera.zoomParaFeicoes(refs);
+    return this.camera.zoomParaFeicoes(refsValidas(refs));
   }
 
   /** Enquadra todas as feições das camadas de feições visíveis (que aparecem pela regra de versões). */
@@ -668,6 +675,7 @@ export class GerenciadorFeicoes {
   }
 
   public definirTiposSnap(tipos: Partial<TiposSnapAtivos>): void {
+    if (tipos === null || typeof tipos !== 'object') return;
     this.snap.definirTipos(tipos);
   }
 

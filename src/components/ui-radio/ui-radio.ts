@@ -7,6 +7,78 @@ import { gerarIdUnico, cliqueVeioDeRotuloExterno } from '../../core/acessibilida
 import { sincronizarRotuloControle } from '../../core/rotulo-controle';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
 
+const HTML_INTERNO_RADIO = `
+  <div class="ui-radio" part="base" tabindex="0" role="radio" aria-checked="false">
+    <span class="ui-radio__circle" part="controle">
+      <span class="ui-radio__dot" part="indicador"></span>
+    </span>
+    <span class="ui-radio__label" part="rotulo" style="display: none;"></span>
+  </div>
+`;
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+function montarShadowRadio(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_RADIO;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO_RADIO}`;
+}
+
+/**
+ * Botão de seleção exclusiva em grupo associado a formulário (W3C FACE).
+ *
+ * @tag ui-radio
+ *
+ * @attr {boolean} marcado - Define o estado marcado do radio.
+ * @attr {boolean} checked - Alias HTML para `marcado`.
+ * @attr {string} name - Nome do grupo de exclusão mútua e campo no formulário.
+ * @attr {string} nome - Alias HTML para `name`.
+ * @attr {boolean} disabled - Desabilita interação, navegação, validação e envio em formulários.
+ * @attr {string} value - Valor enviado no `FormData` quando marcado (padrão `'on'`).
+ * @attr {string} label - Texto do rótulo exibido ao lado do círculo.
+ * @attr {string} posicao-label - Posição do rótulo (`'direita'` padrão ou `'esquerda'`).
+ * @attr {boolean} obrigatorio - Torna a seleção de ao menos um item do grupo obrigatória.
+ * @attr {boolean} required - Alias HTML para `obrigatorio`.
+ * @attr {string} mensagem-validacao - Mensagem personalizada exibida quando `obrigatorio` não é atendido.
+ *
+ * @prop {boolean} marcado - Estado marcado.
+ * @prop {boolean} checked - Alias para `marcado`.
+ * @prop {string} name - Nome do grupo/campo.
+ * @prop {string} value - Valor do controle.
+ * @prop {boolean} disabled - Estado desabilitado.
+ *
+ * @event ui-change - Disparado ao selecionar o radio (`{ marcado, name, value }`).
+ * @event change - Evento nativo disparado em conjunto com `ui-change`.
+ *
+ * @csspart base - Contêiner interativo principal (`role="radio"`).
+ * @csspart controle - Círculo visual externo do radio.
+ * @csspart indicador - Ponto interno exibido quando marcado.
+ * @csspart rotulo - Elemento de texto do rótulo interno.
+ *
+ * @cssprop --ui-radio-fundo - Fundo do círculo quando desmarcado.
+ * @cssprop --ui-radio-ativo-fundo - Fundo do ponto interno quando marcado.
+ * @cssprop --ui-cor-primaria - Cor de destaque no foco e estado ativo.
+ * @cssprop --ui-cor-borda - Cor da borda do círculo desmarcado.
+ * @cssprop --ui-cor-texto - Cor do texto do rótulo.
+ */
 export class UIRadio extends FormAssociatedElement {
   static get observedAttributes() {
     return [
@@ -29,19 +101,12 @@ export class UIRadio extends FormAssociatedElement {
   private labelElement: HTMLSpanElement;
   private listeners = new ListenerBag();
   private _defaultChecked: boolean = false;
+  private _estadoInicialCapturado: boolean = false;
 
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-radio" part="base" tabindex="0" role="radio" aria-checked="false">
-        <span class="ui-radio__circle" part="controle">
-          <span class="ui-radio__dot" part="indicador"></span>
-        </span>
-        <span class="ui-radio__label" part="rotulo" style="display: none;"></span>
-      </div>
-    `;
+    montarShadowRadio(shadow, estilos);
 
     this.containerElement = shadow.querySelector('.ui-radio')!;
     this.labelElement = shadow.querySelector('.ui-radio__label')!;
@@ -56,7 +121,10 @@ export class UIRadio extends FormAssociatedElement {
     this.listeners.add(this.containerElement, 'focus', this.handleFocus);
     this.listeners.add(this.containerElement, 'blur', this.handleBlur);
     this.listeners.add(this, 'click', this.handleHostClick);
-    this._defaultChecked = this.hasAttribute('marcado') || this.hasAttribute('checked');
+    if (!this._estadoInicialCapturado) {
+      this._defaultChecked = this.hasAttribute('marcado') || this.hasAttribute('checked');
+      this._estadoInicialCapturado = true;
+    }
     RadioGrupoRegistry.registrar(this);
     this.syncState();
     // quem já estava no grupo precisa reavaliar o tabindex (roving)
@@ -70,7 +138,10 @@ export class UIRadio extends FormAssociatedElement {
     RadioGrupoRegistry.atualizarGrupo(restantes);
   }
 
-  attributeChangedCallback(nome: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(nome: string, _old: string | null, value: string | null) {
+    if (nome === 'disabled' && value === null && !this.closest('fieldset[disabled]')) {
+      this._formDisabled = false;
+    }
     // mudar o nome depois de conectado move o radio de grupo (setAttribute não passa pelo setter `name`)
     if ((nome === 'name' || nome === 'nome') && this.isConnected) {
       const antigos = RadioGrupoRegistry.obterRadiosDoGrupo(this).filter((r) => r !== this);
@@ -93,6 +164,28 @@ export class UIRadio extends FormAssociatedElement {
       this.removeAttribute('marcado');
       this.removeAttribute('checked');
     }
+    this.syncState();
+  }
+
+  get checked(): boolean {
+    return this.marcado;
+  }
+
+  set checked(val: boolean) {
+    this.marcado = val;
+  }
+
+  get value(): string {
+    return this.getAttribute('value') || 'on';
+  }
+
+  set value(val: string) {
+    if (val === null || val === undefined) {
+      this.removeAttribute('value');
+    } else {
+      this.setAttribute('value', String(val));
+    }
+    this.syncState();
   }
 
   get name(): string {
@@ -101,7 +194,12 @@ export class UIRadio extends FormAssociatedElement {
 
   set name(val: string) {
     // o attributeChangedCallback re-registra no novo grupo
-    this.setAttribute('name', val);
+    if (val === null || val === undefined || val === '') {
+      this.removeAttribute('name');
+      this.removeAttribute('nome');
+    } else {
+      this.setAttribute('name', String(val));
+    }
   }
 
   get disabled(): boolean {
@@ -113,6 +211,9 @@ export class UIRadio extends FormAssociatedElement {
       this.setAttribute('disabled', '');
     } else {
       this.removeAttribute('disabled');
+      if (!this.closest('fieldset[disabled]')) {
+        this._formDisabled = false;
+      }
     }
     this.syncState();
   }
@@ -274,11 +375,13 @@ export class UIRadio extends FormAssociatedElement {
 
   private handleClick = (e: MouseEvent) => {
     e.preventDefault();
+    if (this.disabled) return;
     this.selecionar();
     this.containerElement.focus();
   };
 
   private handleHostClick = (e: MouseEvent) => {
+    if (this.disabled) return;
     // Clique em <label> externo associado ao host: seleciona como um radio nativo
     if (cliqueVeioDeRotuloExterno(this, e)) {
       this.selecionar();

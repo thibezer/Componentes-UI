@@ -130,6 +130,7 @@ export class TabelaOrquestradorDados {
       if (v == null) return false;
       // objetos (exceto datas) não têm texto próprio: "[object Object]" casaria buscas como "obj"
       if (typeof v === 'object' && !(v instanceof Date)) return false;
+      if (v instanceof Date && Number.isNaN(v.getTime())) return false; // Date inválida: toISOString lançaria RangeError
       const texto = v instanceof Date ? `${v.toISOString()} ${formatadorDataBr.format(v)}` : String(v);
       return normalizarTexto(texto).includes(termo);
     });
@@ -141,7 +142,7 @@ export class TabelaOrquestradorDados {
   }
 
   public filtrar(termo: string): void {
-    this.ultimoFiltro = normalizarTexto((termo || '').trim());
+    this.ultimoFiltro = normalizarTexto(typeof termo === 'string' ? termo.trim() : (termo == null || typeof termo === 'object' ? '' : String(termo).trim()));
     this.aplicarOrdenacao();
   }
 }

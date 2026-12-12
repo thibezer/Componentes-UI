@@ -61,7 +61,11 @@ export class RenderizadorPrancha {
   }
 
   private ctx(papel: PapelCanvas, canvas: HTMLCanvasElement): ContextoPrancha2D | null {
-    if (!this.contextos.has(papel)) this.contextos.set(papel, this.fabrica()(canvas, papel));
+    if (!this.contextos.has(papel)) {
+      let ctx: ReturnType<FabricaContextoPrancha> = null;
+      try { ctx = this.fabrica()(canvas, papel); } catch { ctx = null; } // fábrica do app que lança: sem contexto, não pinta (Regra #0)
+      this.contextos.set(papel, ctx);
+    }
     return this.contextos.get(papel) ?? null;
   }
 

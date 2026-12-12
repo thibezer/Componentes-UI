@@ -6,6 +6,7 @@
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { ListenerBag } from '../../core/listener-bag';
+import { alternarPart } from '../../core/parts';
 import estilos from './ui-seletor-mapa-base.css?inline';
 import {
   MapaBaseItem,
@@ -18,9 +19,17 @@ import {
   lerCentroMiniatura,
   textoContagem,
   tileDoPonto,
-  urlMiniatura,
   type TileXYZ
 } from './seletor-mapa-base-util';
+import {
+  ICONE_CAD,
+  ICONE_CHEVRON,
+  ICONE_GLOBO,
+  construirItemLista,
+  construirMiniaturaGatilho,
+  criarIconeFallback,
+  normalizarMapasBase
+} from './seletor-mapa-base-render';
 
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 
@@ -68,44 +77,73 @@ export const MAPAS_BASE_PADRAO: MapaBaseItem[] = [
   }
 ];
 
-const ICONE_GLOBO = `
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="12" cy="12" r="10"></circle>
-  <line x1="2" y1="12" x2="22" y2="12"></line>
-  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-</svg>
+const HTML_INTERNO = `
+  <div class="ui-basemap-wrapper" id="basemap-wrapper">
+    <button class="ui-basemap-trigger" id="basemap-trigger" part="base" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="basemap-list" title="Alternar Mapa Base">
+      <span class="ui-basemap-thumb-container" id="thumb-container" part="miniatura"></span>
+      <span class="ui-basemap-label" id="basemap-label" part="rotulo">Esri Satélite</span>
+      <span class="ui-basemap-chevron">${ICONE_CHEVRON}</span>
+    </button>
+
+    <div class="ui-basemap-popover" id="basemap-popover" part="lista">
+      <div class="ui-basemap-popover-header" part="cabecalho">
+        <span class="ui-basemap-popover-titulo">Mapa Base</span>
+        <span class="ui-basemap-popover-badge" id="popover-count"></span>
+      </div>
+      <div class="ui-basemap-list" id="basemap-list" role="listbox" aria-label="Selecione o Mapa Base"></div>
+    </div>
+  </div>
 `;
 
-const ICONE_CHEVRON = `
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-  <polyline points="6 9 12 15 18 9"></polyline>
-</svg>
-`;
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
 
-const ICONE_CHECK = `
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-  <polyline points="20 6 9 17 4 12"></polyline>
-</svg>
-`;
+function montarShadowSeletor(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
 
-const ICONE_CAD = `
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-  <line x1="3" y1="9" x2="21" y2="9"></line>
-  <line x1="3" y1="15" x2="21" y2="15"></line>
-  <line x1="9" y1="3" x2="9" y2="21"></line>
-  <line x1="15" y1="3" x2="15" y2="21"></line>
-</svg>
-`;
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO}`;
+}
 
 /**
  * Seletor discreto/flutuante para alternar mapas base.
  *
- * @csspart base - Botão gatilho que exibe o mapa base ativo.
- * @csspart lista - Popover com as opções de mapas base disponíveis.
+ * @tag ui-seletor-mapa-base
+ * @alias ui-mapa-base
  *
- * @attr posicao - `auto` (padrão de `inline`: abre para baixo se couber, senão para cima), `bottom-left`, `bottom-right`, `top-left`, `top-right`.
- * @attr centro-miniatura - `"lat,lng[,zoom]"`: ponto cujo tile real vira a miniatura dos itens com `tileUrl` (padrão `0,0,2`).
+ * @csspart base - Botão gatilho que exibe o mapa base ativo.
+ * @csspart miniatura - Contêiner da miniatura/ícone no gatilho.
+ * @csspart rotulo - Texto do nome do mapa base ativo no gatilho.
+ * @csspart lista - Popover com as opções de mapas base disponíveis.
+ * @csspart cabecalho - Cabeçalho do popover com título e contador.
+ * @csspart item - Cada opção de mapa base na lista.
+ * @csspart item-ativo - Estado ativo exposto na opção selecionada.
+ *
+ * @attr {string} mapa-base-ativo - ID do mapa base ativo (sinônimo: `valor`).
+ * @attr {string} posicao - `auto` | `inline` | `bottom-left` | `bottom-right` | `top-left` | `top-right`.
+ * @attr {boolean} aberto - Controla a abertura do popover.
+ * @attr {boolean} compacto - Exibe apenas o ícone circular no gatilho.
+ * @attr {boolean} desabilitado - Desabilita o seletor e fecha o popover.
+ * @attr {string} centro-miniatura - `"lat,lng[,zoom]"`: ponto cujo tile real vira a miniatura dos itens com `tileUrl` (padrão `0,0,2`).
+ *
+ * @fires ui-mapa-base-alterado - Emitido ao selecionar um novo mapa base (`detail: { mapaBaseId, item }`).
+ * @fires change - Emitido em conjunto com `ui-mapa-base-alterado` (`detail: { value }`).
  */
 export class UISeletorMapaBase extends SafeHTMLElement {
   static get observedAttributes() {
@@ -139,24 +177,7 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   constructor() {
     super();
     this.shadow = this.attachShadow({ mode: 'open' });
-    this.shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-basemap-wrapper" id="basemap-wrapper">
-        <button class="ui-basemap-trigger" id="basemap-trigger" part="base" type="button" aria-haspopup="listbox" aria-expanded="false" title="Alternar Mapa Base">
-          <span class="ui-basemap-thumb-container" id="thumb-container"></span>
-          <span class="ui-basemap-label" id="basemap-label">Esri Satélite</span>
-          <span class="ui-basemap-chevron">${ICONE_CHEVRON}</span>
-        </button>
-
-        <div class="ui-basemap-popover" id="basemap-popover" part="lista" role="listbox" aria-label="Selecione o Mapa Base">
-          <div class="ui-basemap-popover-header">
-            <span class="ui-basemap-popover-titulo">Mapa Base</span>
-            <span class="ui-basemap-popover-badge" id="popover-count"></span>
-          </div>
-          <div class="ui-basemap-list" id="basemap-list"></div>
-        </div>
-      </div>
-    `;
+    montarShadowSeletor(this.shadow, estilos);
 
     this.wrapperEl = this.shadow.getElementById('basemap-wrapper') as HTMLDivElement;
     this.triggerBtn = this.shadow.getElementById('basemap-trigger') as HTMLButtonElement;
@@ -170,9 +191,16 @@ export class UISeletorMapaBase extends SafeHTMLElement {
     this.tileMiniatura = this.calcularTileMiniatura();
     aplicarDegradeNoElemento(this, this.triggerBtn);
     aplicarDegradeNoElemento(this, this.popoverEl);
+    this.triggerBtn.disabled = this.desabilitado;
+    this.triggerBtn.classList.toggle('compacto', this.compacto);
     this.atualizarPosicaoClasses();
     this.renderizarOpcoes();
     this.atualizarGatilho();
+    if (this.desabilitado && this.aberto) {
+      this.fechar();
+    } else if (this.aberto && !this.desabilitado) {
+      this.aplicarEstadoAberto(true);
+    }
     this.conectarEventos();
   }
 
@@ -196,7 +224,7 @@ export class UISeletorMapaBase extends SafeHTMLElement {
       this.atualizarPosicaoClasses();
     } else if (name === 'aberto') {
       const estaAberto = newVal !== null && newVal !== 'false';
-      this.aplicarEstadoAberto(estaAberto);
+      this.aplicarEstadoAberto(estaAberto && !this.desabilitado);
     } else if (name === 'compacto') {
       this.triggerBtn.classList.toggle('compacto', newVal !== null && newVal !== 'false');
     } else if (name === 'centro-miniatura') {
@@ -220,6 +248,11 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   }
 
   public set mapaBaseAtivo(id: string) {
+    if (typeof id !== 'string' || !id.trim()) {
+      this.removeAttribute('mapa-base-ativo');
+      this.removeAttribute('valor');
+      return;
+    }
     this.setAttribute('mapa-base-ativo', id);
     this.setAttribute('valor', id);
   }
@@ -237,6 +270,10 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   }
 
   public set posicao(pos: PosicaoSeletorMapaBase) {
+    if (typeof pos !== 'string' || !pos.trim()) {
+      this.removeAttribute('posicao');
+      return;
+    }
     this.setAttribute('posicao', pos);
   }
 
@@ -278,11 +315,10 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   }
 
   public definirMapasBase(novosMapas: MapaBaseItem[]): void {
-    if (Array.isArray(novosMapas)) {
-      this._mapasBase = [...novosMapas];
-      this.renderizarOpcoesSeVisivel();
-      this.atualizarGatilho();
-    }
+    if (!Array.isArray(novosMapas)) return;
+    this._mapasBase = normalizarMapasBase(novosMapas);
+    this.renderizarOpcoesSeVisivel();
+    this.atualizarGatilho();
   }
 
   // --- Ações Públicas ---
@@ -302,11 +338,15 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   }
 
   public selecionar(mapaBaseId: string): void {
-    if (!mapaBaseId || this.mapaBaseAtivo === mapaBaseId) {
+    if (typeof mapaBaseId !== 'string' || !mapaBaseId) {
       this.fechar();
       return;
     }
-    const item = this._mapasBase.find(m => m.id === mapaBaseId);
+    if (this.mapaBaseAtivo === mapaBaseId) {
+      this.fechar();
+      return;
+    }
+    const item = this._mapasBase.find((m) => m.id === mapaBaseId);
     if (!item) return; // id fora da lista: não vira mapa ativo nem dispara evento
     this.mapaBaseAtivo = mapaBaseId;
 
@@ -392,23 +432,17 @@ export class UISeletorMapaBase extends SafeHTMLElement {
   private atualizarGatilho(): void {
     const idAtual = this.mapaBaseAtivo;
     // id fora da lista: o gatilho fica genérico (nunca mostra outro mapa como se fosse o ativo)
-    const ativo = this._mapasBase.find(m => m.id === idAtual);
+    const ativo = this._mapasBase.find((m) => m.id === idAtual);
 
     if (ativo) {
       this.labelEl.textContent = ativo.nome;
       this.triggerBtn.title = ativo.descricao ? `Mapa Base: ${ativo.nome} (${ativo.descricao})` : `Mapa Base: ${ativo.nome}`;
-
-      const miniatura = urlMiniatura(ativo, this.tileMiniatura);
-      if (miniatura) {
-        this.thumbEl.innerHTML = `<img class="ui-basemap-thumb-mini" src="${escapeHtml(miniatura)}" alt="" referrerpolicy="no-referrer" decoding="async" />`;
-      } else {
-        this.thumbEl.innerHTML = `<span class="ui-basemap-thumb-mini fallback">${ICONE_CAD}</span>`;
-      }
     } else {
       this.labelEl.textContent = 'Mapa Base';
       this.triggerBtn.title = 'Alternar Mapa Base';
-      this.thumbEl.innerHTML = `<span class="ui-basemap-thumb-mini fallback">${ICONE_GLOBO}</span>`;
     }
+
+    this.thumbEl.replaceChildren(construirMiniaturaGatilho(ativo, this.tileMiniatura));
   }
 
   private renderizarOpcoes(): void {
@@ -418,32 +452,22 @@ export class UISeletorMapaBase extends SafeHTMLElement {
     }
 
     const idAtivo = this.mapaBaseAtivo;
+    const indiceAtivo = this._mapasBase.findIndex((item) => item.id === idAtivo);
+    const indiceTab = indiceAtivo >= 0 ? indiceAtivo : 0;
 
-    this.listEl.innerHTML = this._mapasBase.map((item) => {
-      const isAtivo = item.id === idAtivo;
-      const miniatura = this.miniaturasLiberadas ? urlMiniatura(item, this.tileMiniatura) : null;
-      const reservado = !this.miniaturasLiberadas && !!(item.thumbnailUrl || item.tileUrl);
-      const previewHtml = reservado
-        ? `<span class="ui-basemap-item-preview pendente" aria-hidden="true"></span>`
-        : miniatura
-        ? `<img class="ui-basemap-item-preview" src="${escapeHtml(miniatura)}" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async" />`
-        : `<div class="ui-basemap-item-preview-none">${ICONE_CAD}</div>`;
-
-      return `
-        <div class="ui-basemap-item ${isAtivo ? 'active' : ''}" 
-             data-id="${escapeHtml(item.id)}" 
-             role="option" 
-             aria-selected="${isAtivo}"
-             tabindex="0">
-          ${previewHtml}
-          <div class="ui-basemap-item-info">
-            <span class="ui-basemap-item-nome">${escapeHtml(item.nome)}</span>
-            ${item.descricao ? `<span class="ui-basemap-item-desc">${escapeHtml(item.descricao)}</span>` : ''}
-          </div>
-          <span class="ui-basemap-item-check">${ICONE_CHECK}</span>
-        </div>
-      `;
-    }).join('');
+    const fragment = document.createDocumentFragment();
+    this._mapasBase.forEach((item, idx) => {
+      fragment.appendChild(
+        construirItemLista(
+          item,
+          item.id === idAtivo,
+          idx === indiceTab ? 0 : -1,
+          this.miniaturasLiberadas,
+          this.tileMiniatura
+        )
+      );
+    });
+    this.listEl.replaceChildren(fragment);
   }
 
   private focarItem(destino: 'ativo' | 'proximo' | 'anterior' | 'primeiro' | 'ultimo'): void {
@@ -458,27 +482,43 @@ export class UISeletorMapaBase extends SafeHTMLElement {
       case 'primeiro': alvo = 0; break;
       default: alvo = itens.length - 1;
     }
+    itens.forEach((item, idx) => item.setAttribute('tabindex', idx === alvo ? '0' : '-1'));
     itens[alvo].focus();
   }
 
   private atualizarSelecaoVisual(): void {
     const idAtivo = this.mapaBaseAtivo;
-    const items = this.listEl.querySelectorAll('.ui-basemap-item');
-    items.forEach((item) => {
+    const items = Array.from(this.listEl.querySelectorAll<HTMLElement>('.ui-basemap-item'));
+    const temAtivo = items.some((item) => item.getAttribute('data-id') === idAtivo);
+    items.forEach((item, idx) => {
       const id = item.getAttribute('data-id');
       const isAtivo = id === idAtivo;
       item.classList.toggle('active', isAtivo);
       item.setAttribute('aria-selected', String(isAtivo));
+      item.setAttribute('tabindex', isAtivo || (!temAtivo && idx === 0) ? '0' : '-1');
+      alternarPart(item, 'item-ativo', isAtivo);
     });
   }
 
   private conectarEventos(): void {
+    this.listeners.cleanup();
+
     // 1. Clique no botão de gatilho
     this.listeners.add(this.triggerBtn, 'click', (e: MouseEvent) => {
       e.stopPropagation();
       this.alternar();
       // Aberto pelo teclado (Enter/Espaço geram click sem posição): o foco entra na lista, no mapa ativo
       if (this.aberto && e.detail === 0) this.focarItem('ativo');
+    });
+
+    // 1b. Setas no gatilho fechado abrem a lista e focam o item ativo
+    this.listeners.add(this.triggerBtn, 'keydown', (e: KeyboardEvent) => {
+      if (this.desabilitado) return;
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !this.aberto) {
+        e.preventDefault();
+        this.abrir();
+        this.focarItem('ativo');
+      }
     });
 
     // 2. Clique em um item do mapa base
@@ -531,32 +571,25 @@ export class UISeletorMapaBase extends SafeHTMLElement {
     this.listeners.add(this.shadow, 'error', (e: Event) => {
       const img = e.target as HTMLElement | null;
       if (!img || img.tagName !== 'IMG') return;
-      const fallback = document.createElement('span');
       const mini = img.classList.contains('ui-basemap-thumb-mini');
-      fallback.className = mini ? 'ui-basemap-thumb-mini fallback' : 'ui-basemap-item-preview-none';
-      fallback.innerHTML = mini ? ICONE_GLOBO : ICONE_CAD;
+      const fallback = criarIconeFallback(
+        mini ? 'ui-basemap-thumb-mini fallback' : 'ui-basemap-item-preview-none',
+        undefined,
+        mini ? ICONE_GLOBO : ICONE_CAD
+      );
       img.replaceWith(fallback);
     }, true);
 
     // 5. Tecla Escape para fechar
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && this.aberto) {
+        e.stopPropagation();
         this.fechar();
         this.triggerBtn.focus();
       }
     };
     this.listeners.add(document, 'keydown', handleKeyDown);
   }
-}
-
-function escapeHtml(str: string): string {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 export class UIMapaBase extends UISeletorMapaBase {}

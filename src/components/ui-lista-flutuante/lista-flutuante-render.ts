@@ -29,14 +29,14 @@ export function renderizarItensLista(
   valorAtual: string,
   prefixoId: string = 'ui-grupo'
 ): void {
-  listElement.innerHTML = '';
+  const fragment = document.createDocumentFragment();
   let grupoAtual: number | null = null;
-  let destino: HTMLElement = listElement;
+  let destino: Node = fragment;
   itens.forEach((item) => {
     const gid = item.grupo != null && item.grupoId != null ? item.grupoId : null;
     if (gid !== grupoAtual) {
       grupoAtual = gid;
-      destino = listElement;
+      destino = fragment;
       if (gid !== null) {
         const wrapper = document.createElement('li');
         wrapper.className = 'ui-lista-flutuante__grupo';
@@ -52,12 +52,13 @@ export function renderizarItensLista(
         sub.setAttribute('role', 'presentation');
         sub.style.cssText = 'margin: 0; padding: 0; list-style: none;';
         wrapper.append(cabecalho, sub);
-        listElement.appendChild(wrapper);
+        fragment.appendChild(wrapper);
         destino = sub;
       }
     }
     destino.appendChild(criarItem(item, valorAtual));
   });
+  listElement.replaceChildren(fragment);
 }
 
 /**

@@ -62,7 +62,17 @@ export class ControladorPrancha {
   private cacheMapa: { camadas: readonly CamadaPrancha[]; mapa: MapaCamadas } | null = null;
 
   constructor(private readonly dep: DependenciasControlador) {
-    this.gerarId = (tipo) => `${tipo}-${Date.now().toString(36)}-${(++this.sequencia).toString(36)}`;
+    this.gerarId = this.geradorPadrao;
+  }
+
+  private readonly geradorPadrao = (tipo: string): string => `${tipo}-${Date.now().toString(36)}-${(++this.sequencia).toString(36)}`;
+
+  /** Gerador de ids do app: se lançar ou devolver algo que não seja texto não vazio, cai no gerador padrão (Regra #0). */
+  public definirGeradorId(fn: (tipo: string) => string): void {
+    this.gerarId = (tipo) => {
+      try { const id = fn(tipo); if (typeof id === 'string' && id) return id; } catch { /* cai no padrão */ }
+      return this.geradorPadrao(tipo);
+    };
   }
 
   public emitir(nome: string, detalhe: unknown, cancelavel = false): boolean {

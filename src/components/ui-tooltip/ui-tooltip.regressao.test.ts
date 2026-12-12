@@ -181,4 +181,29 @@ describe('entradas hostis', () => {
     const el = montar({ texto: 'Dica', position: 'bottom' });
     expect(balao(el).className).toContain('ui-tooltip--baixo');
   });
+
+  it('mover elemento aberto no DOM não apaga o atributo aberto e reabre ao reconectar', () => {
+    const el = montar({ texto: 'Dica', aberto: '' });
+    expect(visivel(el)).toBe(true);
+    el.remove();
+    expect(visivel(el)).toBe(false);
+    expect(el.hasAttribute('aberto')).toBe(true);
+    document.body.appendChild(el);
+    expect(visivel(el)).toBe(true);
+  });
+
+  it('disabled bloqueia emissão de ui-abrir e emite ui-fechar ao desabilitar aberto', () => {
+    const el = montar({ texto: 'Dica' });
+    const abrir = vi.fn();
+    const fechar = vi.fn();
+    el.addEventListener('ui-abrir', abrir);
+    el.addEventListener('ui-fechar', fechar);
+
+    el.mostrar();
+    expect(abrir).toHaveBeenCalledTimes(1);
+    el.disabled = true;
+    expect(fechar).toHaveBeenCalledTimes(1);
+    el.mostrar();
+    expect(abrir).toHaveBeenCalledTimes(1);
+  });
 });

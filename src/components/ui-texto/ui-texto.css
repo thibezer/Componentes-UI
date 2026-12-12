@@ -3,6 +3,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  contain: layout style;
   color: var(--ui-cor-texto, #e1e1e6);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
 }

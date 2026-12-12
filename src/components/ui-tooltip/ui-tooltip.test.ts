@@ -68,4 +68,42 @@ describe('UITooltip', () => {
     expect(element.querySelector('#g').hasAttribute('aria-expanded')).toBe(false);
     expect(element.querySelector('#g').getAttribute('aria-description')).toBe('Dica');
   });
+
+  it('deve emitir eventos ui-abrir e ui-fechar com bubbles e composed na transição', () => {
+    element.setAttribute('texto', 'Dica');
+    const eventos: string[] = [];
+    element.addEventListener('ui-abrir', (e: CustomEvent) => {
+      expect(e.bubbles).toBe(true);
+      expect(e.composed).toBe(true);
+      eventos.push('abrir');
+    });
+    element.addEventListener('ui-fechar', (e: CustomEvent) => {
+      expect(e.bubbles).toBe(true);
+      expect(e.composed).toBe(true);
+      eventos.push('fechar');
+    });
+
+    element.mostrar();
+    element.mostrar(); // idempotente: não deve emitir novamente
+    element.ocultar();
+    element.ocultar(); // idempotente: não deve emitir novamente
+    element.alternar();
+    element.alternar();
+
+    expect(eventos).toEqual(['abrir', 'fechar', 'abrir', 'fechar']);
+  });
+
+  it('deve sincronizar propriedades JS texto, posicao e gatilho', () => {
+    element.texto = 'Nova dica';
+    element.posicao = 'baixo';
+    element.gatilho = 'clique';
+
+    expect(element.getAttribute('texto')).toBe('Nova dica');
+    expect(element.getAttribute('posicao')).toBe('baixo');
+    expect(element.getAttribute('gatilho')).toBe('clique');
+    expect(element.texto).toBe('Nova dica');
+    expect(element.posicao).toBe('baixo');
+    expect(element.gatilho).toBe('clique');
+    expect(element.shadowRoot.querySelector('.ui-tooltip').className).toContain('ui-tooltip--baixo');
+  });
 });

@@ -71,4 +71,70 @@ describe('ui-lista-flutuante: revisão', () => {
     expect(el.value).toBe('a');
     expect(sr(el).activeElement).toBe(gatilho);
   });
+
+  it('busca por digitação (typeahead) navega para a opção correspondente ignorando desabilitadas', () => {
+    const el = document.createElement('ui-lista-flutuante') as UIListaFlutuante;
+    el.itens = [
+      { id: '1', label: 'Abacaxi' },
+      { id: '2', label: 'Banana', desabilitado: true },
+      { id: '3', label: 'Bergamota' },
+      { id: '4', label: 'Caju' }
+    ];
+    document.body.appendChild(el);
+    el.abrir();
+    const conteudo = sr(el).querySelector('.ui-lista-flutuante__conteudo')!;
+    tecla(conteudo, 'b');
+    expect(sr(el).activeElement?.getAttribute('data-id')).toBe('3');
+    tecla(conteudo, 'c');
+    expect(sr(el).activeElement?.getAttribute('data-id')).toBe('4');
+  });
+
+  it('remover todos os <option> filhos limpa a lista renderizada', () => {
+    const el = document.createElement('ui-lista-flutuante') as UIListaFlutuante;
+    el.innerHTML = '<option value="1">Um</option><option value="2">Dois</option>';
+    document.body.appendChild(el);
+    expect(itens(el).length).toBe(2);
+    el.innerHTML = '';
+    el.carregarItensFilhos();
+    expect(itens(el).length).toBe(0);
+    expect(el.itens.length).toBe(0);
+  });
+
+  it('disabled e required dinâmicos fecham a lista aberta e atualizam validade/rótulo', () => {
+    const el = document.createElement('ui-lista-flutuante') as UIListaFlutuante;
+    el.setAttribute('label', 'Cidade');
+    el.setAttribute('texto-padrao', 'Escolha');
+    el.itens = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+    document.body.appendChild(el);
+    el.setAttribute('required', '');
+    expect(sr(el).querySelector('.ui-lista-flutuante__asterisco')).not.toBeNull();
+    expect(el.checkValidity()).toBe(false);
+
+    el.abrir();
+    expect(el.hasAttribute('aberta')).toBe(true);
+    el.setAttribute('disabled', '');
+    expect(el.hasAttribute('aberta')).toBe(false);
+    expect(el.checkValidity()).toBe(true);
+  });
+
+  it('resiste a entradas hostis (null/undefined/removeAttribute) e reconexões no DOM sem vazar eventos', () => {
+    const el = criar('a');
+    expect(() => {
+      el.value = null as any;
+      el.itens = null as any;
+      el.removeAttribute('value');
+    }).not.toThrow();
+    expect(el.value).toBe('');
+    expect(el.itens).toEqual([]);
+
+    el.itens = [{ id: 'x', label: 'X' }, { id: 'y', label: 'Y' }];
+    el.remove();
+    document.body.appendChild(el);
+    let disparos = 0;
+    el.addEventListener('ui-selecionar', () => { disparos++; });
+    el.abrir();
+    itens(el)[1].click();
+    expect(disparos).toBe(1);
+    expect(el.value).toBe('y');
+  });
 });

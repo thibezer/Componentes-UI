@@ -107,4 +107,66 @@ describe('<ui-editor-bloco>: entradas hostis e regressões', () => {
     expect(a.definicao.elementos).toHaveLength(1);
     expect(b.definicao.elementos).toHaveLength(0);
   });
+
+  it('itens inválidos (null/número) no array não desalinham a edição: o índice da tela é o do item válido', async () => {
+    const el = criar();
+    el.definicao = { parametros: [null, { id: 'a', tipo: 'linear', padrao: 1 }, 5, { id: 'b', tipo: 'linear', padrao: 2 }] };
+    await tick();
+    expect(el.definirCampo('parametros', 0, 'padrao', 9)).toBe(true);
+    expect(el.duplicar('parametros', 1)).toBe(2);
+    expect(el.mover('parametros', 0, 1)).toBe(true);
+    expect(el.remover('parametros', 2)).toBe(true);
+    const ids = (el.definicao.parametros as unknown[]).filter((p) => p && typeof p === 'object').map((p) => (p as { id: string }).id);
+    expect(ids).toEqual(['b', 'a']);
+    expect(((el.definicao.parametros as Array<{ id: string; padrao: number } | null>).find((p) => p?.id === 'a'))?.padrao).toBe(9);
+    expect(el.remover('parametros', 5)).toBe(false);
+    expect(el.desfazer()).toBe(true);
+  });
+});
+
+describe('<ui-editor-bloco>: revisão (somente-leitura, histórico, valores de teste)', () => {
+  it('voltar de somente-leitura reabilita Aplicar JSON e os botões de edição', async () => {
+    const el = criar();
+    el.setAttribute('somente-leitura', '');
+    await tick();
+    const aplicar = sr(el).querySelector<HTMLButtonElement>('[data-acao="aplicar-json"]');
+    expect(aplicar?.disabled).toBe(true);
+    el.removeAttribute('somente-leitura');
+    await tick();
+    expect(aplicar?.disabled).toBe(false);
+  });
+
+  it('digitar e sair do campo (input + change) é um único passo de desfazer', async () => {
+    const el = criar();
+    await tick();
+    const campo = sr(el).querySelector<HTMLInputElement>('input[data-chave="nome"]') as HTMLInputElement;
+    campo.value = 'casa';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    campo.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.definicao.nome).toBe('casa');
+    expect(el.desfazer()).toBe(true);
+    expect(el.definicao.nome).toBe('novo-bloco');
+  });
+
+  it('definirCampo com o mesmo valor não gera passo nem evento', async () => {
+    const el = criar();
+    let n = 0;
+    el.addEventListener('ui-bloco-alterado', () => n++);
+    expect(el.definirCampo('geral', 0, 'nome', 'novo-bloco')).toBe(false);
+    expect(n).toBe(0);
+    expect(el.desfazer()).toBe(false);
+  });
+
+  it('valor de teste numérico apagado volta ao padrão em vez de virar 0', async () => {
+    const el = criar();
+    el.definicao = { nome: 'x', parametros: [{ id: 'l', tipo: 'linear', padrao: 5 }] };
+    await tick();
+    const campo = sr(el).querySelector<HTMLInputElement>('input[data-parametro="l"]') as HTMLInputElement;
+    campo.value = '7';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    expect((el as unknown as { valoresTeste: Record<string, unknown> }).valoresTeste.l).toBe(7);
+    campo.value = '';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    expect('l' in (el as unknown as { valoresTeste: Record<string, unknown> }).valoresTeste).toBe(false);
+  });
 });

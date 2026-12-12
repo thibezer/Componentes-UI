@@ -50,6 +50,7 @@ export class ListaFlutuantePosicionamento {
   }
 
   public ativarAcompanhamento(onFechar: () => void): void {
+    this.desativarAcompanhamento();
     this.scrollHandler = onFechar;
     this.resizeHandler = this.posicionar;
 

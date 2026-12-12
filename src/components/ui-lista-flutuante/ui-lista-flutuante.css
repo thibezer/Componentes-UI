@@ -3,6 +3,7 @@
   position: relative;
   width: 100%;
   box-sizing: border-box;
+  contain: layout style;
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
 }
 
@@ -248,7 +249,7 @@
    ==================================================== */
 @media (max-width: 640px) {
   .ui-lista-flutuante__gatilho {
-    min-height: max(var(--ui-campo-altura, 38px), 38px);
+    min-height: max(var(--ui-campo-altura, 44px), 44px);
     font-size: 15px;
   }
 
@@ -288,6 +289,7 @@
   }
 
   .ui-lista-flutuante__item {
+    min-height: 44px;
     padding: 12px 14px !important;
     font-size: 15px !important;
     margin-bottom: 3px;
@@ -335,6 +337,7 @@
 
 :host([bottom-sheet]) .ui-lista-flutuante__item,
 :host([modo-mobile]) .ui-lista-flutuante__item {
+  min-height: 44px;
   padding: 12px 14px !important;
   font-size: 15px !important;
   margin-bottom: 3px;

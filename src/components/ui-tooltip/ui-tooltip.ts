@@ -1,15 +1,58 @@
 import estilos from './ui-tooltip.css?inline';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ListenerBag } from '../../core/listener-bag';
-import { normalizarPosicao, calcularPosicaoBalao } from './tooltip-posicionamento';
+import { normalizarPosicao, calcularPosicaoBalao, type PosicaoTooltip } from './tooltip-posicionamento';
 import { mostrarPopover, ocultarPopover } from './tooltip-popover';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
+
+export type { PosicaoTooltip } from './tooltip-posicionamento';
+export type GatilhoTooltip = 'hover' | 'clique' | 'passar-mouse' | 'click';
 
 /** Tempo para levar o ponteiro do gatilho até o balão sem que ele feche (WCAG 1.4.13). */
 const ATRASO_OCULTAR_MS = 120;
 
+const HTML_INTERNO_TOOLTIP = `
+  <div class="ui-tooltip ui-tooltip--topo" part="base">
+    <slot></slot>
+    <div class="ui-tooltip__bubble" part="balao" role="tooltip" popover="manual">
+      <span class="ui-tooltip__texto" part="texto"></span>
+      <slot name="conteudo"></slot>
+      <span class="ui-tooltip__arrow" part="seta"></span>
+    </div>
+  </div>
+`;
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+function montarShadowTooltip(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_TOOLTIP;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO_TOOLTIP}`;
+}
+
 /**
  * Dica contextual (e popover) ao redor de um gatilho.
+ *
+ * @tag ui-tooltip
+ * @alias ui-popover
  *
  * @attr {string} texto - Texto do balão (alias `text`); também vira `aria-description` do gatilho.
  * @attr {'topo'|'baixo'|'esquerda'|'direita'} posicao - Lado do balão (alias `position`, aceita top/bottom/left/right).
@@ -18,9 +61,12 @@ const ATRASO_OCULTAR_MS = 120;
  * @attr {boolean} disabled - Desativa o tooltip; fecha se estiver aberto.
  * @slot - Elemento gatilho.
  * @slot conteudo - Conteúdo rico do balão.
+ * @csspart base - Contêiner raiz do componente.
  * @csspart balao - O balão.
  * @csspart texto - O texto do balão.
  * @csspart seta - A seta do balão.
+ * @fires ui-abrir - Disparado quando o balão é aberto (`bubbles: true, composed: true`).
+ * @fires ui-fechar - Disparado quando o balão é fechado (`bubbles: true, composed: true`).
  */
 export class UITooltip extends SafeHTMLElement {
   static get observedAttributes() {
@@ -40,33 +86,25 @@ export class UITooltip extends SafeHTMLElement {
 
   private containerElement: HTMLDivElement;
   private bubbleElement: HTMLDivElement;
+  private textoElement: HTMLSpanElement;
   /** Ouvintes do host: valem enquanto o elemento está conectado. */
   private ouvintesHost = new ListenerBag();
   /** Ouvintes globais (documento/janela): valem só enquanto o balão está aberto. */
   private ouvintesAberto = new ListenerBag();
   private _timerOcultar: ReturnType<typeof setTimeout> | null = null;
   private _quadro: number | null = null;
+  private _visivelAtual = false;
   /** Gatilho que recebeu `aria-description` deste tooltip (para remover depois). */
   private _gatilhoDescrito: HTMLElement | null = null;
 
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-tooltip ui-tooltip--topo">
-        <slot></slot>
-        <div class="ui-tooltip__bubble" part="balao" role="tooltip" popover="manual">
-          <span class="ui-tooltip__texto" part="texto"></span>
-          <slot name="conteudo"></slot>
-          <span class="ui-tooltip__arrow" part="seta"></span>
-        </div>
-      </div>
-    `;
+    montarShadowTooltip(shadow, estilos);
 
     this.containerElement = shadow.querySelector('.ui-tooltip')!;
     this.bubbleElement = shadow.querySelector('.ui-tooltip__bubble')!;
-    shadow.querySelectorAll('slot').forEach((slot) => slot.addEventListener('slotchange', () => this.syncState()));
+    this.textoElement = shadow.querySelector('.ui-tooltip__texto')!;
   }
 
   connectedCallback() {
@@ -76,6 +114,9 @@ export class UITooltip extends SafeHTMLElement {
     this.ouvintesHost.add(this, 'focusin', this.handleMouseEnter);
     this.ouvintesHost.add(this, 'focusout', this.handleMouseLeave);
     this.ouvintesHost.add(this, 'click', this.handleClick);
+    this.shadowRoot?.querySelectorAll('slot').forEach((slot) => {
+      this.ouvintesHost.add(slot, 'slotchange', this.handleSlotChange);
+    });
     this.syncState();
   }
 
@@ -85,11 +126,53 @@ export class UITooltip extends SafeHTMLElement {
     this.cancelarOcultar();
     this.cancelarQuadro();
     this.removerDescricao();
-    this.ocultar();
+    if (this._visivelAtual) {
+      this._visivelAtual = false;
+      this.fecharBalao();
+    }
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(_name: string, oldVal: string | null, value: string | null) {
+    if (oldVal === value) return;
     this.syncState();
+  }
+
+  private handleSlotChange = () => {
+    this.syncState();
+  };
+
+  get texto(): string {
+    return this.getAttribute('texto') || this.getAttribute('text') || '';
+  }
+
+  set texto(val: string) {
+    if (val) {
+      this.setAttribute('texto', val);
+    } else {
+      this.removeAttribute('texto');
+      this.removeAttribute('text');
+    }
+  }
+
+  get posicao(): PosicaoTooltip {
+    return normalizarPosicao(this.getAttribute('posicao') || this.getAttribute('position'));
+  }
+
+  set posicao(val: PosicaoTooltip | string) {
+    this.setAttribute('posicao', normalizarPosicao(val));
+  }
+
+  get gatilho(): string {
+    return this.lerGatilho();
+  }
+
+  set gatilho(val: GatilhoTooltip | string) {
+    if (val) {
+      this.setAttribute('gatilho', val);
+    } else {
+      this.removeAttribute('gatilho');
+      this.removeAttribute('trigger');
+    }
   }
 
   get aberto(): boolean {
@@ -98,12 +181,15 @@ export class UITooltip extends SafeHTMLElement {
 
   set aberto(val: boolean) {
     if (val) {
-      this.setAttribute('aberto', '');
+      if (!this.hasAttribute('aberto')) {
+        this.setAttribute('aberto', '');
+      }
     } else {
-      this.removeAttribute('aberto');
-      this.removeAttribute('open');
+      const tinhaAberto = this.hasAttribute('aberto');
+      const tinhaOpen = this.hasAttribute('open');
+      if (tinhaAberto) this.removeAttribute('aberto');
+      if (tinhaOpen) this.removeAttribute('open');
     }
-    this.syncState();
   }
 
   get disabled(): boolean {
@@ -112,11 +198,12 @@ export class UITooltip extends SafeHTMLElement {
 
   set disabled(val: boolean) {
     if (val) {
-      this.setAttribute('disabled', '');
-    } else {
+      if (!this.hasAttribute('disabled')) {
+        this.setAttribute('disabled', '');
+      }
+    } else if (this.hasAttribute('disabled')) {
       this.removeAttribute('disabled');
     }
-    this.syncState();
   }
 
   public mostrar() {
@@ -126,6 +213,14 @@ export class UITooltip extends SafeHTMLElement {
 
   public ocultar() {
     this.aberto = false;
+  }
+
+  public alternar() {
+    if (this.aberto) {
+      this.ocultar();
+    } else {
+      this.mostrar();
+    }
   }
 
   private gatilhoPorClique(): boolean {
@@ -164,18 +259,15 @@ export class UITooltip extends SafeHTMLElement {
 
   private syncState() {
     // desabilitado nunca fica visível, mesmo com `aberto` declarado ou definido antes de desabilitar
-    const visivel = this.aberto && !this.disabled;
+    const visivel = this.isConnected && this.aberto && !this.disabled;
     const posicao = normalizarPosicao(this.getAttribute('posicao') || this.getAttribute('position'));
-    const texto = this.getAttribute('texto') || this.getAttribute('text') || '';
-    const textoSpan = this.shadowRoot?.querySelector('.ui-tooltip__texto') as HTMLElement | null;
+    const texto = this.texto;
 
-    this.containerElement.className = `ui-tooltip ui-tooltip--${posicao}`;
+    this.containerElement.className = `ui-tooltip ui-tooltip--${posicao}${visivel ? ' ui-tooltip--visivel' : ''}`;
     aplicarDegradeNoElemento(this, this.bubbleElement);
 
-    if (textoSpan) {
-      textoSpan.textContent = texto;
-      textoSpan.style.display = texto ? 'inline' : 'none';
-    }
+    this.textoElement.textContent = texto;
+    this.textoElement.style.display = texto ? 'inline' : 'none';
 
     // Conteúdo interativo é um diálogo não modal, não um tooltip (que só descreve)
     const rico = this.ehPopoverRico();
@@ -183,6 +275,7 @@ export class UITooltip extends SafeHTMLElement {
     if (rico) {
       const nome = texto || this.gatilhoElemento()?.textContent?.replace(/\s+/g, ' ').trim() || '';
       if (nome) this.bubbleElement.setAttribute('aria-label', nome);
+      else this.bubbleElement.removeAttribute('aria-label');
     } else {
       this.bubbleElement.removeAttribute('aria-label');
     }
@@ -194,7 +287,15 @@ export class UITooltip extends SafeHTMLElement {
 
     this.sincronizarDescricao();
 
-    if (visivel) {
+    if (visivel && !this._visivelAtual) {
+      this._visivelAtual = true;
+      this.abrirBalao();
+      this.dispatchEvent(new CustomEvent('ui-abrir', { bubbles: true, composed: true }));
+    } else if (!visivel && this._visivelAtual) {
+      this._visivelAtual = false;
+      this.fecharBalao();
+      this.dispatchEvent(new CustomEvent('ui-fechar', { bubbles: true, composed: true }));
+    } else if (visivel) {
       this.abrirBalao();
     } else {
       this.fecharBalao();

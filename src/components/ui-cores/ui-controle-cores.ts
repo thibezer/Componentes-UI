@@ -12,6 +12,23 @@ import type {
   ValorCor
 } from './tipos';
 
+let folhaEstilo: CSSStyleSheet | null = null;
+
+/** Aplica o CSS por folha adotada (compartilhada entre instâncias); sem suporte, cai para `<style>`. */
+function aplicarEstilos(raiz: ShadowRoot): boolean {
+  try {
+    if (typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in raiz) || typeof CSSStyleSheet.prototype.replaceSync !== 'function') return false;
+    if (!folhaEstilo) {
+      folhaEstilo = new CSSStyleSheet();
+      folhaEstilo.replaceSync(estilos);
+    }
+    raiz.adoptedStyleSheets = [folhaEstilo];
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type Alterado = DetalheControleCores['alterados'][number];
 type Origem = DetalheControleCores['origem'];
 
@@ -87,7 +104,7 @@ export class UIControleCores extends SafeHTMLElement {
     if (valor === null) return;
     if (nome === 'preenchimento') this.definirCores({ preenchimento: valor });
     else if (nome === 'traco') this.definirCores({ traco: valor });
-    else if (nome === 'opacidade') this.definirCores({ opacidade: Number(valor) });
+    else if (nome === 'opacidade') this.definirCores({ opacidade: normalizarOpacidade(valor, this._opacidade) });
     // texto, não Number(): o atributo vazio daria 0 (o mínimo de 0,5 px) em vez do padrão
     else if (nome === 'espessura-traco') this.definirCores({ espessuraTraco: normalizarEspessura(valor) });
     else if (nome === 'alvo') this.definirAlvo(valor as AlvoCor);
@@ -124,7 +141,7 @@ export class UIControleCores extends SafeHTMLElement {
   /** Teclas exibidas nas dicas dos botões (ex.: `{ inverter: 'Shift+X' }`). */
   get atalhos(): AtalhosControleCores { return { ...this._atalhos }; }
   set atalhos(v: AtalhosControleCores) {
-    this._atalhos = { ...(v || {}) };
+    this._atalhos = v && typeof v === 'object' && !Array.isArray(v) ? { ...v } : {};
     this.atualizar();
   }
 
@@ -135,7 +152,8 @@ export class UIControleCores extends SafeHTMLElement {
   /* ---------- Métodos (sem eventos) ---------- */
 
   /** Define cores, opacidade e/ou espessura sem emitir eventos. Valores inválidos são ignorados; uma cor definida deixa de ser "mista". */
-  definirCores(cores: { preenchimento?: ValorCor; traco?: ValorCor; opacidade?: number; espessuraTraco?: number } = {}) {
+  definirCores(entrada: { preenchimento?: ValorCor; traco?: ValorCor; opacidade?: number; espessuraTraco?: number } = {}) {
+    const cores = entrada && typeof entrada === 'object' ? entrada : {};
     const p = normalizarCor(cores.preenchimento);
     const t = normalizarCor(cores.traco);
     if (p) {
@@ -170,7 +188,8 @@ export class UIControleCores extends SafeHTMLElement {
 
   /** Mostra "?" nas amostras cujas cores divergem na seleção atual. */
   definirMisto(misto: { preenchimento?: boolean; traco?: boolean } = {}) {
-    this._misto = { preenchimento: Boolean(misto.preenchimento), traco: Boolean(misto.traco) };
+    const m = misto && typeof misto === 'object' ? misto : {};
+    this._misto = { preenchimento: Boolean(m.preenchimento), traco: Boolean(m.traco) };
     this.atualizar();
   }
 
@@ -305,8 +324,9 @@ export class UIControleCores extends SafeHTMLElement {
   }
 
   private renderizar() {
+    const adotada = aplicarEstilos(this.raiz);
     this.raiz.innerHTML = `
-      <style>${estilos}</style>
+      ${adotada ? '' : `<style>${estilos}</style>`}
       <div class="pilha" part="pilha" role="group" aria-label="Cores de desenho">
         <div class="amostras" part="amostras">
           <button type="button" class="amostra amostra--traco" data-alvo="traco" part="amostra amostra-traco">

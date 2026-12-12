@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.64.0 — 2026-12-12
+
+> No app: `npm install @thibezer/ui-components-kit@2.64.0` (ou `npm run update:kit`).
+
+### `<ui-seletor-mapa-base>` / `<ui-mapa-base>`: Shadow DOM leve, renderização segura e acessibilidade (minor)
+
+- **Shadow DOM leve e isolamento:** CSS compartilhado via `CSSStyleSheet` (`adoptedStyleSheets` com fallback `<style>`), `<template>` estático cacheado, `contain: style;` no `:host` e área de toque `>= 44px` em dispositivos táteis (`@media (pointer: coarse)`).
+- **Renderização segura e suporte a `icone`:** extração do micro-módulo `seletor-mapa-base-render.ts` sem `innerHTML` dinâmico, higienização de `item.icone` via `higienizarSvg` contra XSS e normalização contra entradas hostis em `definirMapasBase`, `selecionar` e setters.
+- **Acessibilidade e ciclo de vida:** `role="listbox"` no `#basemap-list`, `aria-controls` no gatilho, *roving tabindex*, abertura por `ArrowDown`/`ArrowUp`, novos `::part()` (`miniatura`, `rotulo`, `cabecalho`, `item`, `item-ativo`) e reconexão DOM idempotente.
+
+### `<ui-lista-flutuante>`, `<ui-avatar>` e `<ui-card>`: melhorias do lote (minor)
+
+- **`<ui-lista-flutuante>` (`<ui-select>`):** revisão de arquitetura, acessibilidade e testes (`ui-kit-autor`).
+- **`<ui-avatar>`:** revisão de Shadow DOM, tokens, `::part()` e testes (`ui-kit-autor`).
+- **`<ui-card>`:** revisão de Shadow DOM, tokens, slots e testes (`ui-kit-autor`).
+
+## 2.63.0 — 2026-12-12
+
+> No app: `npm install @thibezer/ui-components-kit@2.63.0` (ou `npm run update:kit`).
+
+### `<ui-switch>` / `<ui-toggle>`: Shadow DOM leve, robustez FACE e tokens (minor)
+
+- **Shadow DOM leve e isolamento:** CSS compartilhado via `CSSStyleSheet` (`adoptedStyleSheets` com fallback `<style>`), `<template>` estático cacheado, `contain: layout style;` no `:host`, token `--ui-switch-indicador-fundo` no indicador e área de toque `>= 44px` em telas móveis (`<= 640px`).
+- **Robustez e formulários (W3C FACE):** proteção quando `internals.setFormValue` não está disponível, envio de `null` quando `disabled`, preservação do estado inicial de `formResetCallback` após reconexão no DOM, limpeza de `_formDisabled` ao remover `disabled` fora de `fieldset[disabled]` e tratamento seguro de `null`/`undefined` nos setters `value` e `name`.
+- **Documentação e testes:** JSDoc completo para Custom Elements Manifest (`@tag`, `@attr`, `@prop`, `@event`, `@csspart`, `@cssprop`) e nova suíte de regressão em `ui-switch.regressao.test.ts`.
+
+### `<ui-modal>`, `<ui-badge>`, `<ui-stat>`, `<ui-skeleton>`, `<ui-tooltip>`, `<ui-radio>` e `<ui-texto>`: melhorias do lote (minor)
+
+- **`<ui-modal>`:** template cacheado, correção de tokens/CSS e testes de regressão.
+- **`<ui-badge>`:** otimização de Shadow DOM, propriedades tipadas, acessibilidade e tokens.
+- **`<ui-stat>`:** adoção de `adoptedStyleSheets`, tokens de tema, novos `::part()` e robustez de setters.
+- **`<ui-skeleton>`:** adoção de `adoptedStyleSheets`, tokens, acessibilidade e robustez.
+- **`<ui-tooltip>`:** template cacheado, `adoptedStyleSheets`, eventos `ui-abrir`/`ui-fechar`, tokens e propriedades JS.
+- **`<ui-radio>`:** acessibilidade por teclado, robustez FACE e testes de regressão.
+- **`<ui-texto>`:** adoção de `adoptedStyleSheets`, template cacheado, `contain` e propriedades JS tipadas.
+
 ## 2.62.0 — 2026-12-12
 
 > No app: `npm install @thibezer/ui-components-kit@2.62.0` (ou `npm run update:kit`).

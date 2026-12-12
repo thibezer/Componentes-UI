@@ -51,6 +51,47 @@ describe('robustez', () => {
     for (let i = 0; i < 5; i++) el.setAttribute('linhas', String(3 + (i % 2)));
     expect(itens(el).length).toBeLessThanOrEqual(4);
   });
+
+  it('dimensões apenas com espaços não viram 0px (falhava antes: Number("   ") === 0)', () => {
+    const el = montar({ variante: 'retangular', largura: '   ', altura: '\t' });
+    const alvo = el.shadowRoot!.querySelector('.ui-skeleton--retangular') as HTMLElement;
+    expect(alvo.style.width).toBe('');
+    expect(alvo.style.height).toBe('');
+  });
+
+  it('variante card respeita largura, altura, raio e linhas explícitas', () => {
+    const el = montar({ variante: 'card', largura: '320', raio: '12', linhas: '4' });
+    const card = el.shadowRoot!.querySelector('.ui-skeleton--card') as HTMLElement;
+    expect(card.style.width).toBe('320px');
+    expect(card.style.borderRadius).toBe('12px');
+    expect(el.shadowRoot!.querySelectorAll('.ui-skeleton--texto').length).toBe(4);
+  });
+
+  it('propriedades refletidas (largura, altura, raio, inline) sincronizam com atributos', () => {
+    const el = montar({ variante: 'retangular' });
+    el.largura = '200';
+    el.altura = '50%';
+    el.raio = '8';
+    el.inline = true;
+
+    expect(el.getAttribute('largura')).toBe('200');
+    expect(el.getAttribute('altura')).toBe('50%');
+    expect(el.getAttribute('raio')).toBe('8');
+    expect(el.hasAttribute('inline')).toBe(true);
+
+    const alvo = el.shadowRoot!.querySelector('.ui-skeleton--retangular') as HTMLElement;
+    expect(alvo.style.width).toBe('200px');
+    expect(alvo.style.height).toBe('50%');
+    expect(alvo.style.borderRadius).toBe('8px');
+  });
+
+  it('reconectar no DOM é idempotente e não duplica nós', () => {
+    const el = montar({ linhas: '2' });
+    el.remove();
+    document.body.appendChild(el);
+    expect(el.shadowRoot!.querySelectorAll('.ui-skeleton-container').length).toBe(1);
+    expect(itens(el).length).toBe(2);
+  });
 });
 
 describe('acessibilidade', () => {
@@ -78,5 +119,13 @@ describe('acessibilidade', () => {
     el.removeAttribute('aria-label');
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.hasAttribute('role')).toBe(false);
+  });
+
+  it('aria-hidden alterado pelo consumidor após montagem é preservado mesmo após adicionar e remover aria-label', () => {
+    const el = montar();
+    el.setAttribute('aria-hidden', 'false');
+    el.setAttribute('aria-label', 'Carregando');
+    el.removeAttribute('aria-label');
+    expect(el.getAttribute('aria-hidden')).toBe('false');
   });
 });

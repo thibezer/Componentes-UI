@@ -199,4 +199,66 @@ describe('foco', () => {
     a.focus();
     expect(a.shadowRoot!.activeElement).toBe(caixa(a));
   });
+
+  it('clicar em radio desabilitado não foca nem seleciona', () => {
+    const a = radio({ name: 'g', disabled: '' });
+    document.body.appendChild(a);
+    caixa(a).click();
+    expect(a.marcado).toBe(false);
+    expect(a.shadowRoot!.activeElement).toBeNull();
+  });
+});
+
+describe('propriedades JS, ciclo de vida e atalhos', () => {
+  it('propriedades checked e value refletem atributos e FormData', () => {
+    const form = document.createElement('form');
+    const a = radio({ name: 'plano' });
+    form.appendChild(a);
+    document.body.appendChild(form);
+
+    expect(a.value).toBe('on');
+    a.value = 'pro';
+    expect(a.getAttribute('value')).toBe('pro');
+    a.checked = true;
+    expect(a.marcado).toBe(true);
+    expect(new FormData(form).get('plano')).toBe('pro');
+
+    a.checked = false;
+    expect(a.marcado).toBe(false);
+    expect(new FormData(form).get('plano')).toBeNull();
+  });
+
+  it('definir name vazio remove do grupo', () => {
+    const a = radio({ name: 'g' });
+    const b = radio({ name: 'g' });
+    document.body.append(a, b);
+    a.name = '';
+    expect(RadioGrupoRegistry.obterRadiosDoGrupo(a)).toEqual([]);
+    expect(RadioGrupoRegistry.obterRadiosDoGrupo(b)).toEqual([b]);
+  });
+
+  it('preserva estado inicial de reset mesmo após reconectar ao DOM', () => {
+    const form = document.createElement('form');
+    const a = radio({ name: 'g', value: 'v1' });
+    form.appendChild(a);
+    document.body.appendChild(form);
+
+    a.selecionar();
+    a.remove();
+    form.appendChild(a);
+    a.formResetCallback();
+
+    expect(a.marcado).toBe(false);
+  });
+
+  it('atalhos com modificadores (Alt/Ctrl/Meta + seta) não são interceptados', () => {
+    const [a, b] = [radio({ name: 'g' }), radio({ name: 'g' })];
+    document.body.append(a, b);
+    a.selecionar();
+    const ev = new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true });
+    caixa(a).dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+    expect(a.marcado).toBe(true);
+    expect(b.marcado).toBe(false);
+  });
 });

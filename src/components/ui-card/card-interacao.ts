@@ -5,7 +5,9 @@
 
 const SELETOR_CONTROLE_INTERNO = [
   'button', 'a', 'input', 'select', 'textarea', 'label', 'summary',
-  'ui-botao', 'ui-switch', 'ui-checkbox', 'ui-radio', 'ui-campo-texto', 'ui-segmented',
+  'ui-botao', 'ui-botao-primario', 'ui-switch', 'ui-toggle', 'ui-checkbox', 'ui-radio',
+  'ui-campo-texto', 'ui-input', 'ui-area-texto', 'ui-textarea', 'ui-segmented', 'ui-segmento',
+  'ui-lista-flutuante', 'ui-select', 'ui-controle-cores', 'ui-seletor-cor', 'ui-calendario', 'ui-texto-editavel',
   '[contenteditable]:not([contenteditable="false"])',
   '[role="button"]', '[role="link"]', '[role="checkbox"]', '[role="switch"]', '[role="menuitem"]'
 ].join(', ');

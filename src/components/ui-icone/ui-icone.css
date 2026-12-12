@@ -4,11 +4,12 @@
   justify-content: center;
   vertical-align: middle;
   line-height: 1;
-  color: inherit;
+  color: var(--ui-cor-icone, inherit);
   flex-shrink: 0;
   width: var(--ui-tamanho-icone, 20px);
   height: var(--ui-tamanho-icone, 20px);
   box-sizing: border-box;
+  contain: layout style;
 }
 
 .ui-icone {
@@ -19,6 +20,14 @@
   height: 100%;
   color: inherit;
   font-size: var(--ui-tamanho-icone, 20px);
+}
+
+.ui-icone__svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 
 /* Expansão e proporção adequada para SVGs */
@@ -38,7 +47,7 @@
 
 :host([cor="secundaria"]),
 :host([color="secundaria"]) {
-  color: var(--ui-cor-texto-secundario, #888899);
+  color: var(--ui-cor-texto-secundario, #9696a6);
 }
 
 :host([cor="erro"]),
@@ -54,4 +63,9 @@
 :host([cor="alerta"]),
 :host([color="alerta"]) {
   color: var(--ui-cor-texto-alerta, #ffb86c);
+}
+
+:host([cor="info"]),
+:host([color="info"]) {
+  color: var(--ui-cor-texto-info, #33b5ff);
 }
