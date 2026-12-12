@@ -37,20 +37,6 @@ Ao concluir:
 ```
 
 
-### ui-tabela
-```text
-O componente ui-tabela é um grid de dados de alta densidade estilo planilha, com suporte a ordenação, seleção, foco por célula, paginação remota e impressão.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-tabela` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
-3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
-```
-
 ### ui-tabela-propriedades (aliases: `ui-painel-propriedades`, `ui-propriedades`)
 ```text
 O componente ui-tabela-propriedades é um inspetor de propriedades em árvore/categorias (com expressões matemáticas e editores tipados) para objetos CAD/GIS.
@@ -69,6 +55,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-tabela` — alterado (botão "Tentar novamente" parava de funcionar após remover/reinserir a tabela; 292 testes e tipos ok; aguardando lote)
 - [x] `ui-editor-bloco` — alterado (itens inválidos desalinhavam o índice; somente-leitura reabilita Aplicar JSON; digitar+change é 1 passo de desfazer; teste numérico vazio volta ao padrão; aguardando lote)
 - [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
 

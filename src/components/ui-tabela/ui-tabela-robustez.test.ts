@@ -577,3 +577,37 @@ describe('Lote 1: regressão de atributos, ciclo de vida e desempenho', () => {
     expect(t.shadowRoot!.querySelectorAll('tbody tr[data-index]').length).toBe(1);
   });
 });
+
+describe('reconexão no DOM (idempotência de listeners)', () => {
+  it('"Tentar novamente" continua funcionando depois de remover e reinserir a tabela', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let chamadas = 0;
+    const t = criar([{ id: 'n', rotulo: 'N' }], []);
+    t.fetcher = async () => { chamadas++; return new Response('{}', { status: 500, statusText: 'x' }); };
+    t.src = '/api/x';
+    await espera();
+    const antes = chamadas;
+    const pai = t.parentElement!;
+    t.remove();
+    pai.appendChild(t);
+    await espera();
+    const apos = chamadas;
+    (t.shadowRoot!.querySelector('.ui-tabela__erro-acao') as HTMLElement).click();
+    await espera();
+    expect(antes).toBeGreaterThan(0);
+    expect(chamadas).toBeGreaterThan(apos);
+  });
+
+  it('reconectar não duplica o clique nem a seleção (um único ui-linha-clique por clique)', () => {
+    const t = criar([{ id: 'n', rotulo: 'N' }], [{ id: 1, n: 'a' }, { id: 2, n: 'b' }]);
+    const pai = t.parentElement!;
+    t.remove();
+    pai.appendChild(t);
+    t.remove();
+    pai.appendChild(t);
+    const fn = vi.fn();
+    t.addEventListener('ui-linha-clique', fn);
+    (t.shadowRoot!.querySelector('tbody tr[data-index="0"]') as HTMLElement).click();
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});
