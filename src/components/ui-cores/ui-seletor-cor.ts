@@ -8,6 +8,35 @@ import type { AlvoCor, DetalheSeletorCor, OpcoesSeletorCor, SeletorCorAberto, Va
 type CampoAjuste = 'opacidade' | 'espessura';
 const PASSO: Record<CampoAjuste, number> = { opacidade: 1, espessura: 0.5 };
 
+let folhaEstilo: CSSStyleSheet | null | undefined;
+
+/** Estilos compartilhados via `adoptedStyleSheets`; `null` quando o ambiente não suporta (usa `<style>`). */
+function obterFolhaEstilo(): CSSStyleSheet | null {
+  if (folhaEstilo !== undefined) return folhaEstilo;
+  try {
+    if (typeof CSSStyleSheet === 'undefined' || typeof CSSStyleSheet.prototype.replaceSync !== 'function') {
+      folhaEstilo = null;
+    } else {
+      const folha = new CSSStyleSheet();
+      folha.replaceSync(estilos);
+      folhaEstilo = folha;
+    }
+  } catch {
+    folhaEstilo = null;
+  }
+  return folhaEstilo;
+}
+
+/** Chama um callback do consumidor sem deixar uma exceção dele derrubar o seletor. */
+function chamarSeguro<T>(fn: ((detalhe: T) => void) | undefined, detalhe: T) {
+  if (typeof fn !== 'function') return;
+  try {
+    fn(detalhe);
+  } catch (erro) {
+    console.error('[ui-seletor-cor] erro no callback do consumidor', erro);
+  }
+}
+
 /** Configuração aceita por `UISeletorCor.configurar()` (as opções de `abrirSeletorCor` sem âncora e callbacks). */
 export type ConfiguracaoSeletorCor = Omit<
   OpcoesSeletorCor,
@@ -45,7 +74,8 @@ export class UISeletorCor extends SafeHTMLElement {
     preenchimento: '#00e08a' as ValorCor,
     traco: '#ffffff' as ValorCor,
     opacidade: 0.35,
-    espessuraTraco: 2.5
+    espessuraTraco: 2.5,
+    misto: false
   };
 
   constructor() {
@@ -67,7 +97,8 @@ export class UISeletorCor extends SafeHTMLElement {
   /* ---------- API pública ---------- */
 
   /** Define o estado inicial (também usado pelo "Cancelar" para restaurar). */
-  configurar(opcoes: ConfiguracaoSeletorCor = {}) {
+  configurar(opcoes: ConfiguracaoSeletorCor | null = {}) {
+    if (!opcoes || typeof opcoes !== 'object') opcoes = {};
     this._titulo = opcoes.titulo || 'Seletor de cor';
     const temDuasCores = opcoes.preenchimento !== undefined && opcoes.traco !== undefined;
     this._duplo = opcoes.modo ? opcoes.modo === 'duplo' : temDuasCores;
@@ -86,7 +117,8 @@ export class UISeletorCor extends SafeHTMLElement {
       preenchimento: this._preenchimento,
       traco: this._traco,
       opacidade: this._opacidade,
-      espessuraTraco: this._espessura
+      espessuraTraco: this._espessura,
+      misto: this._misto
     };
     if (this.isConnected) this.renderizar();
   }
@@ -163,6 +195,7 @@ export class UISeletorCor extends SafeHTMLElement {
     this._traco = this.inicial.traco;
     this._opacidade = this.inicial.opacidade;
     this._espessura = this.inicial.espessuraTraco;
+    this._misto = this.inicial.misto;
     this.atualizarVisual();
     this.emitir('ui-cor-input', this.obterEstado());
     this.emitir('ui-cor-cancelar', this.obterEstado());
@@ -200,8 +233,10 @@ export class UISeletorCor extends SafeHTMLElement {
       </div>
     `;
 
+    const folha = obterFolhaEstilo();
+    if (folha) this.raiz.adoptedStyleSheets = [folha];
     this.raiz.innerHTML = `
-      <style>${estilos}</style>
+      ${folha ? '' : `<style>${estilos}</style>`}
       <div class="cabecalho">
         <span class="titulo">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -278,7 +313,9 @@ export class UISeletorCor extends SafeHTMLElement {
     const ehTraco = this._alvo === 'traco';
 
     this.raiz.querySelectorAll<HTMLElement>('[data-alvo]').forEach((aba) => {
-      aba.setAttribute('aria-selected', String(aba.dataset.alvo === this._alvo));
+      const ativa = aba.dataset.alvo === this._alvo;
+      aba.setAttribute('aria-selected', String(ativa));
+      aba.tabIndex = ativa ? 0 : -1;
     });
 
     const amostraPreench = q<HTMLElement>('.aba-amostra--preenchimento');
@@ -389,6 +426,15 @@ export class UISeletorCor extends SafeHTMLElement {
 
     r.querySelectorAll<HTMLElement>('[data-alvo]').forEach((aba) => {
       this.listeners.add(aba, 'click', () => this.trocarAlvo(aba.dataset.alvo as AlvoCor));
+      // Abas com tabindex móvel: ←/→ (e Home/End) alternam e levam o foco para a aba ativa
+      this.listeners.add<KeyboardEvent>(aba, 'keydown', (e: KeyboardEvent) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const proximo: AlvoCor = e.key === 'ArrowLeft' || e.key === 'Home' ? 'preenchimento' : 'traco';
+        this.trocarAlvo(proximo);
+        r.querySelector<HTMLElement>(`[data-alvo="${proximo}"]`)?.focus();
+      });
     });
     r.querySelectorAll<HTMLElement>('[data-cor]').forEach((el) => {
       this.listeners.add(el, 'click', () => this.definirCor(el.dataset.cor || ''));
@@ -505,7 +551,9 @@ export function abrirSeletorCor(opcoes: OpcoesSeletorCor): SeletorCorAberto {
   seletorAtivo?.descartar();
 
   const el = document.createElement('ui-seletor-cor') as UISeletorCor;
-  const { ancora, focar, aoAlterar, aoConfirmar, aoCancelar, aoTrocarAlvo, ...config } = opcoes;
+  const { ancora: ancoraBruta, focar, aoAlterar, aoConfirmar, aoCancelar, aoTrocarAlvo, ...config } = (opcoes ?? {}) as OpcoesSeletorCor;
+  // Âncora ausente ou inválida: posiciona no canto da página em vez de quebrar
+  const ancora: Element | null = ancoraBruta instanceof Element ? ancoraBruta : null;
   el.configurar(config);
 
   const bag = new ListenerBag();
@@ -535,16 +583,16 @@ export function abrirSeletorCor(opcoes: OpcoesSeletorCor): SeletorCorAberto {
     descartar() { encerrar(); }
   };
 
-  bag.add<CustomEvent<DetalheSeletorCor>>(el, 'ui-cor-input', (e: CustomEvent<DetalheSeletorCor>) => aoAlterar?.(e.detail));
+  bag.add<CustomEvent<DetalheSeletorCor>>(el, 'ui-cor-input', (e: CustomEvent<DetalheSeletorCor>) => chamarSeguro(aoAlterar, e.detail));
   bag.add<CustomEvent<DetalheSeletorCor>>(el, 'ui-cor-confirmar', (e: CustomEvent<DetalheSeletorCor>) => {
-    if (encerrar()) aoConfirmar?.(e.detail);
+    if (encerrar()) chamarSeguro(aoConfirmar, e.detail);
   });
   bag.add<CustomEvent<DetalheSeletorCor>>(el, 'ui-cor-cancelar', (e: CustomEvent<DetalheSeletorCor>) => {
-    if (encerrar()) aoCancelar?.(e.detail);
+    if (encerrar()) chamarSeguro(aoCancelar, e.detail);
   });
   bag.add<CustomEvent<{ alvo: AlvoCor }>>(el, 'ui-alvo-change', (e: CustomEvent<{ alvo: AlvoCor }>) => {
     e.stopPropagation();
-    aoTrocarAlvo?.(e.detail.alvo);
+    chamarSeguro(aoTrocarAlvo, e.detail.alvo);
   });
 
   bag.add(el, 'pointerdown', (e: Event) => e.stopPropagation());
@@ -559,7 +607,7 @@ export function abrirSeletorCor(opcoes: OpcoesSeletorCor): SeletorCorAberto {
 
   bag.add<PointerEvent>(window, 'pointerdown', (e: PointerEvent) => {
     const caminho = e.composedPath();
-    if (!caminho.includes(el) && !caminho.includes(ancora)) controle.fechar(true);
+    if (!caminho.includes(el) && !(ancora && caminho.includes(ancora))) controle.fechar(true);
   }, true);
   bag.add<KeyboardEvent>(window, 'keydown', (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -584,9 +632,9 @@ export function fecharSeletorCor(confirmar = true) {
   seletorAtivo?.fechar(confirmar);
 }
 
-function posicionar(el: HTMLElement, ancora: Element) {
+function posicionar(el: HTMLElement, ancora: Element | null) {
   const margem = 10;
-  const a = ancora.getBoundingClientRect();
+  const a = ancora?.getBoundingClientRect() ?? { left: 0, right: 0, top: 0 };
   const largura = el.offsetWidth;
   const altura = el.offsetHeight;
   let left = a.right + margem;
