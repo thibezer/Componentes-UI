@@ -69,7 +69,7 @@ Ao concluir:
 
 ## Prontos
 
-- [x] `ui-editor-bloco` — alterado (itens inválidos no array desalinhavam o índice da tela; 55 testes e tipos ok; aguardando lote)
+- [x] `ui-editor-bloco` — alterado (itens inválidos desalinhavam o índice; somente-leitura reabilita Aplicar JSON; digitar+change é 1 passo de desfazer; teste numérico vazio volta ao padrão; aguardando lote)
 - [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
 
 - [x] `ui-paleta-ferramentas` — alterado (itens/filhos hostis não lançam mais; 233 testes e tipos ok)

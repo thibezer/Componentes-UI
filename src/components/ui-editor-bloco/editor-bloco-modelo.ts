@@ -272,6 +272,10 @@ export class ModeloEditorBloco {
     if (!alvo) return false;
     const v = valor === undefined ? undefined : clonar(valor);
     if (valor !== undefined && v === null && valor !== null) return false;
+    // mesmo valor que já está lá (ex.: o `change` logo após digitar): nada muda, não vira passo do histórico
+    let atual: unknown = alvo;
+    for (const p of partes) atual = simples(atual) ? atual[p] : undefined;
+    if (JSON.stringify(atual) === JSON.stringify(v)) return false;
     this.registrar(agrupar ? `${secao}:${indice}:${chave}` : null);
     let o: Obj = alvo;
     for (let i = 0; i < partes.length - 1; i++) {

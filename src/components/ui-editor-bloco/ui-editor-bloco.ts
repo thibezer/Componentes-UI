@@ -259,7 +259,8 @@ export class UIEditorBloco extends SafeHTMLElement {
       renderizarTeste(r, v.ok ? (v.definicao ?? null) : null, this.valoresTeste);
       if (!this.shadow.activeElement || this.shadow.activeElement !== r.json) r.json.value = JSON.stringify(this.modelo.definicao, null, 2);
     }
-    for (const b of [r.salvar, r.aplicarJson, r.subir, r.descer, r.duplicar, r.remover, r.desfazer, r.refazer]) if (ro) b.disabled = true;
+    for (const b of [r.subir, r.descer, r.duplicar, r.remover, r.desfazer, r.refazer]) if (ro) b.disabled = true;
+    r.aplicarJson.disabled = ro;
     r.json.readOnly = ro;
     r.salvar.disabled = ro || !v.ok;
     r.estado.textContent = v.ok ? 'Definição válida' : `${v.erros.length} problema${v.erros.length === 1 ? '' : 's'}`;
@@ -337,7 +338,8 @@ export class UIEditorBloco extends SafeHTMLElement {
   private aoValorTeste(ctl: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): void {
     const id = ctl.dataset.parametro as string;
     const entrada = ctl as HTMLInputElement;
-    this.valoresTeste[id] = entrada.type === 'checkbox' ? entrada.checked : entrada.type === 'number' ? Number(entrada.value) : entrada.value;
+    if (entrada.type === 'number' && (entrada.value.trim() === '' || !Number.isFinite(Number(entrada.value)))) delete this.valoresTeste[id];
+    else this.valoresTeste[id] = entrada.type === 'checkbox' ? entrada.checked : entrada.type === 'number' ? Number(entrada.value) : entrada.value;
     this.atualizar(false);
   }
 
