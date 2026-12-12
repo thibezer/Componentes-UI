@@ -1,6 +1,7 @@
 :host {
   display: block;
   box-sizing: border-box;
+  contain: layout style;
 }
 
 :host([inline]) {
@@ -75,7 +76,7 @@
 }
 
 .ui-skeleton--circular {
-  border-radius: 50% !important;
+  border-radius: 50%;
   aspect-ratio: 1;
   width: var(--ui-skeleton-largura, 40px);
   height: var(--ui-skeleton-altura, 40px);
@@ -90,7 +91,7 @@
 .ui-skeleton__linhas {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ui-espaco-sm, 8px);
   width: 100%;
 }
 
@@ -106,9 +107,9 @@
 .ui-skeleton--card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--ui-raio-borda, 10px);
+  gap: var(--ui-espaco-sm, 12px);
+  padding: var(--ui-espaco-md, 16px);
+  border-radius: var(--ui-raio-lg, 10px);
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.08));
   background: var(--ui-degrade-interno, var(--ui-skeleton-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
   animation: none;
@@ -121,13 +122,13 @@
 .ui-skeleton__card-media {
   width: 100%;
   height: 120px;
-  border-radius: 6px;
+  border-radius: var(--ui-raio-borda, 6px);
 }
 
 .ui-skeleton__card-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--ui-espaco-sm, 10px);
 }
 
 .ui-skeleton__card-avatar {
