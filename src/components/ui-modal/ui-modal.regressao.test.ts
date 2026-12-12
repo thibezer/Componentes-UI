@@ -187,4 +187,52 @@ describe('rótulo acessível', () => {
     expect(m.shadowRoot!.querySelector('img')).toBeNull();
     expect(m.shadowRoot!.querySelector('.ui-modal__titulo')!.textContent).toBe('<img src=x onerror=alert(1)>');
   });
+
+  it('título visual continua exibido mesmo quando aria-label também está presente', () => {
+    const m = montar({ 'aria-label': 'Diálogo acessível', titulo: 'Título Visível' });
+    const tituloEl = m.shadowRoot!.querySelector('.ui-modal__titulo') as HTMLElement;
+    expect(tituloEl.textContent).toBe('Título Visível');
+    expect(tituloEl.style.display).toBe('block');
+
+    m.removeAttribute('titulo');
+    expect(tituloEl.textContent).toBe('');
+    expect(tituloEl.style.display).toBe('none');
+  });
+});
+
+describe('propriedades JS e ciclo de vida', () => {
+  it('propriedades titulo, bloquearFechamento, bottomSheet e naoModal sincronizam atributos', () => {
+    const m = montar();
+    m.titulo = 'Novo Título';
+    expect(m.getAttribute('titulo')).toBe('Novo Título');
+    expect(m.titulo).toBe('Novo Título');
+
+    m.titulo = '';
+    expect(m.hasAttribute('titulo')).toBe(false);
+
+    m.bloquearFechamento = true;
+    expect(m.hasAttribute('bloquear-fechamento')).toBe(true);
+    m.bloquearFechamento = false;
+    expect(m.hasAttribute('bloquear-fechamento')).toBe(false);
+
+    m.bottomSheet = true;
+    expect(m.hasAttribute('bottom-sheet')).toBe(true);
+    m.bottomSheet = false;
+    expect(m.hasAttribute('bottom-sheet')).toBe(false);
+
+    m.naoModal = true;
+    expect(m.hasAttribute('nao-modal')).toBe(true);
+    m.naoModal = false;
+    expect(m.hasAttribute('nao-modal')).toBe(false);
+  });
+
+  it('desconectar imediatamente após abrir cancela o timer de foco sem efeitos colaterais', async () => {
+    const m = montar({ titulo: 'Rápido' });
+    const dialog = m.shadowRoot!.querySelector('.ui-modal__dialog') as HTMLElement;
+    const focusSpy = vi.spyOn(dialog, 'focus');
+    m.abrir();
+    m.remove();
+    await esperar(20);
+    expect(focusSpy).not.toHaveBeenCalled();
+  });
 });

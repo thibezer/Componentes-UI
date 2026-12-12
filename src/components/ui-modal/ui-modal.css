@@ -12,7 +12,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.7);
+  background: var(--ui-modal-backdrop-fundo, rgba(0, 0, 0, 0.7));
   backdrop-filter: blur(4px);
   z-index: calc(var(--ui-z-modal, 1000) - 1);
   opacity: 0;
@@ -34,9 +34,9 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%) scale(0.95);
-  max-width: 560px;
+  max-width: var(--ui-modal-largura-max, 560px);
   width: 90%;
-  max-height: 85vh;
+  max-height: var(--ui-modal-altura-max, 85vh);
   background: var(--ui-degrade-interno, var(--ui-modal-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.16));
   border-radius: var(--ui-raio-borda, 12px);
@@ -151,7 +151,7 @@
 }
 
 .ui-modal__close:hover {
-  color: #ffffff;
+  color: var(--ui-cor-texto, #ffffff);
   background: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 10%, transparent);
 }
 
@@ -250,13 +250,13 @@
 
 
 /* Customização Squarecircles */
-:host(.squarecircle) .ui-modal__painel,
-:host(.squarecircles) .ui-modal__painel,
-:host(.ui-squarecircle) .ui-modal__painel,
-:host(.ui-squarecircles) .ui-modal__painel,
-:host([formato="squarecircle"]) .ui-modal__painel,
-:host([formato="squarecircles"]) .ui-modal__painel,
-:host([formato="squircle"]) .ui-modal__painel {
+:host(.squarecircle) .ui-modal__dialog,
+:host(.squarecircles) .ui-modal__dialog,
+:host(.ui-squarecircle) .ui-modal__dialog,
+:host(.ui-squarecircles) .ui-modal__dialog,
+:host([formato="squarecircle"]) .ui-modal__dialog,
+:host([formato="squarecircles"]) .ui-modal__dialog,
+:host([formato="squircle"]) .ui-modal__dialog {
   border-radius: var(--ui-raio-xl, 16px);
 }
 

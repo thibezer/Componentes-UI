@@ -1,11 +1,56 @@
 import estilos from './ui-modal.css?inline';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ListenerBag } from '../../core/listener-bag';
+import { gerarIdUnico } from '../../core/acessibilidade';
+import { montarShadowModal } from './modal-template';
 import { empilharModal, desempilharModal, ehModalDoTopo } from './modal-pilha';
 import { contemFoco, elementoAtivoProfundo, focarConteudoInicial, prenderTab } from './modal-foco';
 import { iniciarArrasto, resetarPosicao } from './modal-arrastar';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
 
+/**
+ * Janela de diálogo sobreposta (`<ui-modal>`) com pilha de modais, armadilha de foco,
+ * bloqueio coordenado de rolagem, `inert` no fundo e modo janela flutuante (`nao-modal`).
+ *
+ * @tag ui-modal
+ * @alias ui-dialog
+ *
+ * @attr {boolean} aberto - Controla se o modal está visível (sinônimo: `open`).
+ * @attr {string} titulo - Título exibido no cabeçalho e associado via `aria-labelledby` (sinônimo: `title`).
+ * @attr {string} aria-label - Rótulo acessível direto para o diálogo (sinônimo: `rotulo`).
+ * @attr {string} aria-labelledby - ID externo para rotular o diálogo.
+ * @attr {boolean} bottom-sheet - Exibe o modal ancorado na base da tela como folha inferior.
+ * @attr {boolean} bloquear-fechamento - Impede fechamento por clique no fundo, botão fechar ou tecla `Escape`.
+ * @attr {boolean} nao-modal - Modo janela flutuante arrastável, sem fundo escuro, sem `inert` e sem trava de rolagem.
+ *
+ * @prop {boolean} aberto - Estado aberto/fechado do modal.
+ * @prop {string} titulo - Título exibido no cabeçalho.
+ * @prop {boolean} bloquearFechamento - Bloqueia o fechamento interativo do modal.
+ * @prop {boolean} bottomSheet - Alterna o modo folha inferior.
+ * @prop {boolean} naoModal - Alterna o modo janela flutuante não-modal.
+ *
+ * @fires ui-abrir - Disparado quando o modal é aberto (`bubbles: true, composed: true`).
+ * @fires ui-fechar - Disparado quando o modal é fechado (`bubbles: true, composed: true`).
+ *
+ * @slot - Conteúdo principal do corpo do modal.
+ * @slot rodape - Ações e conteúdo do rodapé (sinônimo: `footer`).
+ *
+ * @csspart fundo - Camada de backdrop escurecido atrás do diálogo.
+ * @csspart painel - Contêiner principal do diálogo.
+ * @csspart alca - Alça visual exibida no topo quando em modo `bottom-sheet`.
+ * @csspart cabecalho - Cabeçalho com título e botão de fechar.
+ * @csspart titulo - Elemento de título `<h3>`.
+ * @csspart fechar - Botão de fechar `✕`.
+ * @csspart corpo - Área rolável do conteúdo principal.
+ * @csspart rodape - Área de rodapé para ações.
+ *
+ * @cssprop --ui-modal-fundo - Cor/fundo do painel do modal.
+ * @cssprop --ui-modal-rodape-fundo - Fundo da área de rodapé.
+ * @cssprop --ui-modal-backdrop-fundo - Cor de fundo do backdrop escurecido.
+ * @cssprop --ui-modal-largura-max - Largura máxima do painel (padrão `560px`).
+ * @cssprop --ui-modal-altura-max - Altura máxima do painel (padrão `85vh`).
+ * @cssprop --ui-z-modal - Índice z do diálogo (padrão `1000`).
+ */
 export class UIModal extends SafeHTMLElement {
   static get observedAttributes() {
     return [
@@ -28,41 +73,32 @@ export class UIModal extends SafeHTMLElement {
   private tituloElement: HTMLHeadingElement;
   private closeElement: HTMLButtonElement;
   private headerElement: HTMLElement;
+  private footerElement: HTMLElement | null;
+  private footerSlots: HTMLSlotElement[];
   private cancelarArrasto: (() => void) | null = null;
   private ouvintes = new ListenerBag();
   private _elementoGatilho: HTMLElement | null = null;
   private _tituloId: string;
+  private _timerFoco: ReturnType<typeof setTimeout> | null = null;
   /** Estado já aplicado (pilha, inert, scroll, eventos); difere de `aberto` durante uma transição. */
   private _estaAberto = false;
 
   constructor() {
     super();
-    this._tituloId = `ui-modal-title-${Math.random().toString(36).substring(2, 9)}`;
+    this._tituloId = gerarIdUnico('ui-modal-title');
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-modal__backdrop" part="fundo"></div>
-      <div class="ui-modal__dialog" part="painel" role="dialog" aria-modal="true" aria-labelledby="${this._tituloId}" tabindex="-1">
-        <div class="ui-modal__handle"></div>
-        <div class="ui-modal__header" part="cabecalho">
-          <h3 class="ui-modal__titulo" part="titulo" id="${this._tituloId}"></h3>
-          <button class="ui-modal__close" part="fechar" type="button" aria-label="Fechar modal" title="Fechar">✕</button>
-        </div>
-        <div class="ui-modal__body" part="corpo">
-          <slot></slot>
-        </div>
-        <div class="ui-modal__footer" part="rodape">
-          <slot name="rodape"></slot>
-          <slot name="footer"></slot>
-        </div>
-      </div>
-    `;
+    montarShadowModal(shadow, estilos);
 
     this.backdropElement = shadow.querySelector('.ui-modal__backdrop')!;
     this.dialogElement = shadow.querySelector('.ui-modal__dialog')!;
     this.tituloElement = shadow.querySelector('.ui-modal__titulo')!;
     this.closeElement = shadow.querySelector('.ui-modal__close')!;
     this.headerElement = shadow.querySelector('.ui-modal__header')!;
+    this.footerElement = shadow.querySelector('.ui-modal__footer');
+    this.footerSlots = Array.from(shadow.querySelectorAll('slot[name="rodape"], slot[name="footer"]'));
+
+    this.tituloElement.id = this._tituloId;
+    this.dialogElement.setAttribute('aria-labelledby', this._tituloId);
   }
 
   connectedCallback() {
@@ -71,7 +107,7 @@ export class UIModal extends SafeHTMLElement {
     this.ouvintes.add(this.closeElement, 'click', this.handleCloseClick);
     this.ouvintes.add(window, 'keydown', this.handleKeyDown);
     this.ouvintes.add(this.headerElement, 'pointerdown', this.handleHeaderPointerDown);
-    this.shadowRoot!.querySelectorAll('slot').forEach((slot) => {
+    this.footerSlots.forEach((slot) => {
       this.ouvintes.add(slot, 'slotchange', this.handleSlotChange);
     });
 
@@ -80,6 +116,7 @@ export class UIModal extends SafeHTMLElement {
 
   disconnectedCallback() {
     this.ouvintes.cleanup();
+    this.limparTimerFoco();
     this.cancelarArrasto?.();
     this.cancelarArrasto = null;
 
@@ -89,8 +126,16 @@ export class UIModal extends SafeHTMLElement {
     }
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(_name: string, oldVal: string | null, value: string | null) {
+    if (oldVal === value) return;
     this.syncState();
+  }
+
+  private limparTimerFoco() {
+    if (this._timerFoco !== null) {
+      clearTimeout(this._timerFoco);
+      this._timerFoco = null;
+    }
   }
 
   private handleSlotChange = () => {
@@ -110,6 +155,35 @@ export class UIModal extends SafeHTMLElement {
     }
   }
 
+  get titulo(): string {
+    return this.getAttribute('titulo') || this.getAttribute('title') || '';
+  }
+
+  set titulo(val: string) {
+    if (val) {
+      this.setAttribute('titulo', val);
+    } else {
+      this.removeAttribute('titulo');
+      this.removeAttribute('title');
+    }
+  }
+
+  get bloquearFechamento(): boolean {
+    return this.hasAttribute('bloquear-fechamento');
+  }
+
+  set bloquearFechamento(val: boolean) {
+    this.toggleAttribute('bloquear-fechamento', Boolean(val));
+  }
+
+  get bottomSheet(): boolean {
+    return this.hasAttribute('bottom-sheet');
+  }
+
+  set bottomSheet(val: boolean) {
+    this.toggleAttribute('bottom-sheet', Boolean(val));
+  }
+
   public abrir() {
     this.aberto = true;
   }
@@ -120,6 +194,10 @@ export class UIModal extends SafeHTMLElement {
    */
   get naoModal(): boolean {
     return this.hasAttribute('nao-modal');
+  }
+
+  set naoModal(val: boolean) {
+    this.toggleAttribute('nao-modal', Boolean(val));
   }
 
   /** Fecha o modal, exceto com `bloquear-fechamento` (remova o atributo ou use `aberto = false` para forçar). */
@@ -141,13 +219,16 @@ export class UIModal extends SafeHTMLElement {
     this.dispatchEvent(new CustomEvent('ui-abrir', { bubbles: true, composed: true }));
 
     // Aguarda o slot ser renderizado para localizar o conteúdo focável
-    setTimeout(() => {
+    this.limparTimerFoco();
+    this._timerFoco = setTimeout(() => {
+      this._timerFoco = null;
       if (this._estaAberto) focarConteudoInicial(this.shadowRoot!, this.dialogElement);
     }, 0);
   }
 
   private aoFechar() {
     this._estaAberto = false;
+    this.limparTimerFoco();
     desempilharModal(this);
     this.cancelarArrasto?.();
     this.cancelarArrasto = null;
@@ -166,13 +247,15 @@ export class UIModal extends SafeHTMLElement {
 
   private syncState() {
     const isAberto = this.aberto;
-    const tituloText = this.getAttribute('titulo') || this.getAttribute('title') || '';
-    const footerSlot = this.shadowRoot?.querySelector('.ui-modal__footer') as HTMLElement | null;
+    const tituloText = this.titulo;
 
     // Acessibilidade semântica WAI-ARIA
     this.dialogElement.setAttribute('aria-hidden', String(!isAberto));
     this.dialogElement.setAttribute('aria-modal', String(!this.naoModal));
     aplicarDegradeNoElemento(this, this.dialogElement);
+
+    this.tituloElement.textContent = tituloText;
+    this.tituloElement.style.display = tituloText ? 'block' : 'none';
 
     const ariaLabel = this.getAttribute('aria-label') || this.getAttribute('rotulo');
     const ariaLabelledby = this.getAttribute('aria-labelledby');
@@ -184,25 +267,21 @@ export class UIModal extends SafeHTMLElement {
       this.dialogElement.setAttribute('aria-labelledby', ariaLabelledby);
       this.dialogElement.removeAttribute('aria-label');
     } else if (tituloText) {
-      this.tituloElement.textContent = tituloText;
-      this.tituloElement.style.display = 'block';
       this.dialogElement.setAttribute('aria-labelledby', this._tituloId);
       this.dialogElement.removeAttribute('aria-label');
     } else {
-      this.tituloElement.style.display = 'none';
       this.dialogElement.removeAttribute('aria-labelledby');
       this.dialogElement.setAttribute('aria-label', 'Diálogo modal');
     }
 
     // Ocultar rodapé se não houver elementos atribuídos
-    if (footerSlot) {
-      const footerSlots = Array.from(this.shadowRoot?.querySelectorAll('slot[name="rodape"], slot[name="footer"]') || []) as HTMLSlotElement[];
-      const hasFooterContent = footerSlots.some(s => {
+    if (this.footerElement) {
+      const hasFooterContent = this.footerSlots.some((s) => {
         const nodes = s.assignedNodes({ flatten: true });
-        return nodes.some(node => node.nodeType === Node.ELEMENT_NODE || (node.textContent && node.textContent.trim() !== ''));
+        return nodes.some((node) => node.nodeType === Node.ELEMENT_NODE || (node.textContent && node.textContent.trim() !== ''));
       }) || this.querySelector('[slot="rodape"], [slot="footer"]') !== null;
 
-      footerSlot.style.display = hasFooterContent ? 'flex' : 'none';
+      this.footerElement.style.display = hasFooterContent ? 'flex' : 'none';
     }
 
     // Transição de estado (inert, bloqueio de rolagem, eventos e foco) só com o elemento no documento
