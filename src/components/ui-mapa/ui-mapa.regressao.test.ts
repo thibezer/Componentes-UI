@@ -368,3 +368,57 @@ describe('<ui-mapa-linha> - revisão ui-kit-autor (adversarial)', () => {
     expect(performance.now() - t).toBeLessThan(2000);
   });
 });
+
+describe('<ui-mapa> - revisão ui-kit-autor (2ª rodada)', () => {
+  it('falha ao inicializar não deixa o contêiner preso: reconectar recria o mapa (falhava antes: "Map container is already initialized")', async () => {
+    const base = await montarMapa();
+    const L = (window as unknown as { L: { control: { layers: (...a: unknown[]) => unknown } } }).L;
+    base.remove();
+    const original = L.control.layers;
+    L.control.layers = () => { throw new Error('falha simulada'); };
+    const aoErro = vi.fn();
+    const el = document.createElement('ui-mapa') as UIMapa;
+    el.setAttribute('camadas', 'osm,satelite');
+    el.addEventListener('ui-mapa-erro', aoErro);
+    document.body.appendChild(el);
+    await esperar(60);
+    expect(aoErro).toHaveBeenCalledTimes(1);
+    expect(aoErro.mock.calls[0][0].detail.motivo).toBe('erro-inicializacao');
+    expect(el.getMap()).toBeNull();
+
+    L.control.layers = original;
+    el.remove();
+    document.body.appendChild(el);
+    for (let i = 0; i < 40 && !el.getMap(); i++) await esperar(5);
+    expect(el.getMap()).not.toBeNull();
+  });
+
+  it('trocar camadas com falha do Leaflet não lança e emite ui-mapa-erro (falhava antes: exceção no attributeChangedCallback)', async () => {
+    const mapa = await montarMapa();
+    const L = (window as unknown as { L: { control: { layers: (...a: unknown[]) => unknown } } }).L;
+    const original = L.control.layers;
+    L.control.layers = () => { throw new Error('falha simulada'); };
+    const aoErro = vi.fn();
+    mapa.addEventListener('ui-mapa-erro', aoErro);
+    expect(() => mapa.setAttribute('camadas', 'osm,ruas')).not.toThrow();
+    L.control.layers = original;
+    expect(aoErro).toHaveBeenCalledTimes(1);
+    expect(aoErro.mock.calls[0][0].detail.motivo).toBe('erro-camadas');
+  });
+
+  it('mapa.remove() lançando ao desconectar não propaga (falhava antes)', async () => {
+    const mapa = await montarMapa();
+    vi.spyOn(mapa.getMap()!, 'remove').mockImplementation(() => { throw new Error('boom'); });
+    expect(() => mapa.remove()).not.toThrow();
+    expect(mapa.getMap()).toBeNull();
+  });
+
+  it('centralizar() com zoom aplica a vista uma única vez (falhava antes: 3 setView encadeados)', async () => {
+    const mapa = await montarMapa({ lat: '0', lng: '0', zoom: '5' });
+    const espiao = vi.spyOn(mapa.getMap()!, 'setView');
+    mapa.centralizar(-15.78, -47.93, 12);
+    expect(espiao).toHaveBeenCalledTimes(1);
+    expect(mapa.getAttribute('lat')).toBe('-15.78');
+    expect(mapa.getMap()!.getZoom()).toBe(12);
+  });
+});
