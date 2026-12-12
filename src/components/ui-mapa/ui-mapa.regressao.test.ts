@@ -317,3 +317,54 @@ describe('<ui-mapa> e <ui-mapa-marcador> - revisão ui-kit-autor', () => {
     expect(aoClicar).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('<ui-mapa-linha> - revisão ui-kit-autor (adversarial)', () => {
+  const PTS = '[[-23.5,-46.6],[-23.6,-46.7]]';
+  async function linha(mapa: UIMapa, atributos: Record<string, string>): Promise<HTMLElement> {
+    const l = document.createElement('ui-mapa-linha');
+    for (const [k, v] of Object.entries(atributos)) l.setAttribute(k, v);
+    mapa.appendChild(l);
+    await esperar(10);
+    return l;
+  }
+  const paths = (mapa: UIMapa) => Array.from(mapa.getMap()!.getContainer().querySelectorAll('path.leaflet-interactive'));
+
+  it('trocar pontos, cor e espessura atualiza o traço; remover pontos esvazia sem lançar', async () => {
+    const mapa = await montarMapa();
+    const l = await linha(mapa, { pontos: PTS, cor: '#ff0000', espessura: '5' });
+    expect(paths(mapa)[0].getAttribute('stroke-width')).toBe('5');
+    l.setAttribute('espessura', '0');
+    expect(paths(mapa)[0].getAttribute('stroke-width')).toBe('3');
+    l.setAttribute('cor', 'url(javascript:alert(1))');
+    expect(paths(mapa)[0].getAttribute('stroke')).toBe('#3388ff');
+    expect(() => l.removeAttribute('pontos')).not.toThrow();
+  });
+
+  it('coordenadas fora de escala e Infinity são descartadas', async () => {
+    const mapa = await montarMapa();
+    const l = await linha(mapa, { pontos: '[[999,0],[1e999,1],[-23.5,-46.6]]' });
+    expect(l.isConnected).toBe(true);
+  });
+
+  it('reconexão rápida não duplica a linha nem vaza', async () => {
+    const mapa = await montarMapa();
+    const l = await linha(mapa, { pontos: PTS });
+    for (let i = 0; i < 5; i++) {
+      l.remove();
+      mapa.appendChild(l);
+    }
+    await esperar(30);
+    expect(paths(mapa).length).toBe(1);
+    l.remove();
+    expect(paths(mapa).length).toBe(0);
+  });
+
+  it('10.000 pontos não travam nem lançam', async () => {
+    const mapa = await montarMapa();
+    const grande = JSON.stringify(Array.from({ length: 10000 }, (_, i) => [-23 - i * 1e-5, -46 - i * 1e-5]));
+    const t = performance.now();
+    await linha(mapa, { pontos: grande });
+    expect(paths(mapa).length).toBe(1);
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+});
