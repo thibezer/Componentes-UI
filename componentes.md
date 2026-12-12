@@ -85,22 +85,6 @@ Ao concluir:
 ```
 
 
-### ui-paleta-ferramentas
-```text
-O componente ui-paleta-ferramentas é uma barra ou grade responsiva de ferramentas (com navegação roving tabindex) usada em editores CAD e pranchas.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-paleta-ferramentas` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
-
-
 ### ui-tabela
 ```text
 O componente ui-tabela é um grid de dados de alta densidade estilo planilha, com suporte a ordenação, seleção, foco por célula, paginação remota e impressão.
@@ -135,6 +119,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-paleta-ferramentas` — alterado (itens/filhos hostis não lançam mais; 233 testes e tipos ok)
 - [x] `ui-linha` — alterado (aguardando lote)
 - [x] `ui-mapa` — alterado (aguardando lote)
 - [x] `ui-campo-texto` (alias: `ui-input`) — alterado
