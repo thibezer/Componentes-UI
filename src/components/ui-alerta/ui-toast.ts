@@ -1,39 +1,71 @@
 import { UIAlerta } from './ui-alerta-base';
 import { definirCustomElement } from '../../core/ssr-safe';
+import { focoEmCampoDeTexto } from '../../core/alvo-digitavel';
 
 import type { UIToastAcao, UIToastOpcoes } from '../../core/tipos-toast';
 import { UIBus } from '../../core/ui-bus';
 
 export type { UIToastAcao, UIToastOpcoes };
 
+type PosicaoToast = NonNullable<UIToastOpcoes['posicao']>;
+
+const POSICOES_VALIDAS: ReadonlySet<PosicaoToast> = new Set([
+  'bottom-right',
+  'top-right',
+  'bottom-left',
+  'top-left',
+  'bottom-center',
+  'top-center'
+]);
+
+const TIPOS_ACAO_VALIDOS = new Set(['primario', 'secundario', 'destrutivo']);
+
+function normalizarPosicao(posicao?: string | null): PosicaoToast {
+  if (posicao && POSICOES_VALIDAS.has(posicao as PosicaoToast)) {
+    return posicao as PosicaoToast;
+  }
+  return 'bottom-right';
+}
+
 export class UIToast extends UIAlerta {
-  private timerId: any = null;
+  private timerId: ReturnType<typeof setTimeout> | null = null;
   private tempoRestante: number = 4000;
   private inicioTimestamp: number = 0;
   private isPausado: boolean = false;
+  private fechado: boolean = false;
   private acaoConfig?: UIToastAcao;
   private containerRef: HTMLElement | null = null;
 
-  public configurarAcao(acao: UIToastAcao) {
+  public configurarAcao(acao: UIToastAcao | null | undefined) {
+    if (!acao || typeof acao !== 'object' || !acao.rotulo) {
+      this.acaoConfig = undefined;
+      this.botaoAcaoElement.textContent = '';
+      this.acoesElement.style.display = 'none';
+      return;
+    }
     this.acaoConfig = acao;
-    this.botaoAcaoElement.textContent = acao.rotulo;
+    this.botaoAcaoElement.textContent = String(acao.rotulo);
     this.acoesElement.style.display = 'flex';
-    const tipo = acao.tipo || 'primario';
+    const tipo = acao.tipo && TIPOS_ACAO_VALIDOS.has(acao.tipo) ? acao.tipo : 'primario';
     this.botaoAcaoElement.className = `ui-alerta__botao-acao ui-alerta__botao-acao--${tipo}`;
   }
 
   connectedCallback() {
     super.connectedCallback();
+    this.fechado = false;
+    this.isPausado = false;
+    this.progressoBarra.style.animationPlayState = 'running';
     this.containerRef = this.parentElement;
     this.alertaElement.classList.add('ui-toast__banner');
+    this.closeElement.setAttribute('aria-label', 'Fechar notificação');
 
-    if (this.acaoConfig) {
-      this.listeners.add(this.botaoAcaoElement, 'click', this.handleAcaoClick);
-    }
+    // Registra incondicionalmente para suportar configurarAcao() chamado após a conexão no DOM
+    this.listeners.add(this.botaoAcaoElement, 'click', this.handleAcaoClick);
+    this.listeners.add(this, 'keydown', this.handleKeyDown);
 
     const duracaoStr = this.getAttribute('duracao') || this.getAttribute('duration') || '4000';
     const duracao = parseInt(duracaoStr, 10);
-    this.tempoRestante = isNaN(duracao) ? 4000 : duracao;
+    this.tempoRestante = Number.isFinite(duracao) ? duracao : 4000;
 
     if (this.tempoRestante > 0) {
       this.progressoContainer.style.display = 'block';
@@ -54,6 +86,12 @@ export class UIToast extends UIAlerta {
   }
 
   public override fechar(): void {
+    if (this.fechado) return;
+    this.fechado = true;
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
     const container = this.parentElement || this.containerRef;
     super.fechar();
     if (container && container.id.startsWith('ui-toast-container-') && container.children.length === 0) {
@@ -73,16 +111,26 @@ export class UIToast extends UIAlerta {
     }
   }
 
+  private handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    if (focoEmCampoDeTexto(e)) return;
+    if (this.hasAttribute('fechavel') || this.hasAttribute('dismissible')) {
+      e.stopPropagation();
+      this.fechar();
+    }
+  };
+
   private handleAcaoClick = (e: Event) => {
+    if (!this.acaoConfig) return;
     e.stopPropagation();
-    if (this.acaoConfig?.onClick) {
+    if (typeof this.acaoConfig.onClick === 'function') {
       this.acaoConfig.onClick(e as MouseEvent);
     }
     this.dispatchEvent(
       new CustomEvent('ui-toast-acao', {
         detail: {
-          rotulo: this.acaoConfig?.rotulo,
-          tipo: this.acaoConfig?.tipo
+          rotulo: this.acaoConfig.rotulo,
+          tipo: this.acaoConfig.tipo
         },
         bubbles: true,
         composed: true
@@ -112,16 +160,20 @@ export class UIToast extends UIAlerta {
   };
 
   private retomarTimer = () => {
-    if (!this.isPausado || this.tempoRestante <= 0) return;
+    if (!this.isPausado) return;
     // mouse saiu mas o foco continua dentro (ou o contrário): a barra (CSS :hover/:focus-within) segue pausada, o timer também
     if (this.matches(':hover') || this.matches(':focus-within')) return;
     this.isPausado = false;
+    if (this.tempoRestante <= 0) {
+      this.fechar();
+      return;
+    }
     this.progressoBarra.style.animationPlayState = 'running';
     // sem piso artificial: o timer fecha junto com o fim da barra
     this.iniciarTimer(this.tempoRestante);
   };
 
-  private static obterContainer(posicao: string): HTMLElement {
+  private static obterContainer(posicao: PosicaoToast): HTMLElement {
     const containerId = `ui-toast-container-${posicao}`;
     let container = document.getElementById(containerId);
     if (!container) {
@@ -137,31 +189,40 @@ export class UIToast extends UIAlerta {
       container.style.boxSizing = 'border-box';
       container.style.transition = 'all 0.2s ease';
 
+      const topSafe = 'calc(20px + env(safe-area-inset-top, 0px))';
+      const bottomSafe = 'calc(20px + env(safe-area-inset-bottom, 0px))';
+
       if (posicao === 'top-right') {
         container.style.top = '20px';
+        container.style.top = topSafe;
         container.style.right = '20px';
         container.style.flexDirection = 'column';
       } else if (posicao === 'top-left') {
         container.style.top = '20px';
+        container.style.top = topSafe;
         container.style.left = '20px';
         container.style.flexDirection = 'column';
       } else if (posicao === 'bottom-left') {
         container.style.bottom = '20px';
+        container.style.bottom = bottomSafe;
         container.style.left = '20px';
         container.style.flexDirection = 'column-reverse';
       } else if (posicao === 'top-center') {
         container.style.top = '20px';
+        container.style.top = topSafe;
         container.style.left = '50%';
         container.style.transform = 'translateX(-50%)';
         container.style.flexDirection = 'column';
       } else if (posicao === 'bottom-center') {
         container.style.bottom = '20px';
+        container.style.bottom = bottomSafe;
         container.style.left = '50%';
         container.style.transform = 'translateX(-50%)';
         container.style.flexDirection = 'column-reverse';
       } else {
         // bottom-right (padrão)
         container.style.bottom = '20px';
+        container.style.bottom = bottomSafe;
         container.style.right = '20px';
         container.style.flexDirection = 'column-reverse';
       }
@@ -169,21 +230,26 @@ export class UIToast extends UIAlerta {
       if (posicao.startsWith('bottom') && typeof window !== 'undefined' && window.innerWidth <= 640) {
         container.style.bottom = 'auto';
         container.style.top = '12px';
+        container.style.top = 'calc(12px + env(safe-area-inset-top, 0px))';
         container.style.flexDirection = 'column';
       }
-      document.body.appendChild(container);
+      document.body?.appendChild(container);
     }
     return container;
   }
 
   // Utilitário estático para disparo imperativo de Toasts de qualquer lugar no código
-  static notificar(opcoes: UIToastOpcoes) {
-    if (typeof document === 'undefined') return null as any;
-    const posicao = opcoes.posicao || 'bottom-right';
+  static notificar(opcoes: UIToastOpcoes): UIToast {
+    if (typeof document === 'undefined' || !opcoes || typeof opcoes !== 'object') {
+      return null as unknown as UIToast;
+    }
+    const posicao = normalizarPosicao(opcoes.posicao);
     const toast = document.createElement('ui-toast') as UIToast;
     if (opcoes.tipo) toast.setAttribute('tipo', opcoes.tipo);
     if (opcoes.titulo) toast.setAttribute('titulo', opcoes.titulo);
-    if (opcoes.mensagem) toast.setAttribute('mensagem', opcoes.mensagem);
+    if (opcoes.mensagem !== undefined && opcoes.mensagem !== null) {
+      toast.setAttribute('mensagem', String(opcoes.mensagem));
+    }
     if (opcoes.duracao !== undefined) toast.setAttribute('duracao', String(opcoes.duracao));
     if (opcoes.pausarNoHover === false) toast.setAttribute('pausar-no-hover', 'false');
     toast.setAttribute('posicao', posicao);
