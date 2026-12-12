@@ -111,10 +111,16 @@ export interface PoligonoCAD {
   [key: string]: any;
 }
 
-export interface Ponto {
+/** Parte genérica de um ponto (agnóstica a domínio): identidade, posição e ações de popup. */
+export interface PontoBase {
   id: number | string;
   lat?: number;
   lon?: number;
+  acoes?: PopupAcaoCAD[];
+}
+
+/** Campos de domínio do GerenciGeo/SIGEF (levantamento, vértice, matrícula, confrontante). */
+export interface PontoSigef {
   tipo_ponto?: string;
   tipo?: string;
   nome_vertice?: string;
@@ -128,8 +134,10 @@ export interface Ponto {
   este?: number;
   norte?: number;
   altitude?: number;
-  acoes?: PopupAcaoCAD[];
 }
+
+/** Forma exportada inalterada: `PontoBase` + `PontoSigef` (ver `src/core/ponto-forma-legada.test.ts`). */
+export interface Ponto extends PontoBase, PontoSigef {}
 
 export interface Segmento {
   id?: number | string;
