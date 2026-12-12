@@ -19,7 +19,7 @@ import { processarCliqueLivreCanvas, processarAcaoPopup, ContextoEventosCanvas }
 import { criarControladorTamanho, ControladorTamanhoCanvas } from './cad-tamanho-observer';
 import { GerenciadorBroadcastConfig } from './cad-broadcast';
 import { GerenciadorToolbarPainel } from './cad-toolbar-painel';
-import { GerenciadorColecoesDados } from './cad-colecoes-dados';
+import { GerenciadorColecoesDados, listaSegura } from './cad-colecoes-dados';
 import { obterTemplateCanvasCAD } from './cad-template';
 import { sincronizarAtributoCAD } from './cad-atributos-sync';
 import { inicializarCAD } from './cad-inicializador';
@@ -445,7 +445,13 @@ export class UICanvasCAD extends SafeHTMLElement {
     const agora = Date.now();
     if (agora - this.lastCanvasClickTime < 50) return;
     this.lastCanvasClickTime = agora;
-    processarCliqueLivreCanvas(this.obterContextoEventos(), e, latLng, pt);
+    if (e === null || typeof e !== 'object') return;
+    try {
+      processarCliqueLivreCanvas(this.obterContextoEventos(), e, latLng, pt);
+    } catch (erro) {
+      // coordenada inválida (NaN) ou evento malformado: o clique é descartado, o mapa segue de pé
+      this.dispatchEvent(new CustomEvent('cad-comando-recusado', { detail: { comando: 'tratarCliqueLivreCanvas', motivo: 'erro', detalhe: erro instanceof Error ? erro.message : String(erro) }, bubbles: true, composed: true }));
+    }
   }
 
   public dispararAcaoPopup(acaoId: string, elementoId: string | number, elemento?: any): void {
@@ -600,7 +606,8 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
 
   public fitBounds(pontos?: Ponto[], padding: [number, number] = [40, 40], incluirVizinhos: boolean = false): void {
-    this.controller.fitBounds(pontos, padding, incluirVizinhos);
+    const lista = pontos === undefined || pontos === null ? undefined : listaSegura<Ponto>(pontos);
+    this.controller.fitBounds(lista, padding, incluirVizinhos);
   }
   public zoomExtents(): void { this.controller.canvasInteracao.zoomExtents(); }
   /** Seleciona o vértice. A vista só se move (e o popup abre) se `zoomLevel` for informado: é o pedido de "ir até o ponto". */
@@ -837,6 +844,7 @@ export class UICanvasCAD extends SafeHTMLElement {
    * (`vertices`, `alcasBezier`) e `escalaveis`; ações em `escalarPara`, `editor.arrastarPara`, `editor.arrastarAlcaPara`...
    */
   public definirVisuais(visuais: VisuaisCad): void {
+    if (visuais === null || typeof visuais !== 'object') return;
     this.feicoes.definirVisuais(visuais);
     if ('caixaSelecao' in visuais) Object.assign(this.controller.canvasInteracao.ctx, { caixaSelecao: visuais.caixaSelecao === 'nenhum' ? 'nenhum' : 'padrao' });
   }

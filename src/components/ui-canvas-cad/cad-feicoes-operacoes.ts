@@ -242,6 +242,7 @@ export class OperacoesFeicoes {
       this.p.emitir('cad-uniao-falhou', { motivo });
       return null;
     };
+    if (!Array.isArray(ids)) return falhar('feicoes-insuficientes');
     const fs = ids.map((i) => this.p.buscar(camadaId, i));
     if (fs.length < 2 || fs.some((f) => !f)) return falhar('feicoes-insuficientes');
     const origem = fs as Feicao[];

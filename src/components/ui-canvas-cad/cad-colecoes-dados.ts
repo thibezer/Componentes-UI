@@ -16,6 +16,12 @@ export interface ContextoColecoesDados {
   setLayerVisibility: (id: string, visivel: boolean) => void;
 }
 
+/** Entrada externa é hostil: só lista vale, e só com itens-objeto (nulos, números e textos soltos saem). */
+export function listaSegura<T>(valor: unknown): T[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.filter((i) => i !== null && typeof i === 'object') as T[];
+}
+
 /**
  * Gerencia as coleções de entidades geométricas em memória (pontos, segmentos,
  * banco de pontos, confrontantes) e a sincronização com a engine de mapa.
@@ -37,7 +43,7 @@ export class GerenciadorColecoesDados {
   }
 
   public set pontos(val: Ponto[]) {
-    this._pontos = val || [];
+    this._pontos = listaSegura(val);
     this.contexto.obterController().setPontos(this._pontos);
   }
 
@@ -46,7 +52,7 @@ export class GerenciadorColecoesDados {
   }
 
   public set segmentos(val: Segmento[]) {
-    this._segmentos = val || [];
+    this._segmentos = listaSegura(val);
     this.contexto.obterController().setSegmentos(this._segmentos);
   }
 
@@ -55,7 +61,7 @@ export class GerenciadorColecoesDados {
   }
 
   public set bancoPontos(val: BancoPonto[]) {
-    this._bancoPontos = val || [];
+    this._bancoPontos = listaSegura(val);
     this.contexto.obterController().setBancoPontos(this._bancoPontos);
   }
 
@@ -64,7 +70,7 @@ export class GerenciadorColecoesDados {
   }
 
   public set confrontantes(val: Confrontante[]) {
-    this._confrontantes = val || [];
+    this._confrontantes = listaSegura(val);
     this.contexto.obterController().setConfrontantes(this._confrontantes);
   }
 
@@ -87,7 +93,7 @@ export class GerenciadorColecoesDados {
     camadaId: string = 'vertices',
     onClique?: (ponto: PontoCAD) => void
   ): void {
-    const safePontos = pontos || [];
+    const safePontos = listaSegura<any>(pontos);
     if (camadaId === 'vertices') {
       this._pontos = safePontos as unknown as Ponto[];
     }
@@ -98,7 +104,7 @@ export class GerenciadorColecoesDados {
     conexoes?: ConexaoCAD[] | null,
     camadaId: string = 'linhas'
   ): void {
-    const safeConexoes = conexoes || [];
+    const safeConexoes = listaSegura<ConexaoCAD>(conexoes);
     this.contexto.obterController().plotarConexoes(safeConexoes, camadaId);
   }
 
@@ -108,7 +114,7 @@ export class GerenciadorColecoesDados {
     camadaId: string = 'polilinha',
     chaveGrupo?: string
   ): void {
-    const safePontos = pontos || [];
+    const safePontos = listaSegura<any>(pontos);
     if (camadaId === 'polilinha' || camadaId === 'perimetro') {
       this._pontos = safePontos as unknown as Ponto[];
       this._segmentos = [];
@@ -121,11 +127,13 @@ export class GerenciadorColecoesDados {
     poligonos?: PoligonoCAD[] | null,
     camadaId: string = 'poligonos'
   ): void {
-    const safePoligonos = poligonos || [];
+    const safePoligonos = listaSegura<PoligonoCAD>(poligonos);
     this.contexto.obterController().plotarPoligonos(safePoligonos, camadaId);
   }
 
-  public limparCamadas(idsCamadas?: string[]): void {
+  public limparCamadas(entrada?: string[]): void {
+    if (entrada !== undefined && entrada !== null && !Array.isArray(entrada)) return; // não é lista: nada a limpar (não vira "limpar tudo")
+    const idsCamadas = Array.isArray(entrada) ? entrada.filter((i) => typeof i === 'string') : undefined;
     if (!idsCamadas || idsCamadas.length === 0) {
       this._pontos = [];
       this._segmentos = [];
@@ -149,7 +157,7 @@ export class GerenciadorColecoesDados {
     if (onMarkerClick) {
       this.customMarkerClickHandler = onMarkerClick;
     }
-    const safePontos = pontos || [];
+    const safePontos = listaSegura<any>(pontos);
     this._pontos = safePontos;
     this.contexto.obterController().plotPontos(safePontos, onMarkerClick);
   }
@@ -158,23 +166,22 @@ export class GerenciadorColecoesDados {
     segmentos?: Segmento[] | null,
     pontos?: Ponto[] | null
   ): void {
-    const safeSegmentos = segmentos || [];
-    if (pontos !== undefined && pontos !== null) {
-      this._pontos = pontos || [];
-    }
+    const safeSegmentos = listaSegura<Segmento>(segmentos);
+    const safePontos = pontos === undefined || pontos === null ? undefined : listaSegura<Ponto>(pontos);
+    if (safePontos) this._pontos = safePontos;
     this._segmentos = safeSegmentos;
-    this.contexto.obterController().plotSegmentos(safeSegmentos, pontos);
+    this.contexto.obterController().plotSegmentos(safeSegmentos, safePontos);
   }
 
   public plotPolilinhaTemporaria(pontos?: Ponto[] | null): void {
-    const safePontos = pontos || [];
+    const safePontos = listaSegura<any>(pontos);
     this._pontos = safePontos;
     this._segmentos = [];
     this.contexto.obterController().plotPolilinhaTemporaria(safePontos);
   }
 
   public plotPoligonalHomologada(bancoPontos?: BancoPonto[] | null): void {
-    const safeBanco = bancoPontos || [];
+    const safeBanco = listaSegura<BancoPonto>(bancoPontos);
     this._bancoPontos = safeBanco;
     this.contexto.obterController().plotPoligonalHomologada(safeBanco);
     this.contexto.setLayerVisibility('homologados', true);
@@ -182,14 +189,14 @@ export class GerenciadorColecoesDados {
   }
 
   public plotPontosVizinhos(pontos?: Ponto[] | null): void {
-    const safePontos = pontos || [];
+    const safePontos = listaSegura<any>(pontos);
     const ctrl = this.contexto.obterController();
     ctrl.plotPontosVizinhos(safePontos);
     this._confrontantes = ctrl.context.confrontantes || [];
   }
 
   public plotPoligonosVizinhos(confrontantes?: Confrontante[] | null): void {
-    const safeConfrontantes = confrontantes || [];
+    const safeConfrontantes = listaSegura<Confrontante>(confrontantes);
     const ctrl = this.contexto.obterController();
     ctrl.plotPoligonosVizinhos(safeConfrontantes);
     this._confrontantes = ctrl.context.confrontantes || [];
