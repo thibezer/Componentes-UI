@@ -19,17 +19,23 @@ export function normalizarCor(cor: unknown): ValorCor | null {
   return curta ? `#${curta[1]}${curta[1]}${curta[2]}${curta[2]}${curta[3]}${curta[3]}` : null;
 }
 
-/** Limita a opacidade a [0, 1]; valores inválidos viram `padrao`. */
+/** Número finito de um valor externo; `null`, vazio, booleano, objeto ou texto não numérico dão `null` (nunca 0). */
+function numeroOuNulo(valor: unknown): number | null {
+  const n = typeof valor === 'number' ? valor : typeof valor === 'string' && valor.trim() !== '' ? parseFloat(valor) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Limita a opacidade a [0, 1]; valores inválidos (inclusive `null` e texto vazio) viram `padrao`. */
 export function normalizarOpacidade(valor: unknown, padrao = 0.35): number {
-  const n = typeof valor === 'string' ? parseFloat(valor) : Number(valor);
-  if (!Number.isFinite(n)) return padrao;
+  const n = numeroOuNulo(valor);
+  if (n === null) return padrao;
   return Math.max(0, Math.min(1, n));
 }
 
 /** Limita a espessura do traço (em px) a [0.5, 50]; valores inválidos viram `padrao` (2.5). */
 export function normalizarEspessura(valor: unknown, padrao = 2.5): number {
-  const n = typeof valor === 'string' ? parseFloat(valor) : Number(valor);
-  if (!Number.isFinite(n)) return padrao;
+  const n = numeroOuNulo(valor);
+  if (n === null) return padrao;
   const arredondado = Math.round(n * 10) / 10;
   return Math.max(0.5, Math.min(50, arredondado));
 }
