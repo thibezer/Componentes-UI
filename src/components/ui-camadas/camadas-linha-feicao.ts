@@ -92,7 +92,7 @@ export function renderizarAvisoTruncamento(camadaIdSeguro: string, exibidas: num
 }
 
 export function renderizarLinhaVazia(ehGrupo: boolean): string {
-  return `<div class="ui-empty-row"><span>${ehGrupo ? 'Grupo vazio (adicione subcamadas ou feições)' : 'Camada vazia — desenhe ou arraste feições'}</span></div>`;
+  return `<div class="ui-empty-row" part="estado-vazio"><span>${ehGrupo ? 'Grupo vazio (adicione subcamadas ou feições)' : 'Camada vazia — desenhe ou arraste feições'}</span></div>`;
 }
 
 /**
@@ -204,7 +204,7 @@ export function renderizarLinhaFeicao(
             </div>`
             }
 
-            <div class="ui-col ui-col-colorbar" style="background: ${corCamada};"></div>
+            <div class="ui-col ui-col-colorbar" part="barra-cor" style="background: ${corCamada};"></div>
             <div class="ui-col ui-col-thumb">
               <div class="ui-thumb-box">${renderizarThumbGeometria(feat.type || feat.geometryType, featColor, feat.coordinates)}</div>
             </div>

@@ -393,18 +393,34 @@ O componente expõe partes customizáveis para estilização externa pontual:
 - `::part(base)`: Container principal do painel.
 - `::part(corpo)`: Área de conteúdo que envolve toolbar, busca, árvore e rodapé.
 - `::part(toolbar)`: Barra de ferramentas superior com botões de colapso e adição.
+- `::part(titulo)`: Título da seção no cabeçalho.
+- `::part(contador)`: Badge numérico de contagem no cabeçalho e no rodapé.
 - `::part(busca)`: Bloco de campo de busca textual.
+- `::part(campo-busca)`: Campo `<input>` de busca por camadas e feições.
 - `::part(arvore)`: Container rolável com as camadas e feições.
 - `::part(grupo)`: Elemento de grupo ou pasta na árvore.
 - `::part(camada)`: Linha de camada vetorial.
 - `::part(camada-ativa)`: Camada marcada como ativa para desenho.
+- `::part(camada-selecionada)`: Linha de camada com estado de seleção ativo.
 - `::part(feicao)`: Linha de feição geográfica individual.
 - `::part(feicao-selecionada)`: Linha de feição com estado de seleção ativo.
+- `::part(bloco)` / `::part(bloco-membro)`: Linha de bloco paramétrico e membro derivado.
+- `::part(barra-cor)`: Indicador lateral de cor da camada ou feição.
+- `::part(estado-vazio)`: Mensagem ou slot de estado vazio (busca sem resultado, camada vazia ou painel sem camadas).
 - `::part(mapas-base)`: Seção inferior com os cards de mapas base.
+- `::part(mapa-base-card)`: Card individual de mapa base.
 - `::part(rodape)`: Barra inferior de resumo e ações em massa.
+- `::part(rodape-acoes)`: Grupos de botões de ação do rodapé.
 - `::part(drawer)`: Drawer lateral de configurações da camada.
 - `::part(resizer)`: Barra inferior de arraste para redimensionamento vertical.
 - `::part(botao-expandir)`: Botão flutuante para restaurar o painel colapsado.
+
+### Slots Declarativos (`<slot>`):
+- `slot="topo"`: Conteúdo fixo exibido acima do corpo rolável (ex.: banners, avisos).
+- `slot="cabecalho-acoes"`: Botões/ações extras na barra de ferramentas do cabeçalho.
+- `slot="vazio"`: Estado vazio personalizado quando não há camadas nem feições.
+- `slot="rodape-acoes"`: Controles extras inseridos no rodapé de ações.
+- `slot="rodape-extra"`: Conteúdo fixo exibido abaixo do corpo rolável, acima do resizer.
 
 ### Variáveis CSS:
 ```css

@@ -188,7 +188,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     ? `
     <div class="ui-tree-search-wrapper" part="busca">
       <span class="ui-tree-search-icon">${ICONES.busca}</span>
-      <input type="text" class="ui-tree-search-input" id="input-layer-search" aria-label="Buscar camada ou feição" placeholder="Buscar camada ou feição..." value="${escapeHtml(
+      <input type="text" class="ui-tree-search-input" id="input-layer-search" part="campo-busca" aria-label="Buscar camada ou feição" placeholder="Buscar camada ou feição..." value="${escapeHtml(
         searchQuery
       )}" />
       ${
@@ -203,10 +203,11 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
   const toolbarHtml = `
     <div class="ui-tree-toolbar" part="toolbar">
       <div class="ui-tree-title-group">
-        <span class="ui-tree-section-title">${escapeHtml(titulo || 'CAMADAS')}</span>
-        <span class="ui-tree-count-badge">${camadas.length}</span>
+        <span class="ui-tree-section-title" part="titulo">${escapeHtml(titulo || 'CAMADAS')}</span>
+        <span class="ui-tree-count-badge" part="contador">${camadas.length}</span>
       </div>
       <div class="ui-tree-actions">
+        <slot name="cabecalho-acoes"></slot>
         <button type="button" id="btn-toggle-all-vis" class="ui-tree-action-btn" title="${
           allVisible ? 'Ocultar Todas as Camadas' : 'Exibir Todas as Camadas'
         }" aria-label="${allVisible ? 'Ocultar Todas as Camadas' : 'Exibir Todas as Camadas'}">
@@ -442,7 +443,7 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
             ${isLocked ? ICONES.cadeadoTrancado : ICONES.cadeadoAberto}
           </div>
 
-          <div class="ui-col ui-col-colorbar ui-col-colorbar-editavel" data-layer-color="${safeId}" role="button" tabindex="0" style="background: ${safeColor};" aria-label="Alterar cor da camada" title="Alterar cor da camada (usada no destaque de seleção)"></div>
+          <div class="ui-col ui-col-colorbar ui-col-colorbar-editavel" part="barra-cor" data-layer-color="${safeId}" role="button" tabindex="0" style="background: ${safeColor};" aria-label="Alterar cor da camada" title="Alterar cor da camada (usada no destaque de seleção)"></div>
 
           <div class="ui-col ui-col-chevron" data-layer-expand="${safeId}" role="button" tabindex="0" aria-label="${isExpanded ? 'Recolher grupo' : 'Expandir grupo'}">
             <span class="ui-chevron-icon ${isExpanded ? 'open' : ''}">${ICONES.chevronDir}</span>
@@ -493,7 +494,9 @@ export function renderizarArvoreComPlano(params: ParametrosRenderArvore): { html
     .join('');
   const camadasHtml =
     busca && busca.camadasVisiveis.size === 0 && !raizHtml
-      ? `<div class="ui-search-empty" role="status">Nenhum resultado para “${escapeHtml((searchQuery || '').trim())}”</div>`
+      ? `<div class="ui-search-empty" part="estado-vazio" role="status">Nenhum resultado para “${escapeHtml((searchQuery || '').trim())}”</div>`
+      : camadas.length === 0 && raizPlana.length === 0 && !busca
+      ? `<div class="ui-panel-empty-slot" part="estado-vazio"><slot name="vazio"></slot></div>`
       : raizHtml || plano.estrutura.raizes.map((nodo) => renderizarNodo(nodo)).join('');
 
   const html = `

@@ -1845,3 +1845,22 @@
 .ui-feat-row .ui-col-inerte {
   pointer-events: none;
 }
+
+/* Slots declarativos de composição */
+slot[name="cabecalho-acoes"]::slotted(*),
+slot[name="rodape-acoes"]::slotted(*) {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ui-panel-empty-slot:empty {
+  display: none;
+}
+
+.ui-panel-empty-slot {
+  padding: 12px 10px;
+  text-align: center;
+  color: var(--ui-cor-texto-secundario, #888899);
+  font-size: 11px;
+}

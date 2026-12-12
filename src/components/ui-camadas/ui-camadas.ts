@@ -70,6 +70,36 @@ import {
   ControladorResizerCamadas
 } from './camadas-resizer';
 
+/**
+ * Painel hierárquico de camadas e feições GIS/CAD (`<ui-camadas>` / `<ui-painel-camadas>`).
+ *
+ * @slot topo - Conteúdo exibido acima do corpo rolável do painel (banners, alertas, filtros extras).
+ * @slot cabecalho-acoes - Ações extras inseridas na barra de ferramentas do cabeçalho.
+ * @slot vazio - Conteúdo exibido na árvore quando não há camadas nem feições cadastradas.
+ * @slot rodape-acoes - Botões ou controles extras exibidos no rodapé de ações.
+ * @slot rodape-extra - Conteúdo fixo exibido abaixo do corpo rolável, acima do resizer.
+ *
+ * @csspart base - Container raiz do painel dentro do Shadow DOM.
+ * @csspart corpo - Área rolável principal do painel.
+ * @csspart toolbar - Barra de ferramentas superior com título e ações globais.
+ * @csspart titulo - Título da seção no cabeçalho.
+ * @csspart contador - Badge numérico de contagem no cabeçalho e no rodapé.
+ * @csspart busca - Wrapper do campo de busca.
+ * @csspart campo-busca - Campo `<input>` de busca por camadas e feições.
+ * @csspart arvore - Container da árvore de camadas e feições.
+ * @csspart grupo - Nó de grupo de uma camada na árvore.
+ * @csspart camada - Linha de uma camada (combinado com `camada-ativa` e `camada-selecionada`).
+ * @csspart feicao - Linha de uma feição (combinado com `feicao-selecionada`, `bloco`, `bloco-membro`).
+ * @csspart barra-cor - Indicador lateral de cor da camada/feição.
+ * @csspart drawer - Drawer de propriedades inline da camada.
+ * @csspart estado-vazio - Mensagem/slot de estado vazio da busca ou da árvore.
+ * @csspart rodape - Barra de rodapé do painel.
+ * @csspart rodape-acoes - Grupos de botões de ação do rodapé.
+ * @csspart mapas-base - Seção do seletor de mapas base.
+ * @csspart mapa-base-card - Card individual de mapa base.
+ * @csspart resizer - Alça inferior de redimensionamento vertical.
+ * @csspart botao-expandir - Botão flutuante exibido quando o painel está colapsado.
+ */
 export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   static get observedAttributes() {
     return [
@@ -169,7 +199,9 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     this.shadow.innerHTML = `
       <style>${estilos}</style>
       <div class="ui-camadas-container" id="panel-container" part="base" role="region" aria-label="Painel de Camadas">
+        <slot name="topo"></slot>
         <div class="ui-camadas-corpo" id="painel-corpo" part="corpo"></div>
+        <slot name="rodape-extra"></slot>
         <div class="ui-camadas-resizer-altura" id="resizer-altura" part="resizer" title="Arraste para redimensionar a altura (duplo-clique para resetar)" aria-label="Redimensionar altura">
           <span class="ui-camadas-resizer-grip"></span>
         </div>

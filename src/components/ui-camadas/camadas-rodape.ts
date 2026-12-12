@@ -80,12 +80,12 @@ export function renderizarRodapeAcoes(
   return `
     <div class="ui-tree-footer ${temSelecao ? 'tem-selecao' : 'sem-selecao'}" part="rodape">
       <div class="ui-footer-left">
-        <span class="ui-footer-count" id="footer-count">${totalCount}</span>
+        <span class="ui-footer-count" id="footer-count" part="contador">${totalCount}</span>
         <span class="ui-footer-label" id="footer-label" role="img" title="${rotulo.texto}" aria-label="${rotulo.texto}">${rotulo.icone}</span>
       </div>
 
       <!-- Criação de camadas/grupos quando não há nada selecionado -->
-      <div class="ui-footer-actions-gerais" style="display: ${temSelecao ? 'none' : 'flex'};">
+      <div class="ui-footer-actions-gerais" part="rodape-acoes" style="display: ${temSelecao ? 'none' : 'flex'};">
         <button type="button" class="ui-footer-chip-btn" id="btn-footer-new-group" title="Criar Nova Pasta/Grupo de Camadas" aria-label="Criar Grupo de Camadas">
           ${ICONES.moverPasta}
           <span>Grupo</span>
@@ -100,7 +100,7 @@ export function renderizarRodapeAcoes(
       </div>
 
       <!-- Ações em massa ativadas quando há seleção -->
-      <div class="ui-footer-right ui-footer-bulk-actions" style="display: ${temSelecao ? 'flex' : 'none'};">
+      <div class="ui-footer-right ui-footer-bulk-actions" part="rodape-acoes" style="display: ${temSelecao ? 'flex' : 'none'};">
         <div class="ui-footer-move-wrapper ${!temSelecao ? 'disabled' : ''}" title="Mover selecionados para outra camada">
           <select id="select-footer-move" aria-label="Mover selecionados para outra camada" class="ui-footer-select" ${!temSelecao ? 'disabled' : ''}>
             <option value="" disabled selected>Mover para...</option>
@@ -112,6 +112,7 @@ export function renderizarRodapeAcoes(
           ${ICONES.lixeira}
         </button>
       </div>
+      <slot name="rodape-acoes"></slot>
     </div>
   `;
 }

@@ -79,7 +79,7 @@ export function renderizarGridMapasBase(
       }
 
       return `
-        <div class="ui-basemap-card ${isAtivo ? 'active' : ''}" data-basemap-id="${safeId}" role="button" tabindex="0" aria-pressed="${isAtivo}" title="${safeDesc}">
+        <div class="ui-basemap-card ${isAtivo ? 'active' : ''}" part="mapa-base-card" data-basemap-id="${safeId}" role="button" tabindex="0" aria-pressed="${isAtivo}" title="${safeDesc}">
           ${previewHtml}
           <span>${safeNome}</span>
         </div>

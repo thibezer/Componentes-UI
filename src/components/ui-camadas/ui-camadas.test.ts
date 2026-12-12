@@ -1137,6 +1137,78 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       expect(painel.selectedLayerIds.size).toBe(0);
     });
   });
+
+  describe('Customização e Composição (::part() e <slot>)', () => {
+    it('deve expor parts granulares no Shadow DOM para estilização externa', () => {
+      painel.definirCamadas(mockCamadas, mockFeicoes);
+      painel.selecionarCamada('camada-1', false);
+      painel.selecionarFeicao('feat-1', false);
+      painel.setAttribute('mostrar-mapas-base', 'true');
+
+      const shadow = painel.shadowRoot!;
+      expect(shadow.querySelector('[part~="base"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="corpo"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="toolbar"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="titulo"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="contador"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="busca"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="campo-busca"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="arvore"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="grupo"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="camada"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="camada-selecionada"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="feicao"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="feicao-selecionada"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="barra-cor"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="rodape"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="rodape-acoes"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="mapas-base"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="mapa-base-card"]')).toBeTruthy();
+      expect(shadow.querySelector('[part~="resizer"]')).toBeTruthy();
+    });
+
+    it('deve projetar slots declarativos (topo, cabecalho-acoes, rodape-acoes, rodape-extra, vazio) e preservá-los após re-render', () => {
+      const elemento = document.createElement('ui-painel-camadas') as UICamadas;
+      elemento.innerHTML = `
+        <div slot="topo" id="custom-topo">Banner Topo</div>
+        <button slot="cabecalho-acoes" id="custom-header-btn" type="button">+</button>
+        <button slot="rodape-acoes" id="custom-footer-btn" type="button">Exportar</button>
+        <div slot="rodape-extra" id="custom-footer-extra">Status extra</div>
+        <div slot="vazio" id="custom-empty">Nenhuma camada ainda</div>
+      `;
+      document.body.appendChild(elemento);
+
+      const shadow = elemento.shadowRoot!;
+      const verificarSlots = () => {
+        const slotTopo = shadow.querySelector('slot[name="topo"]') as HTMLSlotElement | null;
+        const slotHeader = shadow.querySelector('slot[name="cabecalho-acoes"]') as HTMLSlotElement | null;
+        const slotFooter = shadow.querySelector('slot[name="rodape-acoes"]') as HTMLSlotElement | null;
+        const slotFooterExtra = shadow.querySelector('slot[name="rodape-extra"]') as HTMLSlotElement | null;
+        const slotVazio = shadow.querySelector('slot[name="vazio"]') as HTMLSlotElement | null;
+
+        expect(slotTopo?.assignedElements().map((el) => el.id)).toEqual(['custom-topo']);
+        expect(slotHeader?.assignedElements().map((el) => el.id)).toEqual(['custom-header-btn']);
+        expect(slotFooter?.assignedElements().map((el) => el.id)).toEqual(['custom-footer-btn']);
+        expect(slotFooterExtra?.assignedElements().map((el) => el.id)).toEqual(['custom-footer-extra']);
+        expect(slotVazio?.assignedElements().map((el) => el.id)).toEqual(['custom-empty']);
+      };
+
+      verificarSlots();
+
+      // Re-render ao atualizar dados: slots persistentes e internos continuam projetando o Light DOM
+      elemento.definirCamadas(mockCamadas, mockFeicoes);
+      expect((shadow.querySelector('slot[name="topo"]') as HTMLSlotElement).assignedElements().map((el) => el.id)).toEqual(['custom-topo']);
+      expect((shadow.querySelector('slot[name="cabecalho-acoes"]') as HTMLSlotElement).assignedElements().map((el) => el.id)).toEqual(['custom-header-btn']);
+      expect((shadow.querySelector('slot[name="rodape-acoes"]') as HTMLSlotElement).assignedElements().map((el) => el.id)).toEqual(['custom-footer-btn']);
+      expect((shadow.querySelector('slot[name="rodape-extra"]') as HTMLSlotElement).assignedElements().map((el) => el.id)).toEqual(['custom-footer-extra']);
+      // Com camadas presentes, o slot vazio não é exibido
+      expect(shadow.querySelector('slot[name="vazio"]')).toBeNull();
+
+      // Ao limpar camadas, o slot vazio volta a projetar o conteúdo do Light DOM
+      elemento.definirCamadas([], []);
+      expect((shadow.querySelector('slot[name="vazio"]') as HTMLSlotElement).assignedElements().map((el) => el.id)).toEqual(['custom-empty']);
+    });
+  });
 });
 
 
