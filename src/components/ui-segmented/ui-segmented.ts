@@ -1,8 +1,9 @@
+import estilos from './ui-segmented.css?inline';
 import { ListenerBag } from '../../core/listener-bag';
 import { SegmentedIndicadorController } from './segmented-indicador';
 import { tratarTecladoSegmented } from './segmented-teclado';
 import {
-  criarTemplateSegmented,
+  montarShadowSegmented,
   criarBotaoOpcao,
   ATRIBUTOS_OBSERVADOS_SEGMENTED
 } from './segmented-template';
@@ -19,6 +20,32 @@ export interface UISegmentedOpcao {
   disabled?: boolean;
 }
 
+/**
+ * Controle segmentado de seleção única (padrão `radiogroup`) associado a formulários.
+ *
+ * @tag ui-segmented
+ * @alias ui-segmento
+ *
+ * @attr {string} valor - Valor atualmente selecionado (sinônimo: `value`)
+ * @attr {string} name - Nome do campo ao participar de `<form>`
+ * @attr {boolean} disabled - Desabilita o controle inteiro
+ * @attr {string} tamanho - Tamanho visual: `sm` | `md` | `lg` (sinônimos: `size`, `densidade`)
+ * @attr {string} altura - Altura explícita em px ou CSS (sinônimo: `height`)
+ * @attr {boolean} largura-total - Expande o controle para 100% da largura (sinônimo: `full-width`)
+ * @attr {boolean} obrigatorio - Exige seleção na validação de formulário (sinônimo: `required`)
+ * @attr {boolean} sem-selecao-inicial - Evita selecionar a primeira opção automaticamente quando `valor` está vazio
+ * @attr {string} mensagem-validacao - Mensagem personalizada de validação obrigatória
+ *
+ * @fires ui-change - Disparado quando a seleção muda por interação (`{ valor, rotulo, indice }`)
+ * @fires ui-selecionar - Disparado junto com `ui-change` ao selecionar uma opção (`{ valor, rotulo, indice }`)
+ *
+ * @part base - Contêiner raiz do grupo (`role="radiogroup"`)
+ * @part indicador - Pílula deslizante da opção ativa
+ * @part opcao - Botão de cada opção
+ * @part opcao-selecionada - Aplicado ao botão atualmente ativo
+ * @part icone - Contêiner do ícone da opção
+ * @part texto - Rótulo textual da opção
+ */
 export class UISegmented extends FormAssociatedElement {
   static get observedAttributes() {
     return ATRIBUTOS_OBSERVADOS_SEGMENTED;
@@ -29,6 +56,7 @@ export class UISegmented extends FormAssociatedElement {
   private indicadorElement: HTMLDivElement;
   private slotElement: HTMLSlotElement;
   private _opcoes: UISegmentedOpcao[] = [];
+  private _origemOpcoes: 'nenhuma' | 'propriedade' | 'slot' = 'nenhuma';
   private _defaultValue: string = '';
   private listeners = new ListenerBag();
   private indicadorController: SegmentedIndicadorController;
@@ -37,7 +65,7 @@ export class UISegmented extends FormAssociatedElement {
     super();
 
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = criarTemplateSegmented();
+    montarShadowSegmented(shadow, estilos);
 
     this.rootElement = shadow.querySelector('.ui-segmented')!;
     this.indicadorElement = shadow.querySelector('.ui-segmented__indicador')!;
@@ -123,8 +151,12 @@ export class UISegmented extends FormAssociatedElement {
   }
 
   set valor(val: string) {
-    this.setAttribute('valor', val);
-    this.atualizarSelecao(val);
+    const normalizado = val == null ? '' : String(val);
+    if (this.getAttribute('valor') !== normalizado) {
+      this.setAttribute('valor', normalizado);
+    } else {
+      this.atualizarSelecao(normalizado, false);
+    }
   }
 
   get value(): string {
@@ -157,17 +189,33 @@ export class UISegmented extends FormAssociatedElement {
   }
 
   set opcoes(val: UISegmentedOpcao[]) {
-    this._opcoes = Array.isArray(val) ? val : [];
+    this._origemOpcoes = 'propriedade';
+    this._opcoes = Array.isArray(val)
+      ? val
+          .filter((item): item is UISegmentedOpcao => Boolean(item) && typeof item === 'object')
+          .map((item) => ({
+            valor: item.valor == null ? '' : String(item.valor),
+            rotulo:
+              item.rotulo == null
+                ? item.valor == null
+                  ? ''
+                  : String(item.valor)
+                : String(item.rotulo),
+            icone: typeof item.icone === 'string' && item.icone.trim() !== '' ? item.icone : undefined,
+            disabled: Boolean(item.disabled)
+          }))
+      : [];
     this.renderizarOpcoes();
   }
 
   private handleSlotChange = () => {
-    if (this._opcoes.length === 0) {
+    if (this._origemOpcoes !== 'propriedade') {
       this.carregarOpcoes();
     }
   };
 
   private carregarOpcoes() {
+    if (this._origemOpcoes === 'propriedade') return;
     const slottedNodes = this.slotElement.assignedElements();
     if (slottedNodes.length > 0) {
       const extraidas: UISegmentedOpcao[] = [];
@@ -180,7 +228,12 @@ export class UISegmented extends FormAssociatedElement {
           extraidas.push({ valor: val, rotulo, icone, disabled: dis });
         }
       });
+      this._origemOpcoes = 'slot';
       this._opcoes = extraidas;
+      this.renderizarOpcoes();
+    } else if (this._origemOpcoes === 'slot') {
+      this._origemOpcoes = 'nenhuma';
+      this._opcoes = [];
       this.renderizarOpcoes();
     }
   }
@@ -205,24 +258,31 @@ export class UISegmented extends FormAssociatedElement {
     if (!valorAtual && this._opcoes.length > 0 && !permiteSemSelecao) {
       this.selecionarIndice(0, false);
     } else {
+      this.garantirTabIndexQuandoSemSelecao();
       this.indicadorController.atualizar();
     }
     this.atualizarValidade();
   }
 
-  public selecionarIndice(indice: number, dispararEventos: boolean = true) {
-    if (this.disabled) return;
+  private garantirTabIndexQuandoSemSelecao() {
+    const botoes = Array.from(this.trackElement.querySelectorAll('.ui-segmented__item')) as HTMLButtonElement[];
+    if (botoes.some(b => b.classList.contains('ui-segmented__item--ativo'))) return;
+    const primeiroHabilitado = botoes.find(b => !b.disabled);
+    if (primeiroHabilitado) {
+      primeiroHabilitado.tabIndex = 0;
+    }
+  }
+
+  public selecionarIndice(indice: number, dispararEventos: boolean = true, focar: boolean = false) {
+    if (this.disabled || !Number.isInteger(indice)) return;
     const opcao = this._opcoes[indice];
     if (!opcao || opcao.disabled) return;
 
     const valorAntigo = this.valor;
-    this.setAttribute('valor', opcao.valor);
-
-    if (this.internals) {
-      this.internals.setFormValue?.(opcao.valor);
+    if (this.getAttribute('valor') !== opcao.valor) {
+      this.setAttribute('valor', opcao.valor);
     }
-
-    this.atualizarSelecao(opcao.valor);
+    this.atualizarSelecao(opcao.valor, focar);
 
     if (dispararEventos && valorAntigo !== opcao.valor) {
       this.dispatchEvent(
@@ -242,18 +302,24 @@ export class UISegmented extends FormAssociatedElement {
     }
   }
 
-  private atualizarSelecao(novoValor: string) {
+  private atualizarSelecao(novoValor: string, focar: boolean = false) {
     const botoes = Array.from(this.trackElement.querySelectorAll('.ui-segmented__item')) as HTMLButtonElement[];
+    let algumAtivo = false;
     botoes.forEach(btn => {
       const isAtivo = btn.dataset.valor === novoValor;
+      if (isAtivo) algumAtivo = true;
       btn.classList.toggle('ui-segmented__item--ativo', isAtivo);
       alternarPart(btn, 'opcao-selecionada', isAtivo);
       btn.setAttribute('aria-checked', String(isAtivo));
       btn.tabIndex = isAtivo ? 0 : -1;
-      if (isAtivo) {
+      if (isAtivo && focar) {
         btn.focus();
       }
     });
+
+    if (!algumAtivo) {
+      this.garantirTabIndexQuandoSemSelecao();
+    }
 
     if (this.internals) {
       this.internals.setFormValue?.(novoValor);
@@ -265,7 +331,7 @@ export class UISegmented extends FormAssociatedElement {
 
   private handleKeyDown = (e: KeyboardEvent) => {
     tratarTecladoSegmented(e, this.trackElement, this.disabled, (indice) => {
-      this.selecionarIndice(indice);
+      this.selecionarIndice(indice, true, true);
     });
   };
 
@@ -286,8 +352,8 @@ export class UISegmented extends FormAssociatedElement {
     this.rootElement.setAttribute('aria-disabled', String(isDisabled));
 
     const botoes = Array.from(this.trackElement.querySelectorAll('.ui-segmented__item')) as HTMLButtonElement[];
-    botoes.forEach(b => {
-      b.disabled = isDisabled;
+    botoes.forEach((b, idx) => {
+      b.disabled = isDisabled || Boolean(this._opcoes[idx]?.disabled);
     });
 
     this.indicadorController.atualizar();

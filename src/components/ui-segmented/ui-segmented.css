@@ -2,6 +2,7 @@
   display: inline-flex;
   vertical-align: middle;
   box-sizing: border-box;
+  contain: layout style;
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
 }
 
@@ -119,6 +120,14 @@
 .ui-segmented__item:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+.ui-segmented[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.ui-segmented[aria-disabled="true"] .ui-segmented__indicador {
+  opacity: 0.45 !important;
 }
 
 /* Ícone da opção */

@@ -1,4 +1,3 @@
-import estilos from './ui-segmented.css?inline';
 import { UISegmentedOpcao } from './ui-segmented';
 import { ATRIBUTOS_DEGRADE } from '../../core/degrade';
 
@@ -20,15 +19,42 @@ export const ATRIBUTOS_OBSERVADOS_SEGMENTED = [
   ...ATRIBUTOS_DEGRADE
 ];
 
-export function criarTemplateSegmented(): string {
-  return `
-    <style>${estilos}</style>
-    <div class="ui-segmented ui-segmented--md" part="base" role="radiogroup">
-      <div class="ui-segmented__indicador" part="indicador"></div>
-      <div class="ui-segmented__track" style="display: contents;"></div>
-      <slot style="display: none;"></slot>
-    </div>
-  `;
+const HTML_INTERNO_SEGMENTED = `
+  <div class="ui-segmented ui-segmented--md" part="base" role="radiogroup">
+    <div class="ui-segmented__indicador" part="indicador"></div>
+    <div class="ui-segmented__track" style="display: contents;"></div>
+    <slot style="display: none;"></slot>
+  </div>
+`;
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+/**
+ * Monta o Shadow DOM do `<ui-segmented>` usando `<template>` estático cacheado
+ * e `adoptedStyleSheets` compartilhado (com fallback seguro para `<style>`).
+ */
+export function montarShadowSegmented(shadow: ShadowRoot, estilos: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(estilos);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_SEGMENTED;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${estilos}</style>${HTML_INTERNO_SEGMENTED}`;
 }
 
 export function criarBotaoOpcao(
@@ -40,7 +66,7 @@ export function criarBotaoOpcao(
 ): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.role = 'radio';
+  btn.setAttribute('role', 'radio');
   btn.className = 'ui-segmented__item';
   btn.setAttribute('part', opcao.valor === valorAtual ? 'opcao opcao-selecionada' : 'opcao');
   btn.dataset.valor = opcao.valor;
@@ -61,6 +87,7 @@ export function criarBotaoOpcao(
   if (opcao.icone) {
     const spanIcone = document.createElement('span');
     spanIcone.className = 'ui-segmented__icone';
+    spanIcone.setAttribute('part', 'icone');
     const iconeEl = document.createElement('ui-icone');
     iconeEl.setAttribute('nome', opcao.icone);
     iconeEl.setAttribute('tamanho', '14');
@@ -70,6 +97,7 @@ export function criarBotaoOpcao(
 
   const spanTexto = document.createElement('span');
   spanTexto.className = 'ui-segmented__texto';
+  spanTexto.setAttribute('part', 'texto');
   spanTexto.textContent = opcao.rotulo;
   btn.appendChild(spanTexto);
 
