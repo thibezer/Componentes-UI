@@ -1,7 +1,7 @@
 # Lista de Revisão de Componentes (`ui-kit-autor`)
 
 ## Regras do Fluxo (seguro para paralelo)
-- **Alterados desde o último publish no npm:** `3/4`
+- **Alterados desde o último publish no npm:** `4/4`
 - **Ao iniciar (imediato):**
   1. Leia este arquivo, escolha 1 componente de **Pendentes** e **mova-o imediatamente para Em andamento** (salvando `componentes.md`).
   2. **Avise o usuário na hora** qual componente escolheu (para ele já poder abrir o próximo chat sem risco de repetir).
@@ -18,7 +18,6 @@
 ## Em andamento
 
 <!-- Componentes sendo revisados neste momento -->
-- `ui-texto`
 
 ---
 
@@ -374,6 +373,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-texto` — alterado (aguardando lote)
 - [x] `ui-radio` — alterado (aguardando lote)
 - [x] `ui-tooltip` (alias: `ui-popover`) — alterado (aguardando lote)
 - [x] `ui-skeleton` (alias: `ui-esqueleto`) — alterado (aguardando lote)

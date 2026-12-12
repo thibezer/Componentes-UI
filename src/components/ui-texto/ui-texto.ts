@@ -31,10 +31,39 @@ const TAGS_PERMITIDAS = new Set([
 
 const LINHAS_MAXIMO = 50;
 
+const HTML_INTERNO_TEXTO = '<p class="ui-texto ui-texto--corpo" part="base"><slot></slot></p>';
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+function montarShadowTexto(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_TEXTO;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO_TEXTO}`;
+}
+
 /**
  * Tipografia semântica do kit. Texto longo: `linhas` limita o bloco a N linhas com reticências
  * e o conteúdo quebra palavras muito compridas em vez de estourar o contêiner.
  *
+ * @tag ui-texto
  * @element ui-texto
  *
  * @attr {string} variante - `h1`–`h6`, `corpo` (padrão), `corpo-sm`, `caption`, `codigo`.
@@ -44,7 +73,20 @@ const LINHAS_MAXIMO = 50;
  * @attr {string} alinhamento - `esquerda`, `centro`, `direita`, `justificado`.
  * @attr {boolean} truncar - Uma linha com reticências.
  * @attr {number} linhas - Limita a N linhas (1–50) com reticências; `truncar` tem prioridade.
+ * @attr {boolean} inline - Exibe o host como `inline-block` em vez de `block`.
  *
+ * @prop {VarianteTexto} variante - Variante tipográfica aplicada.
+ * @prop {string | null} tag - Tag semântica explícita do elemento interno.
+ * @prop {CorTexto | null} cor - Cor semântica do texto.
+ * @prop {PesoTexto | null} peso - Peso tipográfico explícito.
+ * @prop {AlinhamentoTexto | null} alinhamento - Alinhamento horizontal do texto.
+ * @prop {boolean} truncar - Trunca em uma única linha com reticências.
+ * @prop {number | null} linhas - Limite de linhas (1–50) com reticências.
+ * @prop {boolean} inline - Define exibição inline-block no host.
+ *
+ * @slot - Conteúdo textual exibido pelo componente.
+ *
+ * @part base - O elemento de texto interno.
  * @csspart base - O elemento de texto interno.
  */
 export class UITexto extends SafeHTMLElement {
@@ -60,14 +102,8 @@ export class UITexto extends SafeHTMLElement {
     // Em SSR/ambientes sem DOM o elemento fica inerte: nenhum método abaixo é executado
     if (typeof this.attachShadow === 'function' && typeof document !== 'undefined') {
       this.shadow = this.attachShadow({ mode: 'open' });
-      const container = document.createElement('p');
-      container.className = 'ui-texto ui-texto--corpo';
-      container.setAttribute('part', 'base');
-      container.appendChild(document.createElement('slot'));
-      this.container = container;
-
-      this.shadow.innerHTML = `<style>${estilos}</style>`;
-      this.shadow.appendChild(container);
+      montarShadowTexto(this.shadow, estilos);
+      this.container = this.shadow.querySelector('.ui-texto');
     }
   }
 
@@ -75,8 +111,85 @@ export class UITexto extends SafeHTMLElement {
     this.render();
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null) {
+    if (oldValue === newValue) return;
     this.render();
+  }
+
+  get variante(): VarianteTexto {
+    return escolherOpcao(this.getAttribute('variante'), VARIANTES, 'corpo');
+  }
+
+  set variante(val: string | null) {
+    if (val == null || val === '') this.removeAttribute('variante');
+    else this.setAttribute('variante', val);
+  }
+
+  get tag(): string | null {
+    return this.getAttribute('tag');
+  }
+
+  set tag(val: string | null) {
+    if (val == null || val === '') this.removeAttribute('tag');
+    else this.setAttribute('tag', val);
+  }
+
+  get cor(): CorTexto | null {
+    return escolherOpcaoOpcional(this.getAttribute('cor'), CORES);
+  }
+
+  set cor(val: string | null) {
+    if (val == null || val === '') this.removeAttribute('cor');
+    else this.setAttribute('cor', val);
+  }
+
+  get peso(): PesoTexto | null {
+    return escolherOpcaoOpcional(this.getAttribute('peso'), PESOS);
+  }
+
+  set peso(val: string | null) {
+    if (val == null || val === '') this.removeAttribute('peso');
+    else this.setAttribute('peso', val);
+  }
+
+  get alinhamento(): AlinhamentoTexto | null {
+    return escolherOpcaoOpcional(this.getAttribute('alinhamento'), ALINHAMENTOS);
+  }
+
+  set alinhamento(val: string | null) {
+    if (val == null || val === '') this.removeAttribute('alinhamento');
+    else this.setAttribute('alinhamento', val);
+  }
+
+  get truncar(): boolean {
+    return this.hasAttribute('truncar');
+  }
+
+  set truncar(val: boolean) {
+    if (val) this.setAttribute('truncar', '');
+    else this.removeAttribute('truncar');
+  }
+
+  get linhas(): number | null {
+    const n = escolherInteiro(this.getAttribute('linhas'), 1, LINHAS_MAXIMO, 0);
+    return n > 0 ? n : null;
+  }
+
+  set linhas(val: number | string | null) {
+    if (val == null || val === '') {
+      this.removeAttribute('linhas');
+      return;
+    }
+    this.setAttribute('linhas', String(val));
+  }
+
+  get inline(): boolean {
+    return this.hasAttribute('inline');
+  }
+
+  set inline(val: boolean) {
+    if (val) this.setAttribute('inline', '');
+    else this.removeAttribute('inline');
   }
 
   private resolveTag(): string {

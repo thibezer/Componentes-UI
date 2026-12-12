@@ -122,4 +122,17 @@ describe('estrutura', () => {
     expect(el.shadowRoot!.querySelectorAll('.ui-texto').length).toBe(1);
     expect(el.shadowRoot!.querySelectorAll('slot').length).toBe(1);
   });
+
+  it('múltiplas instâncias compartilham stylesheet quando adoptedStyleSheets é suportado', () => {
+    const a = montar({ variante: 'h1' });
+    const b = montar({ variante: 'corpo' });
+    const shadowA = a.shadowRoot!;
+    const shadowB = b.shadowRoot!;
+    if ('adoptedStyleSheets' in shadowA && shadowA.adoptedStyleSheets.length > 0) {
+      expect(shadowA.adoptedStyleSheets[0]).toBe(shadowB.adoptedStyleSheets[0]);
+      expect(shadowA.querySelector('style')).toBeNull();
+    } else {
+      expect(shadowA.querySelector('style')).not.toBeNull();
+    }
+  });
 });

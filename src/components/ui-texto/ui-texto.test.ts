@@ -44,4 +44,40 @@ describe('UITexto', () => {
     const inner = element.shadowRoot.querySelector('h2');
     expect(inner).not.toBeNull();
   });
+
+  it('deve expor propriedades JS tipadas refletidas para atributos', () => {
+    element.variante = 'h3';
+    element.cor = 'destaque';
+    element.peso = 'seminegrito';
+    element.alinhamento = 'direita';
+    element.truncar = true;
+    element.inline = true;
+
+    expect(element.getAttribute('variante')).toBe('h3');
+    expect(element.variante).toBe('h3');
+    expect(element.cor).toBe('destaque');
+    expect(element.peso).toBe('seminegrito');
+    expect(element.alinhamento).toBe('direita');
+    expect(element.truncar).toBe(true);
+    expect(element.inline).toBe(true);
+
+    const inner = element.shadowRoot.querySelector('h3');
+    expect(inner).not.toBeNull();
+    expect(inner.classList.contains('ui-texto--cor-destaque')).toBe(true);
+    expect(inner.classList.contains('ui-texto--peso-seminegrito')).toBe(true);
+    expect(inner.classList.contains('ui-texto--alinhamento-direita')).toBe(true);
+    expect(inner.classList.contains('ui-texto--truncar')).toBe(true);
+
+    element.truncar = false;
+    element.linhas = 4;
+    expect(element.linhas).toBe(4);
+    expect(inner.classList.contains('ui-texto--linhas')).toBe(true);
+
+    element.linhas = null;
+    element.cor = null;
+    element.inline = false;
+    expect(element.linhas).toBeNull();
+    expect(element.cor).toBeNull();
+    expect(element.hasAttribute('inline')).toBe(false);
+  });
 });
