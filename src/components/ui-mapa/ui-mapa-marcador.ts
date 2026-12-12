@@ -1,5 +1,6 @@
 import type L from 'leaflet';
 import { parseCoordenada } from '../../gerencigeo-canvas/utils';
+import { ListenerBag } from '../../core/listener-bag';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { obterLeaflet } from './mapa-leaflet';
 import { COR_MARCADOR_PADRAO, corSegura } from './mapa-atributos';
@@ -24,6 +25,7 @@ export class UIMapaMarcador extends SafeHTMLElement {
 
   private marker: L.Marker | null = null;
   private mapaAtual: L.Map | null = null;
+  private iconeListeners = new ListenerBag();
   private vinculo = new VinculoMapaPai(this, {
     rotulo: 'ui-mapa-marcador',
     aoMapa: (mapa) => {
@@ -35,6 +37,66 @@ export class UIMapaMarcador extends SafeHTMLElement {
       this.removerMarcador();
     }
   });
+
+  get lat(): string | null {
+    return this.getAttribute('lat');
+  }
+
+  set lat(valor: string | number | null) {
+    this.refletirAtributo('lat', valor === null || valor === undefined ? null : String(valor));
+  }
+
+  get lng(): string | null {
+    return this.getAttribute('lng');
+  }
+
+  set lng(valor: string | number | null) {
+    this.refletirAtributo('lng', valor === null || valor === undefined ? null : String(valor));
+  }
+
+  get titulo(): string | null {
+    return this.getAttribute('titulo');
+  }
+
+  set titulo(valor: string | null) {
+    this.refletirAtributo('titulo', valor);
+  }
+
+  get cor(): string | null {
+    return this.getAttribute('cor');
+  }
+
+  set cor(valor: string | null) {
+    this.refletirAtributo('cor', valor);
+  }
+
+  get formato(): FormatoMarcador {
+    return this.getAttribute('formato') === 'circle' ? 'circle' : 'pin';
+  }
+
+  set formato(valor: FormatoMarcador | string | null) {
+    this.refletirAtributo('formato', valor);
+  }
+
+  /** Abre o popup do marcador, caso exista e possua título. */
+  public abrirPopup(): void {
+    this.marker?.openPopup();
+  }
+
+  /** Fecha o popup do marcador. */
+  public fecharPopup(): void {
+    this.marker?.closePopup();
+  }
+
+  /** Retorna a instância Leaflet do marcador atual, se montado. */
+  public getMarker(): L.Marker | null {
+    return this.marker;
+  }
+
+  private refletirAtributo(nome: string, valor: string | null | undefined): void {
+    if (valor === null || valor === undefined) this.removeAttribute(nome);
+    else this.setAttribute(nome, valor);
+  }
 
   connectedCallback() {
     this.vinculo.conectar();
@@ -66,12 +128,13 @@ export class UIMapaMarcador extends SafeHTMLElement {
       const L = obterLeaflet();
       if (L) {
         this.marker.setIcon(this.createIcon(L));
-        this.aplicarNomeAcessivel();
+        this.sincronizarIconeDom();
       }
     }
   }
 
   private removerMarcador(): void {
+    this.iconeListeners.cleanup();
     this.marker?.off();
     this.marker?.remove();
     this.marker = null;
@@ -103,6 +166,19 @@ export class UIMapaMarcador extends SafeHTMLElement {
     }
   }
 
+  private sincronizarIconeDom(): void {
+    this.aplicarNomeAcessivel();
+    this.iconeListeners.cleanup();
+    const icone = this.marker?.getElement();
+    if (!icone) return;
+    this.iconeListeners.add<KeyboardEvent>(icone, 'keydown', (e: KeyboardEvent) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        icone.click();
+      }
+    });
+  }
+
   private criarMarcador(mapa: L.Map): void {
     this.removerMarcador();
     const coord = parseCoordenada(this.getAttribute('lat'), this.getAttribute('lng'));
@@ -123,7 +199,7 @@ export class UIMapaMarcador extends SafeHTMLElement {
     });
     marcador.addTo(mapa);
     this.marker = marcador;
-    this.aplicarNomeAcessivel();
+    this.sincronizarIconeDom();
   }
 }
 

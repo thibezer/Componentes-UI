@@ -261,4 +261,59 @@ describe('<ui-mapa> e <ui-mapa-marcador> - revisão ui-kit-autor', () => {
     mapa.centralizar(NaN, Infinity, -5);
     expect(mapa.getMap()!.getCenter().lat).toBeCloseTo(-15.78, 2);
   });
+
+  it('propriedades JS (lat, lng, titulo, cor, formato) refletem atributos e atualizam o marcador', async () => {
+    const mapa = await montarMapa();
+    const m = await comMarcador(mapa, { lat: '-23.55', lng: '-46.63' }) as any;
+
+    m.lat = -22.9;
+    m.lng = -43.17;
+    m.titulo = 'Rio';
+    m.cor = '#123456';
+    m.formato = 'circle';
+
+    expect(m.getAttribute('lat')).toBe('-22.9');
+    expect(m.getAttribute('lng')).toBe('-43.17');
+    expect(m.getAttribute('titulo')).toBe('Rio');
+    expect(m.getAttribute('cor')).toBe('#123456');
+    expect(m.getAttribute('formato')).toBe('circle');
+    expect(m.lat).toBe('-22.9');
+    expect(m.lng).toBe('-43.17');
+    expect(m.titulo).toBe('Rio');
+    expect(m.cor).toBe('#123456');
+    expect(m.formato).toBe('circle');
+
+    const marker = m.getMarker();
+    expect(marker).not.toBeNull();
+    expect(marker.getLatLng().lat).toBeCloseTo(-22.9, 4);
+    expect(marker.getLatLng().lng).toBeCloseTo(-43.17, 4);
+
+    m.titulo = null;
+    expect(m.hasAttribute('titulo')).toBe(false);
+  });
+
+  it('métodos imperativos abrirPopup(), fecharPopup() e getMarker() funcionam com segurança', async () => {
+    const mapa = await montarMapa();
+    const m = await comMarcador(mapa, { lat: '-23.55', lng: '-46.63', titulo: 'Ponto C' }) as any;
+    const marker = m.getMarker();
+    expect(marker).not.toBeNull();
+
+    expect(() => m.abrirPopup()).not.toThrow();
+    expect(marker.isPopupOpen()).toBe(true);
+
+    expect(() => m.fecharPopup()).not.toThrow();
+    expect(marker.isPopupOpen()).toBe(false);
+  });
+
+  it('tecla Space no ícone do marcador dispara ui-marcador-clique mesmo após troca de formato', async () => {
+    const mapa = await montarMapa();
+    const m = await comMarcador(mapa, { lat: '-23.55', lng: '-46.63', titulo: 'Acessível' });
+    const aoClicar = vi.fn();
+    mapa.addEventListener('ui-marcador-clique', aoClicar);
+
+    m.setAttribute('formato', 'circle');
+    const icone = mapa.getMap()!.getContainer().querySelector('.leaflet-marker-icon') as HTMLElement;
+    icone.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    expect(aoClicar).toHaveBeenCalledTimes(1);
+  });
 });
