@@ -114,9 +114,12 @@ Para garantir que a regra não dependa apenas de memória humana, o hook `prepub
 ```json
 "scripts": {
   "check:release": "node scripts/check-release-branch.mjs",
-  "prepublishOnly": "npm run check:release && npm test && npm run build && npm run test:tipos"
+  "gate:full": "npm run gate && npm run build && npm run check:bundle && npm run check:framework-types && node scripts/gate-stamp.mjs mark",
+  "prepublishOnly": "npm run check:release && node scripts/gate-stamp.mjs verify-or-run"
 }
 ```
+
+Quando `npm run gate:full` já foi executado na Etapa 5 para a mesma versão e árvore de código (e `dist/` está íntegro), o `prepublishOnly` pula a re-execução de testes e build; caso contrário, executa `npm run gate:full` automaticamente antes de publicar.
 
 O script cancela a publicação imediatamente com código de erro nos seguintes casos:
 1. Execução a partir de uma branch diferente de `main` ou `release/*`.

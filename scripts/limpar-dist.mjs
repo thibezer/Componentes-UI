@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { limparStamp } from './gate-stamp.mjs';
 
 /**
  * Esvazia `dist/` antes de cada build (`prebuild`). O `vite build` em modo biblioteca não remove os chunks com hash de
@@ -27,6 +28,7 @@ export function limparPasta(dir) {
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    limparStamp();
     const n = limparPasta(path.join(raiz, 'dist'));
     console.log(`dist/ limpo (${n} arquivos).`);
 }
