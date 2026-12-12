@@ -2,6 +2,8 @@
  * Regressão e robustez de <ui-area-texto> (Camada C do AGENTS.md).
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import './ui-area-texto';
 import type { UIAreaTexto } from './ui-area-texto';
 
@@ -120,6 +122,19 @@ describe('ciclo de vida e vazamentos', () => {
       ta(el).dispatchEvent(new Event('input', { bubbles: true }));
     }
     expect(el.shadowRoot!.querySelector('.ui-area-texto__contador')!.textContent).toBe(`${50 % 25} / 20`);
+  });
+});
+
+describe('documentação (manifesto)', () => {
+  it('um único JSDoc antes da classe reúne @element, @attr (incl. variante), @fires e @csspart', () => {
+    const fonte = readFileSync(resolve(__dirname, 'ui-area-texto.ts'), 'utf8');
+    const antes = fonte.slice(0, fonte.indexOf('export class UIAreaTexto'));
+    const doc = antes.slice(antes.lastIndexOf('/**'));
+    expect(doc).toContain('@element ui-area-texto');
+    expect(doc).toContain('@attr {boolean} contador');
+    expect(doc).toContain('variante');
+    expect(doc).toContain('@fires ui-enviar');
+    expect(doc).toContain('@csspart input');
   });
 });
 

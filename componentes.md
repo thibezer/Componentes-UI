@@ -1,7 +1,7 @@
 # Lista de Revisão de Componentes (`ui-kit-autor`)
 
 ## Regras do Fluxo (seguro para paralelo)
-- **Alterados desde o último publish no npm:** `9/4`
+- **Alterados desde o último publish no npm:** `10/4`
 - **Ao iniciar (imediato):**
   1. Leia este arquivo, escolha 1 componente de **Pendentes** e **mova-o imediatamente para Em andamento** (salvando `componentes.md`).
   2. **Avise o usuário na hora** qual componente escolheu (para ele já poder abrir o próximo chat sem risco de repetir).
@@ -22,21 +22,6 @@
 ---
 
 ## Pendentes
-
-### ui-area-texto (alias: `ui-textarea`)
-```text
-O componente ui-area-texto é um campo de entrada de texto multilinha associado a formulário, com suporte a rótulo, validação e redimensionamento.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-area-texto` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
 
 ### ui-canvas-cad
 ```text
@@ -118,6 +103,8 @@ Ao concluir:
 ---
 
 ## Prontos
+
+- [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
 
 - [x] `ui-paleta-ferramentas` — alterado (itens/filhos hostis não lançam mais; 233 testes e tipos ok)
 - [x] `ui-linha` — alterado (aguardando lote)
