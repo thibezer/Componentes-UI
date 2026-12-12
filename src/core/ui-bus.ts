@@ -207,7 +207,7 @@ class UIBusManager {
       return false;
     } else {
       const drawers = document.querySelectorAll<ControllableUIElement>(
-        'ui-drawer[aberto], ui-drawer[open], ui-sheet[aberto], ui-sheet[open]'
+        'ui-drawer[aberto], ui-drawer[open], ui-sheet[aberto], ui-sheet[open], ui-painel-lateral[aberto], ui-painel-lateral[open], ui-gaveta[aberto], ui-gaveta[open]'
       );
       drawers.forEach((d) => {
         if (typeof d.fechar === 'function') d.fechar();

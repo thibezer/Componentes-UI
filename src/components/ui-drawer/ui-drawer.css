@@ -1,6 +1,7 @@
 :host {
   display: block;
   box-sizing: border-box;
+  contain: layout style;
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
 }
 
@@ -101,8 +102,9 @@
   max-height: 85vh;
   transform: translateY(100%);
   border-top: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.16));
-  border-top-left-radius: 14px;
-  border-top-right-radius: 14px;
+  border-top-left-radius: var(--ui-raio-lg, 14px);
+  border-top-right-radius: var(--ui-raio-lg, 14px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 :host([aberto][posicao="baixo"]) .ui-drawer__painel,
@@ -125,8 +127,9 @@
   max-height: 85vh;
   transform: translateY(-100%);
   border-bottom: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.16));
-  border-bottom-left-radius: 14px;
-  border-bottom-right-radius: 14px;
+  border-bottom-left-radius: var(--ui-raio-lg, 14px);
+  border-bottom-right-radius: var(--ui-raio-lg, 14px);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 :host([aberto][posicao="cima"]) .ui-drawer__painel,
@@ -198,6 +201,13 @@
   box-shadow: 0 0 0 2px var(--ui-cor-primaria, #00E08A);
 }
 
+@media (pointer: coarse) {
+  .ui-drawer__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 /* Corpo com Rolagem Independente */
 .ui-drawer__body {
   padding: 20px;
@@ -229,14 +239,26 @@
   }
 
   :host([aberto][posicao="esquerda"]) .ui-drawer__painel,
-  :host([open][posicao="esquerda"]) .ui-drawer__painel {
+  :host([open][posicao="esquerda"]) .ui-drawer__painel,
+  :host([aberto][position="left"]) .ui-drawer__painel,
+  :host([open][position="left"]) .ui-drawer__painel {
     transform: translateX(-100%);
     opacity: 0;
   }
 
   :host([aberto][posicao="baixo"]) .ui-drawer__painel,
-  :host([open][posicao="baixo"]) .ui-drawer__painel {
+  :host([open][posicao="baixo"]) .ui-drawer__painel,
+  :host([aberto][position="bottom"]) .ui-drawer__painel,
+  :host([open][position="bottom"]) .ui-drawer__painel {
     transform: translateY(100%);
+    opacity: 0;
+  }
+
+  :host([aberto][posicao="cima"]) .ui-drawer__painel,
+  :host([open][posicao="cima"]) .ui-drawer__painel,
+  :host([aberto][position="top"]) .ui-drawer__painel,
+  :host([open][position="top"]) .ui-drawer__painel {
+    transform: translateY(-100%);
     opacity: 0;
   }
 
