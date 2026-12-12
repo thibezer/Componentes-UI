@@ -2,6 +2,7 @@ import L from 'leaflet';
 import type { Segmento, Ponto, BancoPonto } from './types';
 import { escapeHtml, agruparPontosPorChave, ordenarPontosPorSequencia } from './utils';
 import type { MapaCore } from './mapa_core';
+import { ehCoordenadaPlotavel } from '../core/ponto';
 
 export class MapaLinhas {
   public polylines: L.Polyline[] = [];
@@ -69,7 +70,7 @@ export class MapaLinhas {
     if (!this.core.map) return;
 
     const validPoints = pontos.filter(
-      p => p.lat && p.lon && p.lat !== 0 && p.lon !== 0 && p.tipo_ponto !== 'B' && p.tipo !== 'B' && p.ignorar_poligono !== 1
+      p => ehCoordenadaPlotavel(p.lat, p.lon) && p.tipo_ponto !== 'B' && p.tipo !== 'B' && p.ignorar_poligono !== 1
     );
 
     if (validPoints.length < 2) return;
@@ -145,7 +146,7 @@ export class MapaLinhas {
     this.core.bancoPontosGroup.clearLayers();
 
     // Filtra pontos que possuam coordenadas de Lat/Lon válidas
-    const validPoints = bancoPontos.filter(p => p.lat && p.lon && p.lat !== 0 && p.lon !== 0);
+    const validPoints = bancoPontos.filter(p => ehCoordenadaPlotavel(p.lat, p.lon));
     if (validPoints.length === 0) return;
 
     this.bancoPontosAtivo = true;

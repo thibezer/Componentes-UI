@@ -8,6 +8,7 @@ import {
   agruparPontosPorChave,
   ordenarPontosPorSequencia
 } from '../utils';
+import { ehCoordenadaPlotavel } from '../../core/ponto';
 
 export function calculateLineWeight(layerDef: CanvasLayerDef, map: L.Map, context: CanvasRenderContext): number {
   const baseWeight = layerDef.estilo.espessuraLinha || context.config.perimetroWeight || 2;
@@ -263,7 +264,7 @@ export function rebuildVectorLines(
     });
   } else if (pontos && pontos.length >= 2) {
     const validPoints = pontos.filter(
-      p => p.lat && p.lon && p.tipo_ponto !== 'B' && p.tipo !== 'B' && p.ignorar_poligono !== 1
+      p => ehCoordenadaPlotavel(p.lat, p.lon) && p.tipo_ponto !== 'B' && p.tipo !== 'B' && p.ignorar_poligono !== 1
     );
 
     const chaveGrupo = layerDef.dados?.chaveGrupo || context.chaveGrupo;

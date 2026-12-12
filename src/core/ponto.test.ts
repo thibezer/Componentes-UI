@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ehLatLonValido, ehNumeroFinito, ehPar, lerPar, normalizarPonto, paraNumeroFinito } from './ponto';
+import { ehCoordenadaPlotavel, ehLatLonValido, ehPontoPlotavel, ehNumeroFinito, ehPar, lerPar, normalizarPonto, paraNumeroFinito } from './ponto';
 
 describe('ehNumeroFinito', () => {
   it('aceita números finitos, inclusive 0 e negativos', () => {
@@ -89,5 +89,57 @@ describe('normalizarPonto', () => {
   it('não muta a entrada', () => {
     const e = Object.freeze({ lat: 1, lng: 2 });
     expect(normalizarPonto(e)).toEqual({ lat: 1, lon: 2 });
+  });
+});
+
+describe('ehCoordenadaPlotavel (Lote 5a: congela o comportamento antigo, só rejeita ±Infinity)', () => {
+  /** Expressão que o kit usava nos 4 pontos de plotagem (mapa_linhas, mapa_marcadores, vector_lines_builder). */
+  const legado = (lat: unknown, lon: unknown): boolean =>
+    !!((lat as number) && (lon as number) && (lat as number) !== 0 && (lon as number) !== 0);
+
+  const valores: unknown[] = [
+    -24.17, -23.44, -53.88, -53.25, 0.0001, -0.0001, 90, -90, 180, -180, 91, 999.9, 1e308,
+    0, -0, NaN, null, undefined, '', ' ', '-23.5', '0', 'abc', 'NaN', true, false, {}, [], [1],
+  ];
+
+  it('para todo par de valores NÃO infinitos, devolve exatamente o mesmo que o código antigo', () => {
+    for (const lat of valores) for (const lon of valores) {
+      expect(ehCoordenadaPlotavel(lat, lon), `lat=${String(lat)} lon=${String(lon)}`).toBe(legado(lat, lon));
+    }
+  });
+  it('mantém 0 = sem coordenada (null do BD vira 0 no app)', () => {
+    expect(ehCoordenadaPlotavel(0, -50)).toBe(false);
+    expect(ehCoordenadaPlotavel(-23, 0)).toBe(false);
+    expect(ehCoordenadaPlotavel(0, 0)).toBe(false);
+    expect(ehCoordenadaPlotavel(null, null)).toBe(false);
+    expect(ehCoordenadaPlotavel(undefined, -50)).toBe(false);
+    expect(ehCoordenadaPlotavel('', '')).toBe(false);
+  });
+  it('strings numéricas continuam aceitas', () => {
+    expect(ehCoordenadaPlotavel('-23.5', '-53.1')).toBe(true);
+  });
+  it('ÚNICA mudança: ±Infinity passa a ser rejeitado', () => {
+    for (const inf of [Infinity, -Infinity]) {
+      expect(legado(inf, -50)).toBe(true); // hoje passava
+      expect(ehCoordenadaPlotavel(inf, -50)).toBe(false);
+      expect(ehCoordenadaPlotavel(-23, inf)).toBe(false);
+    }
+  });
+  it('não faz checagem de faixa (opção B recusada pelo app)', () => {
+    expect(ehCoordenadaPlotavel(91, 181)).toBe(true);
+  });
+  it('lat/lon válidos de verdade continuam plotáveis', () => {
+    expect(ehCoordenadaPlotavel(-23.8, -53.5)).toBe(true);
+  });
+});
+
+describe('ehPontoPlotavel (type guard do mesmo critério)', () => {
+  it('acompanha ehCoordenadaPlotavel e estreita os tipos', () => {
+    const p: { lat?: number; lon?: number } = { lat: -23.8, lon: -53.5 };
+    if (ehPontoPlotavel(p)) expect(p.lat.toFixed(1)).toBe('-23.8');
+    else throw new Error('deveria ser plotável');
+    expect(ehPontoPlotavel({ lat: 0, lon: -53 })).toBe(false);
+    expect(ehPontoPlotavel({ lat: undefined, lon: -53 })).toBe(false);
+    expect(ehPontoPlotavel({ lat: Infinity, lon: -53 })).toBe(false);
   });
 });

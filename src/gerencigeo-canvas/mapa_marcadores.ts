@@ -3,6 +3,7 @@ import type { Ponto, Confrontante } from './types';
 import { escapeHtml } from './utils';
 import type { MapaCore } from './mapa_core';
 import { getPointShapeHtml } from './mapa_pontos_shapes';
+import { ehPontoPlotavel } from '../core/ponto';
 
 export class MapaMarcadores {
   public markers: L.Marker[] = [];
@@ -20,7 +21,7 @@ export class MapaMarcadores {
     if (!this.core.map) return;
 
     pontos.forEach(p => {
-      if (p.lat && p.lon && p.lat !== 0 && p.lon !== 0) {
+      if (ehPontoPlotavel(p)) {
         const isBaseFisica = p.tipo_ponto === 'B' || p.tipo === 'B';
         const isBasePPP = p.tipo_ponto === 'M' || p.tipo === 'M';
         let markerBg = 'bg-mint-vibrant';

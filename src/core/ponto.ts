@@ -71,6 +71,28 @@ export function normalizarPonto(bruto: unknown): PontoLatLon | null {
   }
 }
 
+/**
+ * Coordenada utilizável para PLOTAR no mapa (Lote 5a). Mantém a regra histórica do kit e do app: **0, `null`,
+ * `undefined`, `''` e `NaN` = "sem coordenada" (o `NULL` do banco vira 0 via `Number(null)`), e não faz checagem de
+ * faixa. É exatamente `lat && lon` do código antigo, com UMA diferença: `±Infinity` agora é rejeitado.
+ * Strings numéricas continuam aceitas, como antes. Recebe os valores (não o objeto) para não mudar o que acontece
+ * quando o ponto é `null`.
+ */
+export function ehCoordenadaPlotavel(lat: unknown, lon: unknown): boolean {
+  if (!lat || !lon) return false;
+  if (typeof lat === 'number' && !Number.isFinite(lat)) return false;
+  if (typeof lon === 'number' && !Number.isFinite(lon)) return false;
+  return true;
+}
+
+/**
+ * Mesma regra de `ehCoordenadaPlotavel`, em forma de type guard para o objeto (estreita `lat`/`lon` para `number`,
+ * como o `if (p.lat && p.lon)` antigo fazia). Lê `p.lat`/`p.lon` direto, então `p` nulo falha como antes.
+ */
+export function ehPontoPlotavel<T extends { lat?: number; lon?: number }>(p: T): p is T & { lat: number; lon: number } {
+  return ehCoordenadaPlotavel(p.lat, p.lon);
+}
+
 /*
  * Tipos base (Lote 3, só tipos, zero runtime). Os tipos antigos continuam exportados pelos seus módulos, sem mudança;
  * `ponto-tipos.test.ts` prova em tempo de compilação que eles têm exatamente a forma destes.
