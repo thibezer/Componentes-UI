@@ -22,44 +22,32 @@
 
 ## Pendentes
 
-### ui-tabela-propriedades (aliases: `ui-painel-propriedades`, `ui-propriedades`)
-```text
-O componente ui-tabela-propriedades é um inspetor de propriedades em árvore/categorias (com expressões matemáticas e editores tipados) para objetos CAD/GIS.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-tabela-propriedades` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
-3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
-```
+<!-- Todos os componentes foram revisados! -->
 
 ---
 
 ## Prontos
 
-- [x] `ui-canvas-cad` — alterado (API pública tolera listas, refs, visuais, snap e clique hostis; 1320 testes e tipos ok; aguardando lote)
-- [x] `ui-tabela` — alterado (botão "Tentar novamente" parava de funcionar após remover/reinserir a tabela; filtro não lança mais com Date inválida nem com termo que não é texto; comparador que lança ou devolve NaN vale como empate; 295 testes e tipos ok; aguardando lote)
-- [x] `ui-editor-bloco` — alterado (itens inválidos desalinhavam o índice; somente-leitura reabilita Aplicar JSON; digitar+change é 1 passo de desfazer; teste numérico vazio volta ao padrão; aguardando lote)
-- [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
+- [x] `ui-tabela-propriedades` (aliases: `ui-painel-propriedades`, `ui-propriedades`) — alterado (JSDoc do manifesto e setters termoBusca/storageKey toleram entrada não-string; 145 testes e tipos ok; publicado na v2.65.0)
+- [x] `ui-canvas-cad` — alterado (API pública tolera listas, refs, visuais, snap e clique hostis; 1320 testes e tipos ok; publicado na v2.65.0)
+- [x] `ui-tabela` — alterado (botão "Tentar novamente" parava de funcionar após remover/reinserir a tabela; filtro não lança mais com Date inválida nem com termo que não é texto; comparador que lança ou devolve NaN vale como empate; 295 testes e tipos ok; publicado na v2.65.0)
+- [x] `ui-editor-bloco` — alterado (itens inválidos desalinhavam o índice; somente-leitura reabilita Aplicar JSON; digitar+change é 1 passo de desfazer; teste numérico vazio volta ao padrão; publicado na v2.65.0)
+- [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; publicado na v2.65.0)
 
-- [x] `ui-paleta-ferramentas` — alterado (itens/filhos hostis não lançam mais; 233 testes e tipos ok)
-- [x] `ui-canvas-prancha` — alterado (aguardando lote)
-- [x] `ui-linha` — alterado (aguardando lote)
-- [x] `ui-mapa` — alterado (aguardando lote)
-- [x] `ui-campo-texto` (alias: `ui-input`) — alterado
-- [x] `ui-mapa-linha` — sem alterações no componente (só 4 testes adversariais novos; 59 testes e tipos ok)
-- [x] `ui-botao` (alias: `ui-botao-primario`) — alterado (aguardando lote)
-- [x] `ui-seletor-cor` — alterado (aguardando lote)
-- [x] `ui-controle-cores` — alterado (aguardando lote)
-- [x] `ui-alerta` — alterado (aguardando lote)
-- [x] `ui-ribbon` — alterado (aguardando lote)
-- [x] `ui-icone` — alterado (aguardando lote)
+- [x] `ui-paleta-ferramentas` — alterado (itens/filhos hostis não lançam mais; 233 testes e tipos ok; publicado na v2.65.0)
+- [x] `ui-canvas-prancha` — alterado (publicado na v2.65.0)
+- [x] `ui-linha` — alterado (publicado na v2.65.0)
+- [x] `ui-mapa` — alterado (publicado na v2.65.0)
+- [x] `ui-campo-texto` (alias: `ui-input`) — alterado (publicado na v2.65.0)
+- [x] `ui-mapa-linha` — sem alterações no componente (só 4 testes adversariais novos; 59 testes e tipos ok; publicado na v2.65.0)
+- [x] `ui-botao` (alias: `ui-botao-primario`) — alterado (publicado na v2.65.0)
+- [x] `ui-seletor-cor` — alterado (publicado na v2.65.0)
+- [x] `ui-controle-cores` — alterado (publicado na v2.65.0)
+- [x] `ui-alerta` — alterado (publicado na v2.65.0)
+- [x] `ui-ribbon` — alterado (publicado na v2.65.0)
+- [x] `ui-icone` — alterado (publicado na v2.65.0)
 - [x] `ui-camadas` — sem alterações (revisada de novo: 349 testes e tipos ok)
-
-- [x] `ui-toast` — alterado (aguardando lote)
+- [x] `ui-toast` — alterado (publicado na v2.65.0)
 
 - [x] `ui-seletor-mapa-base` (alias: `ui-mapa-base`) — alterado (publicado na v2.64.0)
 - [x] `ui-lista-flutuante` (alias: `ui-select`) — alterado (publicado na v2.64.0)

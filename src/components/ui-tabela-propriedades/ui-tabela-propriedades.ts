@@ -61,6 +61,47 @@ import { TEXTO_MISTO_PADRAO } from './propriedades-valor-misto';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 
+/**
+ * Inspetor de propriedades em árvore e categorias (estilo AutoCAD/Revit) com
+ * expressões matemáticas inline, valores mistos, busca, splitter e persistência.
+ *
+ * @element ui-tabela-propriedades
+ * @alias ui-painel-propriedades
+ * @alias ui-propriedades
+ *
+ * @fires ui-propriedade-alterada - Emitido quando uma propriedade é alterada (modo imediato) ou redefinida.
+ * @fires ui-aplicar - Emitido ao clicar em Aplicar no modo manual.
+ * @fires ui-desfazer - Emitido ao clicar em Desfazer no modo manual.
+ * @fires ui-tipo-alterado - Emitido ao trocar o tipo selecionado no seletor superior.
+ * @fires ui-editar-tipo-clique - Emitido ao clicar em Editar Tipo (modo Revit).
+ * @fires ui-quick-select - Emitido ao acionar Seleção Rápida.
+ * @fires ui-selecionar-objetos - Emitido ao acionar Selecionar Objetos.
+ * @fires ui-calculadora - Emitido ao acionar a Calculadora Rápida.
+ * @fires ui-acao-clique - Emitido ao clicar em uma propriedade do tipo `acao`.
+ * @fires ui-categorias-estado - Emitido quando o estado aberto/fechado das categorias muda.
+ * @fires ui-flutuante-alterado - Emitido ao alternar o modo flutuante.
+ * @fires ui-colapso-horizontal - Emitido ao recolher/expandir horizontalmente o painel.
+ *
+ * @csspart base - Contêiner raiz do painel.
+ * @csspart faixa-estreita - Faixa vertical exibida quando colapsado horizontalmente.
+ * @csspart cabecalho - Cabeçalho superior do painel.
+ * @csspart titulo - Texto do título do painel.
+ * @csspart acoes-cabecalho - Grupo de botões de ação do cabeçalho.
+ * @csspart seletor-tipo - Contêiner do seletor de tipos.
+ * @csspart filtro - Contêiner da barra de busca rápida.
+ * @csspart filtro-input - Campo de texto da busca rápida.
+ * @csspart splitter - Divisor vertical redimensionável entre rótulo e valor.
+ * @csspart corpo - Área rolável das categorias.
+ * @csspart lista-categorias - Lista interna de categorias.
+ * @csspart categoria - Bloco de uma categoria.
+ * @csspart categoria-aberta - Estado aplicado à categoria quando expandida.
+ * @csspart categoria-cabecalho - Cabeçalho clicável da categoria.
+ * @csspart vazio - Estado vazio quando não há categorias/resultados.
+ * @csspart rodape - Rodapé com ações Aplicar/Desfazer.
+ * @csspart ajuda - Link de ajuda no rodapé.
+ * @csspart desfazer - Botão Desfazer.
+ * @csspart aplicar - Botão Aplicar.
+ */
 export class UITabelaPropriedades extends SafeHTMLElement {
   private static instanciasChavePadrao = new Set<UITabelaPropriedades>();
 
@@ -312,9 +353,10 @@ export class UITabelaPropriedades extends SafeHTMLElement {
   }
 
   set termoBusca(val: string) {
-    this._termoBusca = (val || '').trim().toLowerCase();
+    const texto = typeof val === 'string' ? val : '';
+    this._termoBusca = texto.trim().toLowerCase();
     const input = this.shadow.getElementById('filtro-input') as HTMLInputElement | null;
-    if (input) input.value = val || '';
+    if (input) input.value = texto;
     sincronizarPainelControles(this.shadow, this);
     this.renderCategorias();
   }
@@ -361,7 +403,7 @@ export class UITabelaPropriedades extends SafeHTMLElement {
   }
 
   set storageKey(val: string | null) {
-    if (val && val.trim()) this.setAttribute('storage-key', val.trim());
+    if (typeof val === 'string' && val.trim()) this.setAttribute('storage-key', val.trim());
     else this.removeAttribute('storage-key');
   }
 
