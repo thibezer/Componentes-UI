@@ -129,21 +129,6 @@ Ao concluir:
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
 ```
 
-### ui-mapa-linha
-```text
-O componente ui-mapa-linha é um elemento declarativo filho de ui-mapa que representa polilinhas e trajetos geográficos sobre o mapa.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-mapa-linha` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
-
 ### ui-paleta-ferramentas
 ```text
 O componente ui-paleta-ferramentas é uma barra ou grade responsiva de ferramentas (com navegação roving tabindex) usada em editores CAD e pranchas.
@@ -194,6 +179,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-mapa-linha` — sem alterações no componente (só 4 testes adversariais novos; 59 testes e tipos ok)
 - [x] `ui-botao` (alias: `ui-botao-primario`) — alterado (aguardando lote)
 - [x] `ui-seletor-cor` — alterado (aguardando lote)
 - [x] `ui-controle-cores` — alterado (aguardando lote)
