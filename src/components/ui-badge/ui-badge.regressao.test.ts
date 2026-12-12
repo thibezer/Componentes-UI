@@ -103,4 +103,57 @@ describe('entradas hostis e ciclo de vida', () => {
     fechar(el).click();
     expect(remover).toHaveBeenCalledTimes(1);
   });
+
+  it('limpar ou remover label esvazia e oculta .ui-badge__label', () => {
+    const el = montar({ label: 'Novo' }, '');
+    const lbl = el.shadowRoot!.querySelector('.ui-badge__label') as HTMLElement;
+    expect(lbl.textContent).toBe('Novo');
+    expect(lbl.style.display).toBe('inline');
+    el.removeAttribute('label');
+    expect(lbl.textContent).toBe('');
+    expect(lbl.style.display).toBe('none');
+  });
+
+  it('atualiza aria-label do botão remover quando o conteúdo do slot muda', async () => {
+    const el = document.createElement('ui-badge') as UIBadge;
+    el.setAttribute('removivel', '');
+    document.body.appendChild(el);
+    el.textContent = 'Dinâmico';
+    await Promise.resolve();
+    expect(fechar(el).getAttribute('aria-label')).toBe('Remover Dinâmico');
+  });
+
+  it('propriedades JS refletem atributos e atualizam estado', () => {
+    const el = montar({}, '');
+    el.variante = 'alerta';
+    el.estilo = 'contornado';
+    el.formato = 'squircle';
+    el.label = 'Atenção';
+    el.value = 'v-alerta';
+    el.removable = true;
+    el.controle = true;
+
+    expect(el.getAttribute('variante')).toBe('alerta');
+    expect(el.getAttribute('estilo')).toBe('contornado');
+    expect(el.getAttribute('formato')).toBe('squircle');
+    expect(el.getAttribute('label')).toBe('Atenção');
+    expect(el.getAttribute('value')).toBe('v-alerta');
+    expect(el.hasAttribute('removivel')).toBe(true);
+    expect(el.hasAttribute('controle')).toBe(true);
+    expect(base(el).classList.contains('ui-badge--alerta')).toBe(true);
+    expect(base(el).classList.contains('ui-badge--contornado')).toBe(true);
+
+    el.removable = false;
+    el.controle = false;
+    expect(el.removivel).toBe(false);
+    expect(el.hasAttribute('controle')).toBe(false);
+  });
+
+  it('ui-remove usa label como fallback quando value e textContent estão vazios', () => {
+    const el = montar({ removivel: '', label: 'SomenteLabel' }, '');
+    const remover = vi.fn();
+    el.addEventListener('ui-remove', remover);
+    fechar(el).click();
+    expect((remover.mock.calls[0][0] as CustomEvent).detail).toEqual({ value: 'SomenteLabel' });
+  });
 });
