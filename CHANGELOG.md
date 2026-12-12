@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.65.0 — 2026-12-12
+
+> No app: `npm install @thibezer/ui-components-kit@2.65.0` (ou `npm run update:kit`).
+
+### Lote final da revisão completa (`ui-kit-autor`) (minor)
+
+- **`<ui-tabela-propriedades>` (`<ui-painel-propriedades>`, `<ui-propriedades>`):** JSDoc completo para o Custom Elements Manifest (`@element`, `@fires`, `@csspart`), proteção contra valores não-string nos setters `termoBusca` e `storageKey` e novos testes de regressão.
+- **`<ui-canvas-cad>`:** tolerância a entradas hostis na API pública (listas, refs, visuais, snap e clique) com nova suíte de regressão.
+- **`<ui-tabela>`:** correção do botão "Tentar novamente" após reconexão no DOM, tolerância a `Date` inválida/termos não-texto no filtro e comparador seguro contra exceções/`NaN`.
+- **`<ui-editor-bloco>`:** descarte seguro de itens não-objeto ao carregar listas mantendo índice alinhado, reabilitação de "Aplicar JSON" em somente-leitura, agrupamento de `digitar+change` em 1 passo de desfazer e validação de entrada numérica vazia.
+- **`<ui-linha>`:** suporte a propriedades inline e densidade com testes de regressão.
+- **`<ui-paleta-ferramentas>`:** higienização de itens `null` e filhos malformados sem lançar exceções.
+- **`<ui-area-texto>` (`<ui-textarea>`):** JSDoc unificado para o manifesto (`variante`, `@element`, `@fires`, `@csspart`).
+- **Demais componentes revisados no lote:** `<ui-canvas-prancha>`, `<ui-mapa>`, `<ui-mapa-linha>`, `<ui-campo-texto>`, `<ui-botao>`, `<ui-seletor-cor>`, `<ui-controle-cores>`, `<ui-alerta>`, `<ui-ribbon>`, `<ui-icone>`, `<ui-camadas>` e `<ui-toast>`, com reforços de robustez, acessibilidade e testes de regressão.
+
 ## 2.64.0 — 2026-12-12
 
 > No app: `npm install @thibezer/ui-components-kit@2.64.0` (ou `npm run update:kit`).

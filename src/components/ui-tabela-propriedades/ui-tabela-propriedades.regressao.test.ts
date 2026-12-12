@@ -942,4 +942,16 @@ describe('ui-tabela-propriedades — auditoria e robustez', () => {
     card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(spyEditar).toHaveBeenCalledTimes(1);
   });
+
+  it('setters termoBusca e storageKey toleram valores não-string sem lançar exceção', () => {
+    const painel = criarPainel(categoriasBase());
+    expect(() => {
+      (painel as unknown as { termoBusca: unknown }).termoBusca = 123;
+      (painel as unknown as { termoBusca: unknown }).termoBusca = null;
+      (painel as unknown as { storageKey: unknown }).storageKey = 456;
+      (painel as unknown as { storageKey: unknown }).storageKey = { x: 1 };
+    }).not.toThrow();
+    expect(painel.termoBusca).toBe('');
+    expect(painel.storageKey).toBeNull();
+  });
 });
