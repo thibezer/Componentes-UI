@@ -5,6 +5,8 @@ import { ItemLista } from './tipos';
  */
 export class ListaFlutuanteTeclado {
   private focusedIndex: number = -1;
+  private bufferBusca: string = '';
+  private timerBusca?: ReturnType<typeof setTimeout>;
 
   constructor(private listElement: HTMLUListElement) {}
 
@@ -26,6 +28,52 @@ export class ListaFlutuanteTeclado {
 
   public resetarFoco(): void {
     this.focusedIndex = -1;
+    this.limparBufferBusca();
+  }
+
+  private limparBufferBusca(): void {
+    this.bufferBusca = '';
+    if (this.timerBusca !== undefined) {
+      clearTimeout(this.timerBusca);
+      this.timerBusca = undefined;
+    }
+  }
+
+  private buscarPorPrefixo(caractere: string): void {
+    const liElements = this.opcoes();
+    if (liElements.length === 0) return;
+
+    if (this.timerBusca !== undefined) clearTimeout(this.timerBusca);
+    this.bufferBusca += caractere.toLowerCase();
+    this.timerBusca = setTimeout(() => {
+      this.bufferBusca = '';
+      this.timerBusca = undefined;
+    }, 500);
+
+    const inicio = this.focusedIndex >= 0 ? (this.focusedIndex + 1) % liElements.length : 0;
+    for (let offset = 0; offset < liElements.length; offset++) {
+      const idx = (inicio + offset) % liElements.length;
+      const texto = liElements[idx].textContent?.trim().toLowerCase() ?? '';
+      if (texto.startsWith(this.bufferBusca)) {
+        this.focusedIndex = idx;
+        liElements[idx].focus();
+        return;
+      }
+    }
+
+    // Se o prefixo acumulado não casou (ex: usuário digitou mesma letra "bb"), tenta só o último caractere
+    if (this.bufferBusca.length > 1) {
+      const ultimo = caractere.toLowerCase();
+      for (let offset = 0; offset < liElements.length; offset++) {
+        const idx = (inicio + offset) % liElements.length;
+        const texto = liElements[idx].textContent?.trim().toLowerCase() ?? '';
+        if (texto.startsWith(ultimo)) {
+          this.focusedIndex = idx;
+          liElements[idx].focus();
+          return;
+        }
+      }
+    }
   }
 
   public moverFoco(direcao: number): void {
@@ -63,7 +111,8 @@ export class ListaFlutuanteTeclado {
       onFechar();
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      const foco = this.opcoes()[this.focusedIndex];
+      const opcoes = this.opcoes();
+      const foco = this.focusedIndex >= 0 && this.focusedIndex < opcoes.length ? opcoes[this.focusedIndex] : undefined;
       const id = foco?.getAttribute('data-id');
       const item = id == null ? undefined : itens.find((i) => String(i.id) === id && !i.desabilitado);
       if (item) onSelecionar(item);
@@ -71,6 +120,8 @@ export class ListaFlutuanteTeclado {
       e.preventDefault();
       onFechar();
       button.focus();
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      this.buscarPorPrefixo(e.key);
     }
   }
 }

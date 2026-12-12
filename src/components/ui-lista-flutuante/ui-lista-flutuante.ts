@@ -3,7 +3,7 @@ import { ItemLista } from './tipos';
 import { ListaFlutuantePosicionamento } from './lista-flutuante-posicionamento';
 import { ListaFlutuanteTeclado } from './lista-flutuante-teclado';
 import {
-  criarTemplateListaFlutuante,
+  montarShadowListaFlutuante,
   ATRIBUTOS_OBSERVADOS_LISTA_FLUTUANTE
 } from './lista-flutuante-template';
 import { renderizarItensLista, atualizarEstadoSelecaoLista } from './lista-flutuante-render';
@@ -20,6 +20,51 @@ export * from './lista-flutuante-teclado';
 export * from './lista-flutuante-template';
 export * from './lista-flutuante-render';
 
+/**
+ * Seletor suspenso (dropdown/select) acessível, com suporte a grupos (`<optgroup>`),
+ * navegação por teclado com busca por prefixo, bottom-sheet responsivo e associação a formulários (W3C FACE).
+ *
+ * @tag ui-lista-flutuante
+ * @tag ui-select
+ *
+ * @attr {boolean} aberta - Controla o estado aberto/fechado da lista.
+ * @attr {string} value - Valor selecionado atualmente.
+ * @attr {string} texto-padrao - Texto exibido quando nenhuma opção está selecionada.
+ * @attr {string} placeholder - Alias HTML para `texto-padrao`.
+ * @attr {string} label - Texto do rótulo exibido acima do campo.
+ * @attr {string} rotulo - Alias HTML para `label`.
+ * @attr {boolean} disabled - Desabilita interação, validação e envio em formulários.
+ * @attr {string} name - Nome do campo no formulário.
+ * @attr {boolean} obrigatorio - Torna a seleção obrigatória na validação de formulário.
+ * @attr {boolean} required - Alias HTML para `obrigatorio`.
+ * @attr {string} mensagem-validacao - Mensagem personalizada exibida quando `obrigatorio` não é atendido.
+ * @attr {boolean} bottom-sheet - Força o modo bottom-sheet responsivo.
+ * @attr {boolean} modo-mobile - Alias HTML para `bottom-sheet`.
+ * @attr {boolean} inline - Ajusta a largura do host ao conteúdo.
+ * @attr {string} tamanho - Tamanho/densidade do controle (`'sm'`, `'md'`, `'lg'`).
+ * @attr {string} altura - Altura explícita do controle.
+ *
+ * @fires ui-selecionar - Disparado quando o usuário seleciona um item, com `detail: ItemLista`.
+ * @fires input - Disparado ao selecionar um item (antes de `change`).
+ * @fires change - Disparado ao selecionar um item.
+ *
+ * @csspart base - Contêiner raiz do componente.
+ * @csspart rotulo - Elemento `<label>` interno.
+ * @csspart backdrop - Camada de fundo quando a lista está aberta.
+ * @csspart campo - Botão gatilho que exibe o valor atual.
+ * @csspart valor - Texto do valor selecionado ou placeholder.
+ * @csspart seta - Ícone indicador de abertura.
+ * @csspart lista - Painel flutuante (`role="listbox"`).
+ * @csspart grupo - Contêiner de `<optgroup>`.
+ * @csspart grupo-rotulo - Rótulo de `<optgroup>`.
+ * @csspart opcao - Item selecionável (`role="option"`).
+ * @csspart opcao-selecionada - Item atualmente selecionado.
+ *
+ * @cssprop --ui-campo-altura - Altura do botão gatilho.
+ * @cssprop --ui-lista-flutuante-fundo - Cor de fundo do gatilho.
+ * @cssprop --ui-lista-flutuante-menu-fundo - Cor de fundo do painel da lista.
+ * @cssprop --ui-lista-flutuante-font-size - Tamanho da fonte do texto do gatilho.
+ */
 export class UIListaFlutuante extends FormAssociatedElement {
   static get observedAttributes() {
     return ATRIBUTOS_OBSERVADOS_LISTA_FLUTUANTE;
@@ -36,19 +81,20 @@ export class UIListaFlutuante extends FormAssociatedElement {
   private idsAcessibilidade: { label: string; gatilho: string; texto: string; lista: string };
   private listeners = new ListenerBag();
   private _itens: ItemLista[] = [];
+  private _itensViaDOM = false;
   private _value: string = '';
   private _defaultValue: string = '';
   private _defaultCapturado = false;
   /** Valor escolhido sozinho (1ª opção ou `selected`): é o que o reset do formulário restaura. */
   private _inicialAuto: string | null = null;
-  private observer!: MutationObserver;
+  private observer?: MutationObserver;
   private posicionamento: ListaFlutuantePosicionamento;
   private teclado: ListaFlutuanteTeclado;
 
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = criarTemplateListaFlutuante();
+    montarShadowListaFlutuante(shadow);
 
     this.labelElement = shadow.querySelector('.ui-lista-flutuante__label')!;
     this.button = shadow.querySelector('.ui-lista-flutuante__gatilho')!;
@@ -100,6 +146,7 @@ export class UIListaFlutuante extends FormAssociatedElement {
     this.carregarItensFilhos();
     this.syncState();
 
+    this.observer?.disconnect();
     this.observer = new MutationObserver(() => this.carregarItensFilhos());
     this.observer.observe(this, { childList: true, subtree: true });
   }
@@ -107,6 +154,7 @@ export class UIListaFlutuante extends FormAssociatedElement {
   public carregarItensFilhos() {
     const options = Array.from(this.querySelectorAll('option, ui-opcao, [role="option"], [data-opcao], [data-value]:not(input):not(select)'));
     if (options.length > 0) {
+      this._itensViaDOM = true;
       const grupos = new Map<Element, number>();
       this._itens = options.map((opt, idx) => {
         // Como no <select> nativo, `value=""` é um valor vazio válido (ex.: "Herdar"), não um índice
@@ -134,6 +182,11 @@ export class UIListaFlutuante extends FormAssociatedElement {
       } else {
         this.aplicarValorInicial();
       }
+      this.renderizarLista();
+      this.syncLabel();
+    } else if (this._itensViaDOM) {
+      this._itensViaDOM = false;
+      this._itens = [];
       this.renderizarLista();
       this.syncLabel();
     }
@@ -167,11 +220,27 @@ export class UIListaFlutuante extends FormAssociatedElement {
     if (name === 'texto-padrao' || name === 'placeholder' || name === 'label' || name === 'rotulo' || name === 'aria-label') {
       this.syncLabel();
     }
-    if (name === 'value' && value !== this._value) {
-      this.value = value || '';
+    if (name === 'obrigatorio' || name === 'required' || name === 'mensagem-validacao') {
+      this.syncLabel();
+      this.atualizarValidade();
+    }
+    if (name === 'value') {
+      if (value === null) {
+        if (this._value !== '') {
+          this._value = '';
+          this.internals.setFormValue('');
+          this.syncLabel();
+          atualizarEstadoSelecaoLista(this.listElement, '');
+          this.atualizarValidade();
+        }
+      } else if (value !== this._value) {
+        this.value = value;
+      }
     }
     if (name === 'disabled') {
       this.button.disabled = this.disabled;
+      if (this.disabled) this.fechar();
+      this.atualizarValidade();
     }
     if (name === 'altura' || name === 'height' || name === 'tamanho' || name === 'size' || name === 'densidade') {
       aplicarAlturaControle(this);
@@ -187,9 +256,10 @@ export class UIListaFlutuante extends FormAssociatedElement {
   }
 
   set value(val: string) {
-    this._value = val;
-    this.setAttribute('value', val);
-    this.internals.setFormValue(val);
+    const novoValor = val == null ? '' : String(val);
+    this._value = novoValor;
+    this.setAttribute('value', novoValor);
+    this.internals.setFormValue(novoValor);
     this.syncLabel();
     atualizarEstadoSelecaoLista(this.listElement, this._value);
     this.atualizarValidade();
@@ -274,7 +344,8 @@ export class UIListaFlutuante extends FormAssociatedElement {
   }
 
   set itens(value: ItemLista[]) {
-    this._itens = value || [];
+    this._itensViaDOM = false;
+    this._itens = Array.isArray(value) ? value : [];
     this.aplicarValorInicial();
     this.renderizarLista();
     this.syncLabel();
@@ -402,6 +473,7 @@ export class UIListaFlutuante extends FormAssociatedElement {
   };
 
   protected syncState() {
+    this.button.disabled = this.disabled;
     aplicarAlturaControle(this);
     aplicarDegradeNoElemento(this, this.button);
     aplicarDegradeNoElemento(this, this.content);
