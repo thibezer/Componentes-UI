@@ -54,7 +54,10 @@ export class VinculoMapaPai {
   }
 
   private tentar(): void {
-    this.timer = null;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
     const pai = this.pai ?? (this.host.closest('ui-mapa') as UIMapa | null);
     if (!pai) {
       console.warn(`<${this.opcoes.rotulo}> deve estar dentro de um elemento <ui-mapa>`);
