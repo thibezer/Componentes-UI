@@ -1,7 +1,7 @@
 # Lista de Revisão de Componentes (`ui-kit-autor`)
 
 ## Regras do Fluxo (seguro para paralelo)
-- **Alterados desde o último publish no npm:** `4/4`
+- **Alterados desde o último publish no npm:** `0/4`
 - **Ao iniciar (imediato):**
   1. Leia este arquivo, escolha 1 componente de **Pendentes** e **mova-o imediatamente para Em andamento** (salvando `componentes.md`).
   2. **Avise o usuário na hora** qual componente escolheu (para ele já poder abrir o próximo chat sem risco de repetir).
@@ -314,12 +314,10 @@ Ao concluir:
 
 ## Prontos
 
-- [x] `ui-seletor-mapa-base` (alias: `ui-mapa-base`) — alterado (aguardando lote)
-
-- [x] `ui-lista-flutuante` (alias: `ui-select`) — alterado (aguardando lote)
-
-- [x] `ui-avatar` — alterado (aguardando lote)
-- [x] `ui-card` — alterado (aguardando lote)
+- [x] `ui-seletor-mapa-base` (alias: `ui-mapa-base`) — alterado (publicado na v2.64.0)
+- [x] `ui-lista-flutuante` (alias: `ui-select`) — alterado (publicado na v2.64.0)
+- [x] `ui-avatar` — alterado (publicado na v2.64.0)
+- [x] `ui-card` — alterado (publicado na v2.64.0)
 
 - [x] `ui-texto` — alterado (publicado na v2.63.0)
 - [x] `ui-radio` — alterado (publicado na v2.63.0)

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.64.0 — 2026-12-12
+
+> No app: `npm install @thibezer/ui-components-kit@2.64.0` (ou `npm run update:kit`).
+
+### `<ui-seletor-mapa-base>` / `<ui-mapa-base>`: Shadow DOM leve, renderização segura e acessibilidade (minor)
+
+- **Shadow DOM leve e isolamento:** CSS compartilhado via `CSSStyleSheet` (`adoptedStyleSheets` com fallback `<style>`), `<template>` estático cacheado, `contain: style;` no `:host` e área de toque `>= 44px` em dispositivos táteis (`@media (pointer: coarse)`).
+- **Renderização segura e suporte a `icone`:** extração do micro-módulo `seletor-mapa-base-render.ts` sem `innerHTML` dinâmico, higienização de `item.icone` via `higienizarSvg` contra XSS e normalização contra entradas hostis em `definirMapasBase`, `selecionar` e setters.
+- **Acessibilidade e ciclo de vida:** `role="listbox"` no `#basemap-list`, `aria-controls` no gatilho, *roving tabindex*, abertura por `ArrowDown`/`ArrowUp`, novos `::part()` (`miniatura`, `rotulo`, `cabecalho`, `item`, `item-ativo`) e reconexão DOM idempotente.
+
+### `<ui-lista-flutuante>`, `<ui-avatar>` e `<ui-card>`: melhorias do lote (minor)
+
+- **`<ui-lista-flutuante>` (`<ui-select>`):** revisão de arquitetura, acessibilidade e testes (`ui-kit-autor`).
+- **`<ui-avatar>`:** revisão de Shadow DOM, tokens, `::part()` e testes (`ui-kit-autor`).
+- **`<ui-card>`:** revisão de Shadow DOM, tokens, slots e testes (`ui-kit-autor`).
+
 ## 2.63.0 — 2026-12-12
 
 > No app: `npm install @thibezer/ui-components-kit@2.63.0` (ou `npm run update:kit`).
