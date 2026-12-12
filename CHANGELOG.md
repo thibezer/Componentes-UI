@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.62.0 — 2026-12-12
+
+> No app: `npm install @thibezer/ui-components-kit@2.62.0` (ou `npm run update:kit`).
+
+### `<ui-checkbox>`: Shadow DOM leve, atualização cirúrgica e robustez FACE (minor)
+
+- **Shadow DOM leve e isolamento:** CSS compartilhado via `CSSStyleSheet` (`adoptedStyleSheets` com fallback `<style>`), `<template>` estático cacheado, `contain: layout style;` no `:host` e área de toque `>= 44px` em telas móveis (`<= 640px`).
+- **Atualização cirúrgica da marca:** construção segura do SVG (`createElementNS`, `aria-hidden="true"`) sem `innerHTML` dinâmico e sem recriar o nó quando apenas outros atributos mudam.
+- **Robustez e formulários (W3C FACE):** proteção quando `internals.setFormValue` não está disponível, envio de `null` quando `disabled`, preservação do estado inicial de `formResetCallback` após reconexão no DOM e tratamento seguro de `null`/`undefined` nos setters `value` e `name`.
+
+### `<ui-segmented>`, `<ui-calendario>` e `<ui-editor-prancha>`: melhorias do lote (minor)
+
+- **`<ui-segmented>`:** correção de foco, `disabled` por opção, slots e adoção de `adoptedStyleSheets`.
+- **`<ui-calendario>`:** Shadow DOM leve, renderização cirúrgica e `slot` `rodape`.
+- **`<ui-editor-prancha>`:** foco da gaveta, menu Formas, modo somente-leitura e repasse de atributos.
+
 ## 2.61.0 — 2026-12-12
 
 > No app: `npm install @thibezer/ui-components-kit@2.61.0` (ou `npm run update:kit`).
