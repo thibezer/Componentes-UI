@@ -1,17 +1,16 @@
 # Lista de Revisão de Componentes (`ui-kit-autor`)
 
 ## Regras do Fluxo (seguro para paralelo)
-- **Alterados desde o último publish no npm:** `10/4`
+- **Publicação no npm:** apenas quando **todos** os componentes terminarem (`Pendentes` e `Em andamento` vazios).
 - **Ao iniciar (imediato):**
   1. Leia este arquivo, escolha 1 componente de **Pendentes** e **mova-o imediatamente para Em andamento** (salvando `componentes.md`).
   2. **Avise o usuário na hora** qual componente escolheu (para ele já poder abrir o próximo chat sem risco de repetir).
 - **Ao concluir:**
   1. **Re-leia `componentes.md`** antes de salvar (outros chats podem tê-lo atualizado enquanto você trabalhava).
   2. Remova o componente de **Em andamento** e adicione o nome dele em **Prontos** (indicando se houve alteração no código ou não).
-  3. Se houve alteração no código, incremente o contador acima (`Alterados desde o último publish no npm`).
-  4. **Commit seletivo:** faça `git add` **apenas** dos arquivos do seu componente e de `componentes.md` (nunca use `git add .` ou `git add -A`, pois outros chats podem estar editando outros componentes).
-  5. **Componentes 1, 2 e 3 alterados (ou sem alterações):** valide testes/tipos do seu componente, faça commit + `git push` e encerre deixando o chat pronto para ser excluído — **não** publique no npm.
-  6. **4º componente alterado:** valide testes/tipos, faça commit + `git push`, publique no npm (seguindo `docs/protocolo-de-release-e-sincronizacao.md`), zere o contador para `0/4` marcando o lote como publicado em **Prontos** e deixe o chat pronto para ser excluído.
+  3. **Commit seletivo:** faça `git add` **apenas** dos arquivos do seu componente e de `componentes.md` (nunca use `git add .` ou `git add -A`, pois outros chats podem estar editando outros componentes).
+  4. **Enquanto ainda houver itens em Pendentes ou Em andamento:** valide testes/tipos do seu componente, faça commit + `git push` e encerre deixando o chat pronto para ser excluído — **não** publique no npm.
+  5. **Quando este for o último componente (`Pendentes` e `Em andamento` vazios):** valide testes/tipos, faça commit + `git push`, publique no npm (seguindo `docs/protocolo-de-release-e-sincronizacao.md`) e encerre deixando o chat pronto para ser excluído.
 
 ---
 
@@ -33,9 +32,8 @@ Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `compone
 
 Ao concluir:
 1. Atualize `componentes.md`: remova `ui-canvas-cad` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
+2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
+3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
 ```
 
 ### ui-canvas-prancha
@@ -48,9 +46,8 @@ Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `compone
 
 Ao concluir:
 1. Atualize `componentes.md`: remova `ui-canvas-prancha` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
+2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
+3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
 ```
 
 
@@ -64,9 +61,8 @@ Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `compone
 
 Ao concluir:
 1. Atualize `componentes.md`: remova `ui-editor-bloco` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
+2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
+3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
 ```
 
 
@@ -80,9 +76,8 @@ Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `compone
 
 Ao concluir:
 1. Atualize `componentes.md`: remova `ui-tabela` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
+2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
+3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
 ```
 
 ### ui-tabela-propriedades (aliases: `ui-painel-propriedades`, `ui-propriedades`)
@@ -95,9 +90,8 @@ Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `compone
 
 Ao concluir:
 1. Atualize `componentes.md`: remova `ui-tabela-propriedades` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
+2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
+3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
 ```
 
 ---
