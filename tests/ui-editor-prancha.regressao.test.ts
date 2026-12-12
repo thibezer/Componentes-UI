@@ -908,3 +908,83 @@ describe('teclado modal', () => {
     }
   });
 });
+
+describe('revisão ui-kit-autor: foco na gaveta, menu formas, somente-leitura e repasse', () => {
+  it('gaveta lateral recebe foco ao abrir, fecha com Esc devolvendo foco ao botão e Alt+P ao fechar devolve foco', () => {
+    const ed = montarEditor({ lateral: 'gaveta' });
+    const sh = ed.shadowRoot!;
+    const lateral = sh.getElementById('lateral')!;
+    const btnLateral = sh.getElementById('btn-lateral') as HTMLButtonElement;
+
+    expect(lateral.getAttribute('tabindex')).toBe('-1');
+    btnLateral.click();
+    expect(ed.lateralAberta).toBe(true);
+    expect(lateral.contains(sh.activeElement)).toBe(true);
+
+    tecla(sh.activeElement!, 'Escape');
+    expect(ed.lateralAberta).toBe(false);
+    expect(sh.activeElement).toBe(btnLateral);
+
+    // Alt+P abre e entra na gaveta; segundo Alt+P fecha devolvendo o foco ao botão
+    tecla(btnLateral, 'p', { altKey: true });
+    expect(ed.lateralAberta).toBe(true);
+    expect(lateral.contains(sh.activeElement)).toBe(true);
+
+    tecla(sh.activeElement!, 'p', { altKey: true });
+    expect(ed.lateralAberta).toBe(false);
+    expect(sh.activeElement).toBe(btnLateral);
+  });
+
+  it('menu Formas fecha com Escape estando o foco no botão e ArrowUp sem item focado vai ao último item', () => {
+    const ed = montarEditor({ 'barra-formas': 'menu' });
+    const sh = ed.shadowRoot!;
+    const btnFormas = sh.getElementById('btn-formas') as HTMLButtonElement;
+    const menuFormas = sh.getElementById('menu-formas')!;
+
+    btnFormas.click();
+    expect(menuFormas.hidden).toBe(false);
+
+    btnFormas.focus();
+    tecla(btnFormas, 'Escape');
+    expect(menuFormas.hidden).toBe(true);
+    expect(sh.activeElement).toBe(btnFormas);
+
+    btnFormas.click();
+    expect(menuFormas.hidden).toBe(false);
+    btnFormas.focus();
+    tecla(menuFormas, 'ArrowUp');
+    const itens = Array.from(menuFormas.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'));
+    expect(sh.activeElement).toBe(itens[itens.length - 1]);
+  });
+
+  it('somente-leitura desabilita os botões de pré-definição, fecha o menu e bloqueia inserção', () => {
+    const ed = montarEditor({ 'barra-formas': 'menu' });
+    const sh = ed.shadowRoot!;
+    const btnFormas = sh.getElementById('btn-formas') as HTMLButtonElement;
+    const botoes = Array.from(sh.querySelectorAll<HTMLButtonElement>('#botoes-formas button[data-predefinicao]'));
+    const itensMenu = Array.from(sh.querySelectorAll<HTMLButtonElement>('#menu-formas button[data-predefinicao]'));
+
+    btnFormas.click();
+    expect(sh.getElementById('menu-formas')!.hidden).toBe(false);
+
+    ed.setAttribute('somente-leitura', '');
+    expect(btnFormas.disabled).toBe(true);
+    expect(sh.getElementById('menu-formas')!.hidden).toBe(true);
+    expect(botoes.every((b) => b.disabled)).toBe(true);
+    expect(itensMenu.every((b) => b.disabled)).toBe(true);
+
+    botoes[0].click();
+    expect(ed.elementos).toHaveLength(0);
+
+    ed.removeAttribute('somente-leitura');
+    expect(btnFormas.disabled).toBe(false);
+    expect(botoes.every((b) => !b.disabled)).toBe(true);
+    expect(itensMenu.every((b) => !b.disabled)).toBe(true);
+  });
+
+  it('repassa sem-guias-inteligentes e passo-teclado para a prancha interna', () => {
+    const ed = montarEditor({ 'sem-guias-inteligentes': '', 'passo-teclado': '2.5' });
+    expect(ed.prancha.hasAttribute('sem-guias-inteligentes')).toBe(true);
+    expect(ed.prancha.getAttribute('passo-teclado')).toBe('2.5');
+  });
+});

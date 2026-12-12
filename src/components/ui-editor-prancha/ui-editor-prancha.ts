@@ -11,7 +11,7 @@ import { medirBarraFormas } from './editor-barra';
 import estilos from './ui-editor-prancha.css?inline';
 
 /** Atributos repassados à prancha interna (o resto é do editor). */
-const REPASSADOS = ['largura', 'altura', 'unidade', 'grade', 'mostrar-grade', 'margens', 'ajustar-ao-abrir', 'somente-leitura', 'sem-snap', 'sem-reguas', 'rotulo'] as const;
+const REPASSADOS = ['largura', 'altura', 'unidade', 'grade', 'mostrar-grade', 'margens', 'ajustar-ao-abrir', 'somente-leitura', 'sem-snap', 'sem-reguas', 'sem-guias-inteligentes', 'passo-teclado', 'rotulo'] as const;
 
 const ROTULO_GRUPO: Readonly<Record<GrupoPredefinicao, string>> = { molduras: 'Molduras', formas: 'Formas', linhas: 'Linhas', setas: 'Setas' };
 
@@ -36,6 +36,8 @@ const ROTULO_GRUPO: Readonly<Record<GrupoPredefinicao, string>> = { molduras: 'M
  * @attr {string} barra-formas - `auto` (padrão: botões em uma linha quando cabem, menu `"Formas ▾"` ao transbordar), `botoes` ou `menu`.
  * @attr {string} lateral - `auto` (padrão: fixa em editor largo >= 720 px, gaveta abaixo), `fixa` ou `gaveta`.
  * @attr {boolean} somente-leitura - Sem edição.
+ * @attr {boolean} sem-guias-inteligentes - Desativa guias inteligentes de alinhamento.
+ * @attr {number} passo-teclado - Passo de deslocamento por teclado em mm.
  *
  * @fires editor-concluir - `{ elementos, camadas, modificado }`: o usuário confirmou.
  * @fires editor-cancelar - `{ modificado }`: o usuário cancelou (botão, ou Esc sem nada a cancelar na prancha).
@@ -44,6 +46,7 @@ const ROTULO_GRUPO: Readonly<Record<GrupoPredefinicao, string>> = { molduras: 'M
  * @csspart base - Contêiner raiz.
  * @csspart barra - Barra de pré-definições e do botão da lateral.
  * @csspart menu-formas - O menu "Formas".
+ * @csspart prancha - A prancha interna (`<ui-canvas-prancha>`).
  * @csspart lateral - Coluna (ou gaveta) de camadas e propriedades.
  * @csspart acoes - Rodapé com Cancelar e Concluir.
  *
@@ -66,6 +69,7 @@ export class UIEditorPrancha extends SafeHTMLElement {
   private readonly raiz: HTMLElement;
   private readonly barra: HTMLElement;
   private readonly botoesFormas: HTMLElement;
+  private readonly lateralEl: HTMLElement;
   private readonly botaoLateral: HTMLButtonElement;
   private readonly botaoFormas: HTMLButtonElement;
   private readonly menuFormas: HTMLElement;
@@ -91,7 +95,7 @@ export class UIEditorPrancha extends SafeHTMLElement {
         <div class="area">
           <ui-paleta-ferramentas id="paleta" orientacao="vertical" atalhos></ui-paleta-ferramentas>
           <ui-canvas-prancha id="prancha" part="prancha" teclado="isolado" ajustar-ao-abrir="folha"></ui-canvas-prancha>
-          <div class="lateral" id="lateral" part="lateral" role="region" aria-label="Camadas e propriedades">
+          <div class="lateral" id="lateral" part="lateral" role="region" aria-label="Camadas e propriedades" tabindex="-1">
             <ui-camadas id="camadas" densidade="compacto" mostrar-mapas-base="false" mostrar-rodape="false" persistir="false" altura="260"></ui-camadas>
             <ui-tabela-propriedades id="propriedades" titulo="Aparência" modo-aplicar="imediato"></ui-tabela-propriedades>
           </div>
@@ -109,6 +113,7 @@ export class UIEditorPrancha extends SafeHTMLElement {
     this.raiz = q('raiz');
     this.barra = q('barra');
     this.botoesFormas = q('botoes-formas');
+    this.lateralEl = q('lateral');
     this.botaoLateral = q<HTMLButtonElement>('btn-lateral');
     this.botaoFormas = q<HTMLButtonElement>('btn-formas');
     this.menuFormas = q('menu-formas');
@@ -173,6 +178,11 @@ export class UIEditorPrancha extends SafeHTMLElement {
     this.bag.add(this.botaoFormas, 'click', () => this.alternarMenuFormas());
     this.bag.add(this.botaoFormas, 'keydown', (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); this.abrirMenuFormas(); }
+      else if (e.key === 'Escape' && !this.menuFormas.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.fecharMenuFormas(true);
+      }
     });
     this.bag.add(this.menuFormas, 'click', (e: Event) => {
       const alvo = (e.target as HTMLElement | null)?.closest?.('button[data-predefinicao]') as HTMLButtonElement | null;
@@ -190,7 +200,7 @@ export class UIEditorPrancha extends SafeHTMLElement {
     }
     // lateral em gaveta
     this.bag.add(this.botaoLateral, 'click', () => { this.lateralAberta = !this.lateralAberta; });
-    this.bag.add(this.shadow.getElementById('lateral'), 'keydown', (e: KeyboardEvent) => {
+    this.bag.add(this.lateralEl, 'keydown', (e: KeyboardEvent) => {
       if (e.key === 'Escape' && this.emGaveta() && this._lateralAberta) {
         e.preventDefault();
         e.stopPropagation();
@@ -203,8 +213,11 @@ export class UIEditorPrancha extends SafeHTMLElement {
     this.bag.add(this, 'keydown', (e: KeyboardEvent) => {
       if (e.altKey && !e.ctrlKey && !e.metaKey && typeof e.key === 'string' && e.key.toLowerCase() === 'p') {
         e.preventDefault();
+        const estavaDentro = this.lateralEl.contains(this.shadow.activeElement);
         this.lateralAberta = !this.lateralAberta;
-        if (this._lateralAberta && this.emGaveta()) this.painelPropriedades.focus();
+        if (!this._lateralAberta && this.emGaveta() && estavaDentro) {
+          this.botaoLateral.focus();
+        }
       }
     }, { capture: true });
     // Esc sem nada a cancelar na prancha: fecha o editor
@@ -243,6 +256,24 @@ export class UIEditorPrancha extends SafeHTMLElement {
     }
     if (valor === null) this._prancha.removeAttribute(nome);
     else this._prancha.setAttribute(nome, valor);
+    if (nome === 'somente-leitura') this.sincronizarSomenteLeitura();
+  }
+
+  private ehSomenteLeitura(): boolean {
+    const v = this.getAttribute('somente-leitura');
+    return v !== null && v !== 'false';
+  }
+
+  private sincronizarSomenteLeitura(): void {
+    const travado = this.ehSomenteLeitura();
+    this.botaoFormas.disabled = travado;
+    for (const b of this.botoesFormas.querySelectorAll<HTMLButtonElement>('button[data-predefinicao]')) {
+      b.disabled = travado;
+    }
+    for (const b of this.itensDoMenu()) {
+      b.disabled = travado;
+    }
+    if (travado) this.fecharMenuFormas(false);
   }
 
   private sincronizarAtributos(): void {
@@ -254,6 +285,7 @@ export class UIEditorPrancha extends SafeHTMLElement {
   }
 
   private inserir(valor: string | undefined): void {
+    if (this.ehSomenteLeitura()) return;
     const item = ITENS_PREDEFINICOES.find((i) => i.valor === valor);
     if (item) this._prancha.inserirPredefinicao(item.valor, undefined, item.usaQuadro ? { quadro: 'margens' } : {});
   }
@@ -284,12 +316,13 @@ export class UIEditorPrancha extends SafeHTMLElement {
 
   private tecladoDoMenu(e: KeyboardEvent): void {
     const itens = this.itensDoMenu();
+    if (itens.length === 0) return;
     const i = itens.indexOf(this.shadow.activeElement as HTMLButtonElement);
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.fecharMenuFormas(true); return; }
     if (e.key === 'Tab') { this.fecharMenuFormas(false); return; }
     const vai = (n: number): void => { e.preventDefault(); itens[(n + itens.length) % itens.length]?.focus(); };
     if (e.key === 'ArrowDown') vai(i + 1);
-    else if (e.key === 'ArrowUp') vai(i - 1);
+    else if (e.key === 'ArrowUp') vai(i < 0 ? itens.length - 1 : i - 1);
     else if (e.key === 'Home') vai(0);
     else if (e.key === 'End') vai(itens.length - 1);
   }
@@ -429,7 +462,10 @@ export class UIEditorPrancha extends SafeHTMLElement {
     if (!this.emGaveta()) return;
     this._lateralAberta = !!v;
     this.atualizarLateral();
-    if (this._lateralAberta) this.painelPropriedades.focus();
+    if (this._lateralAberta) {
+      this.painelPropriedades.focus();
+      if (!this.lateralEl.contains(this.shadow.activeElement)) this.lateralEl.focus();
+    }
   }
 
   /** `auto`, `fixa` ou `gaveta`. */

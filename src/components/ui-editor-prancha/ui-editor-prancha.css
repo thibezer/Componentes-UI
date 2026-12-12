@@ -32,6 +32,7 @@
 .area > ui-paleta-ferramentas { flex: 0 0 auto; }
 .area > ui-canvas-prancha { flex: 1 1 auto; min-width: 0; height: auto; }
 .lateral { flex: 0 0 var(--ui-editor-prancha-lateral); display: flex; flex-direction: column; gap: var(--ui-espaco-sm); min-width: 0; }
+.lateral:focus { outline: none; }
 .lateral > ui-tabela-propriedades { flex: 1 1 auto; min-height: 200px; }
 
 button {
@@ -46,7 +47,8 @@ button {
   cursor: pointer;
   white-space: nowrap;
 }
-button:hover { border-color: var(--ui-cor-primaria); }
+button:hover:not(:disabled) { border-color: var(--ui-cor-primaria); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 button:focus-visible { outline: 2px solid var(--ui-cor-primaria); outline-offset: 2px; }
 button.primario { background: var(--ui-cor-primaria); color: var(--ui-cor-texto-sobre-primaria, #000); border-color: var(--ui-cor-primaria); }
 
