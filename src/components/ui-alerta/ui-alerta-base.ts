@@ -10,6 +10,23 @@ export const ICONES_ALERTA: Record<string, string> = {
   info: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'
 };
 
+const TIPOS_ALERTA = new Set(['sucesso', 'erro', 'alerta', 'info']);
+const ALIASES_TIPO: Record<string, string> = {
+  success: 'sucesso',
+  error: 'erro',
+  danger: 'erro',
+  perigo: 'erro',
+  warning: 'alerta',
+  aviso: 'alerta'
+};
+
+/** Normaliza o tipo: valores desconhecidos/maliciosos viram `info`. */
+export function normalizarTipoAlerta(valor: string | null | undefined): string {
+  const v = String(valor ?? '').trim().toLowerCase();
+  const t = ALIASES_TIPO[v] ?? v;
+  return TIPOS_ALERTA.has(t) ? t : 'info';
+}
+
 export class UIAlerta extends SafeHTMLElement {
   static get observedAttributes() {
     return [
@@ -43,7 +60,7 @@ export class UIAlerta extends SafeHTMLElement {
     shadow.innerHTML = `
       <style>${estilos}</style>
       <div class="ui-alerta" part="base" role="alert">
-        <span class="ui-alerta__icone" part="icone"></span>
+        <span class="ui-alerta__icone" part="icone" aria-hidden="true"></span>
         <div class="ui-alerta__conteudo" part="conteudo">
           <h4 class="ui-alerta__titulo" part="titulo" style="display: none;"></h4>
           <p class="ui-alerta__mensagem" part="mensagem">
@@ -98,17 +115,21 @@ export class UIAlerta extends SafeHTMLElement {
   }
 
   protected syncState() {
-    const tipo = this.getAttribute('tipo') || this.getAttribute('variante') || this.getAttribute('variant') || 'info';
+    const tipo = normalizarTipoAlerta(
+      this.getAttribute('tipo') || this.getAttribute('variante') || this.getAttribute('variant')
+    );
     const tituloText = this.getAttribute('titulo') || this.getAttribute('title');
     const mensagemText = this.getAttribute('mensagem');
     const isFechavel = this.hasAttribute('fechavel') || this.hasAttribute('dismissible');
 
     // Estilo e Tipo
-    this.alertaElement.className = `ui-alerta ui-alerta--${tipo}`;
+    for (const t of TIPOS_ALERTA) this.alertaElement.classList.toggle(`ui-alerta--${t}`, t === tipo);
+    this.alertaElement.setAttribute('role', tipo === 'erro' || tipo === 'alerta' ? 'alert' : 'status');
+    this.iconeElement.setAttribute('aria-hidden', 'true');
     aplicarDegradeNoElemento(this, this.alertaElement);
 
     // Ícone SVG
-    const iconeSvg = ICONES_ALERTA[tipo] || ICONES_ALERTA['info'];
+    const iconeSvg = ICONES_ALERTA[tipo];
     this.iconeElement.innerHTML = iconeSvg;
 
     // Título
