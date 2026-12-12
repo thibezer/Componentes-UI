@@ -16,38 +16,32 @@ export const MAPAS_BASE_PADRAO: MapaBaseItem[] = [
   {
     id: 'google_satelite_puro',
     nome: 'Google Puro',
-    descricao: 'Satélite limpo sem ruas ou rótulos',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=160&auto=format&fit=crop&q=80'
+    descricao: 'Satélite limpo sem ruas ou rótulos'
   },
   {
     id: 'google_satelite',
     nome: 'Google Híbrido',
-    descricao: 'Satélite com nomes de ruas e divisas',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=160&auto=format&fit=crop&q=80'
+    descricao: 'Satélite com nomes de ruas e divisas'
   },
   {
     id: 'satelite',
     nome: 'Esri Satélite',
-    descricao: 'Imagens orbitais de alta resolução',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=160&auto=format&fit=crop&q=80'
+    descricao: 'Imagens orbitais de alta resolução'
   },
   {
     id: 'osm',
     nome: 'OpenStreetMap',
-    descricao: 'Mapa viário e urbano colaborativo',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?w=160&auto=format&fit=crop&q=80'
+    descricao: 'Mapa viário e urbano colaborativo'
   },
   {
     id: 'topografia',
     nome: 'Topografia',
-    descricao: 'Curvas de nível e relevo sombreado',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=160&auto=format&fit=crop&q=80'
+    descricao: 'Curvas de nível e relevo sombreado'
   },
   {
     id: 'dark',
     nome: 'Dark Canvas',
-    descricao: 'Mapa escuro de alto contraste para CAD',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=160&auto=format&fit=crop&q=80'
+    descricao: 'Mapa escuro de alto contraste para CAD'
   }
 ];
 

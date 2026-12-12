@@ -24,13 +24,18 @@ import {
   type ResultadoParcial
 } from './camadas-render';
 import {
-  ALTURA_LINHA_PADRAO,
   chavesLinhasNavegaveis,
   scrollParaRevelar,
   topoDaFeicao,
   type PlanoArvore,
   type ViewportVirtual
 } from './camadas-virtual';
+import {
+  detectarBordaCanvas,
+  lerViewportArvore,
+  medirAlturaLinhaNoShadow,
+  restaurarFocoAposAtualizacaoParcial
+} from './camadas-viewport';
 import { garantirLinhaTabulavel, linhaPorChave } from './camadas-janela-dom';
 import { mesclarMudancasFeicoes, posicaoDaFeicao, type MudancaFeicoesAcumulada } from './camadas-colecao';
 import { MAPAS_BASE_PADRAO, nomeDoMapaBase } from './camadas-mapas-base';
@@ -372,27 +377,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
   public atualizarBordaCanvas(): void {
     const container = this.shadow.getElementById('panel-container');
     if (!container) return;
-
-    const explicito = this.getAttribute('borda-canvas');
-    if (explicito === 'esquerda' || explicito === 'direita' || explicito === 'ambas' || explicito === 'nenhuma') {
-      container.setAttribute('data-borda-canvas', explicito);
-      return;
-    }
-
-    let lado: 'esquerda' | 'direita' | 'ambas' | 'nenhuma' = 'esquerda';
-    if (typeof window !== 'undefined' && typeof this.getBoundingClientRect === 'function') {
-      const rect = this.getBoundingClientRect();
-      const larguraTela = window.innerWidth || 0;
-      if (rect.width > 0 && larguraTela > 0) {
-        const encostadoEsquerda = rect.left <= 2;
-        const encostadoDireita = larguraTela - rect.right <= 2;
-        if (encostadoDireita && !encostadoEsquerda) lado = 'esquerda';
-        else if (encostadoEsquerda && !encostadoDireita) lado = 'direita';
-        else if (encostadoEsquerda && encostadoDireita) lado = 'nenhuma';
-        else lado = 'ambas';
-      }
-    }
-    container.setAttribute('data-borda-canvas', lado);
+    container.setAttribute('data-borda-canvas', detectarBordaCanvas(this, this.getAttribute('borda-canvas')));
   }
 
   // --- Getters e Setters de Propriedades Reativas ---
@@ -841,32 +826,14 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
 
   /** Lê a área visível da árvore (só leituras de layout). Sem altura não há virtualização. */
   private lerViewport(): ViewportVirtual | null {
-    const arvore = this.shadow.getElementById('ui-layer-tree-mount');
-    const altura = arvore ? arvore.clientHeight : this.corpoElement?.clientHeight ?? 0;
-    if (!(altura > 0)) return null;
-    const drawer = this.shadow.querySelector<HTMLElement>('.ui-layer-settings-drawer');
-    const aviso = this.shadow.querySelector<HTMLElement>('.ui-truncate-notice');
-    const alturaAviso = aviso ? aviso.offsetHeight : 0;
-    return {
-      topo: arvore ? arvore.scrollTop : 0,
-      altura,
-      alturaLinha: this.medirAlturaLinha(),
-      alturaDrawer: drawer ? drawer.offsetHeight : undefined,
-      // Margens do aviso (4px + 6px) não entram no offsetHeight
-      alturaAviso: alturaAviso > 0 ? alturaAviso + 10 : undefined
-    };
+    return lerViewportArvore(this.shadow, this.corpoElement, this.medirAlturaLinha());
   }
 
   /** Altura real de uma linha (medida uma vez por densidade); antes da primeira medida, a do CSS. */
   private medirAlturaLinha(): number {
-    if (this.alturaLinhaMedida !== null) return this.alturaLinhaMedida;
-    const linha = this.shadow.querySelector<HTMLElement>('.ui-feat-row, .ui-layer-row');
-    const medida = linha ? linha.offsetHeight : 0;
-    if (medida > 0) {
-      this.alturaLinhaMedida = medida;
-      return medida;
-    }
-    return this.densidade === 'compacto' ? ALTURA_LINHA_PADRAO.compacto : ALTURA_LINHA_PADRAO.normal;
+    const res = medirAlturaLinhaNoShadow(this.shadow, this.densidade, this.alturaLinhaMedida);
+    this.alturaLinhaMedida = res.novoCache;
+    return res.altura;
   }
 
   /** Rolagem e redimensionamento: relê a área visível e ajusta a janela no próximo quadro (uma vez por quadro). */
@@ -899,14 +866,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
 
   /** Linha com foco que saiu da janela: o foco fica na árvore (as setas continuam da linha lembrada). */
   private depoisDeAtualizacaoParcial(resultado: ResultadoParcial): void {
-    if (!resultado.focoPerdido && !resultado.tabulavelRemovida) return;
-    const arvore = this.shadow.getElementById('ui-layer-tree-mount');
-    if (!arvore) return;
-    garantirLinhaTabulavel(arvore, this.chaveLinhaFocada);
-    if (resultado.focoPerdido) {
-      if (!arvore.hasAttribute('tabindex')) arvore.setAttribute('tabindex', '-1');
-      arvore.focus({ preventScroll: true });
-    }
+    restaurarFocoAposAtualizacaoParcial(this.shadow, this.chaveLinhaFocada, resultado);
   }
 
   public limparSelecao(emitirEvento = false): void {

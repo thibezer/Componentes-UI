@@ -6,6 +6,7 @@ import type { UICamadas } from './ui-camadas';
 import { UIBus } from '../../core/ui-bus';
 import type { CamadaItem, FeicaoItem } from './tipos';
 import { calcularComprimentoLinha, calcularAreaPoligono, formatarMetricaFeicoes } from './camadas-metricas';
+import { MAPAS_BASE_PADRAO } from './camadas-mapas-base';
 import { escapeHtml, sanitizarCorCss } from './camadas-utils';
 
 describe('UICamadas - Painel de Camadas GIS/CAD', () => {
@@ -1238,6 +1239,15 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       expect(css).toContain('safe-area-inset-');
       expect(css).toContain('@media (pointer: coarse)');
       expect(css).toContain('--ui-touch-target-min, 44px');
+    });
+
+    it('MAPAS_BASE_PADRAO não deve conter URLs externas hardcoded e deve renderizar preview vetorial offline', () => {
+      const temUrlExterna = MAPAS_BASE_PADRAO.some((m) => /^https?:\/\//i.test(m.thumbnailUrl ?? ''));
+      expect(temUrlExterna).toBe(false);
+
+      painel.setAttribute('mostrar-mapas-base', 'true');
+      const previewsOffline = painel.shadowRoot!.querySelectorAll('.ui-basemap-preview-none');
+      expect(previewsOffline.length).toBe(MAPAS_BASE_PADRAO.length);
     });
   });
 });
