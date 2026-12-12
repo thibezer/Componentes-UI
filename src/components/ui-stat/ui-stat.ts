@@ -5,18 +5,94 @@ import { gerarIdUnico } from '../../core/acessibilidade';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
 
 export type TendenciaStat = 'alta' | 'positivo' | 'baixa' | 'negativo' | 'neutro';
+export type ElevacaoStat = 'baixa' | 'media' | 'alta';
 
 const ELEVACOES = ['baixa', 'media', 'alta'] as const;
+
+const HTML_INTERNO_STAT = `
+  <div class="ui-stat" part="base" role="group">
+    <div class="ui-stat__cabecalho" part="cabecalho">
+      <span class="ui-stat__rotulo" part="rotulo"></span>
+      <div class="ui-stat__icone-slot" part="icone"><slot name="icone"></slot></div>
+    </div>
+    <div class="ui-stat__conteudo" part="conteudo">
+      <div class="ui-stat__valor" part="valor"></div>
+      <div class="ui-stat__indicador" part="indicador" style="display: none;">
+        <span class="ui-stat__seta" part="seta" aria-hidden="true"></span>
+        <span class="ui-stat__variacao" part="variacao"></span>
+      </div>
+    </div>
+    <div class="ui-stat__rodape" part="rodape">
+      <span class="ui-stat__descricao" part="descricao" style="display: none;"></span>
+      <slot name="grafico"></slot>
+      <slot></slot>
+    </div>
+  </div>
+`;
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+function montarShadowStat(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_STAT;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO_STAT}`;
+}
 
 /**
  * Cartão de métrica / KPI com tendência e slot para gráfico ou ação.
  *
+ * @tag ui-stat
+ *
+ * @attr {string} rotulo - Título/rótulo da métrica (alias `label`).
+ * @attr {string} valor - Valor principal em destaque (alias `value`).
+ * @attr {string} variacao - Texto da variação/tendência, ex.: `+14.5%` (alias `trend`).
+ * @attr {'alta'|'positivo'|'baixa'|'negativo'|'neutro'} tendencia - Direção semântica da variação (alias `direction`).
+ * @attr {string} descricao - Texto auxiliar exibido no rodapé (alias `description`).
+ * @attr {'baixa'|'media'|'alta'} elevacao - Intensidade da sombra do cartão (alias `elevation`).
+ *
+ * @prop {string} rotulo - Rótulo da métrica.
+ * @prop {string} valor - Valor principal.
+ * @prop {string} variacao - Texto de variação.
+ * @prop {TendenciaStat} tendencia - Direção da tendência.
+ * @prop {string} descricao - Descrição auxiliar.
+ * @prop {ElevacaoStat} elevacao - Elevação visual do cartão.
+ *
+ * @slot - Conteúdo livre no rodapé do cartão.
+ * @slot icone - Ícone exibido no cabeçalho ao lado do rótulo.
+ * @slot grafico - Área reservada no rodapé para sparklines ou gráficos.
+ *
+ * @cssprop --ui-stat-fundo - Cor/gradiente de fundo do cartão.
+ * @cssprop --ui-stat-padding - Espaçamento interno do cartão.
+ * @cssprop --ui-stat-raio - Raio da borda do cartão.
+ * @cssprop --ui-stat-tamanho-valor - Tamanho da fonte do valor principal.
+ *
  * @csspart base - Contêiner principal do indicador.
  * @csspart cabecalho - Linha de título e ícone.
  * @csspart rotulo - Rótulo da métrica.
+ * @csspart icone - Contêiner do slot de ícone.
  * @csspart conteudo - Bloco do valor e variação.
  * @csspart valor - Valor em destaque.
  * @csspart indicador - Selo de variação/tendência.
+ * @csspart seta - Seta direcional do indicador.
+ * @csspart variacao - Texto da variação no indicador.
  * @csspart rodape - Rodapé descritivo ou slot auxiliar.
  * @csspart descricao - Texto auxiliar do rodapé.
  */
@@ -50,27 +126,7 @@ export class UIStat extends SafeHTMLElement {
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-stat" part="base" role="group">
-        <div class="ui-stat__cabecalho" part="cabecalho">
-          <span class="ui-stat__rotulo" part="rotulo"></span>
-          <div class="ui-stat__icone-slot"><slot name="icone"></slot></div>
-        </div>
-        <div class="ui-stat__conteudo" part="conteudo">
-          <div class="ui-stat__valor" part="valor"></div>
-          <div class="ui-stat__indicador" part="indicador" style="display: none;">
-            <span class="ui-stat__seta" aria-hidden="true"></span>
-            <span class="ui-stat__variacao"></span>
-          </div>
-        </div>
-        <div class="ui-stat__rodape" part="rodape">
-          <span class="ui-stat__descricao" part="descricao" style="display: none;"></span>
-          <slot name="grafico"></slot>
-          <slot></slot>
-        </div>
-      </div>
-    `;
+    montarShadowStat(shadow, estilos);
 
     this.statElement = shadow.querySelector('.ui-stat')!;
     this.rotuloElement = shadow.querySelector('.ui-stat__rotulo')!;
@@ -86,8 +142,18 @@ export class UIStat extends SafeHTMLElement {
     this.syncState();
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(_name: string, old: string | null, value: string | null) {
+    if (old === value) return;
     this.syncState();
+  }
+
+  private definirAtributoTexto(attr: string, alias: string, val: unknown): void {
+    this.removeAttribute(alias);
+    if (val === null || val === undefined || val === '') {
+      this.removeAttribute(attr);
+      return;
+    }
+    this.setAttribute(attr, String(val));
   }
 
   get rotulo(): string {
@@ -95,7 +161,7 @@ export class UIStat extends SafeHTMLElement {
   }
 
   set rotulo(val: string) {
-    this.setAttribute('rotulo', val);
+    this.definirAtributoTexto('rotulo', 'label', val);
   }
 
   get valor(): string {
@@ -103,7 +169,7 @@ export class UIStat extends SafeHTMLElement {
   }
 
   set valor(val: string) {
-    this.setAttribute('valor', val);
+    this.definirAtributoTexto('valor', 'value', val);
   }
 
   get variacao(): string {
@@ -111,18 +177,18 @@ export class UIStat extends SafeHTMLElement {
   }
 
   set variacao(val: string) {
-    this.setAttribute('variacao', val);
+    this.definirAtributoTexto('variacao', 'trend', val);
   }
 
   get tendencia(): TendenciaStat {
     const t = (this.getAttribute('tendencia') || this.getAttribute('direction') || 'positivo').toLowerCase();
-    if (t === 'baixa' || t === 'negativo' || t === 'down') return 'baixa';
-    if (t === 'neutro' || t === 'neutral') return 'neutro';
+    if (t === 'baixa' || t === 'negativo' || t === 'negative' || t === 'down') return 'baixa';
+    if (t === 'neutro' || t === 'neutral' || t === 'estavel') return 'neutro';
     return 'alta';
   }
 
   set tendencia(val: TendenciaStat) {
-    this.setAttribute('tendencia', val);
+    this.definirAtributoTexto('tendencia', 'direction', val);
   }
 
   get descricao(): string {
@@ -130,7 +196,15 @@ export class UIStat extends SafeHTMLElement {
   }
 
   set descricao(val: string) {
-    this.setAttribute('descricao', val);
+    this.definirAtributoTexto('descricao', 'description', val);
+  }
+
+  get elevacao(): ElevacaoStat {
+    return escolherOpcao(this.getAttribute('elevacao') || this.getAttribute('elevation'), ELEVACOES, 'baixa');
+  }
+
+  set elevacao(val: ElevacaoStat) {
+    this.definirAtributoTexto('elevacao', 'elevation', val);
   }
 
   private syncState() {
@@ -139,7 +213,7 @@ export class UIStat extends SafeHTMLElement {
     const variacaoText = this.variacao;
     const tendenciaVal = this.tendencia;
     const descricaoText = this.descricao;
-    const elevacao = escolherOpcao(this.getAttribute('elevacao') || this.getAttribute('elevation'), ELEVACOES, 'baixa');
+    const elevacao = this.elevacao;
 
     // Classes de elevação
     this.statElement.className = `ui-stat ui-stat--${elevacao}`;

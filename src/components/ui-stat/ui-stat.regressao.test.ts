@@ -39,7 +39,9 @@ describe('acessibilidade', () => {
 
   it.each([
     ['alta', 'Aumento de 5%'], ['positivo', 'Aumento de 5%'], ['baixa', 'Queda de 5%'],
-    ['negativo', 'Queda de 5%'], ['neutro', 'Variação estável de 5%'], ['qualquer', 'Aumento de 5%']
+    ['negativo', 'Queda de 5%'], ['negative', 'Queda de 5%'], ['down', 'Queda de 5%'],
+    ['neutro', 'Variação estável de 5%'], ['neutral', 'Variação estável de 5%'],
+    ['estavel', 'Variação estável de 5%'], ['qualquer', 'Aumento de 5%']
   ])('tendência %s', (t, esperado) => {
     const el = montar({ valor: '1', variacao: '5%', tendencia: t });
     expect(q(el, '.ui-stat__indicador').getAttribute('aria-label')).toBe(esperado);
@@ -67,5 +69,34 @@ describe('entradas hostis', () => {
     el.descricao = 'vs. mês anterior';
     expect(q(el, '.ui-stat__indicador').style.display).toBe('inline-flex');
     expect(q(el, '.ui-stat__descricao').style.display).toBe('block');
+  });
+
+  it('setters com null, undefined ou string vazia removem atributo e alias sem exibir "null"', () => {
+    const el = montar({ label: 'Receita Antiga', value: '100', trend: '+2%', description: 'Antiga' });
+    el.rotulo = null as unknown as string;
+    el.valor = undefined as unknown as string;
+    el.variacao = '';
+    el.descricao = '';
+
+    expect(el.rotulo).toBe('');
+    expect(el.valor).toBe('');
+    expect(el.variacao).toBe('');
+    expect(el.descricao).toBe('');
+    expect(q(el, '.ui-stat__rotulo').textContent).toBe('');
+    expect(q(el, '.ui-stat__valor').textContent).toBe('');
+    expect(q(el, '.ui-stat__indicador').style.display).toBe('none');
+    expect(q(el, '.ui-stat__descricao').style.display).toBe('none');
+  });
+
+  it('valor numérico 0 é preservado como "0" e reconexão no DOM mantém estado íntegro', () => {
+    const el = montar({ rotulo: 'Erros', valor: '0', elevacao: 'alta' });
+    el.valor = 0 as unknown as string;
+    expect(q(el, '.ui-stat__valor').textContent).toBe('0');
+
+    el.remove();
+    document.body.appendChild(el);
+    expect(q(el, '.ui-stat__rotulo').textContent).toBe('Erros');
+    expect(q(el, '.ui-stat__valor').textContent).toBe('0');
+    expect(q(el, '.ui-stat').classList.contains('ui-stat--alta')).toBe(true);
   });
 });

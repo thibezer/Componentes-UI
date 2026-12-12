@@ -1,12 +1,13 @@
 :host {
   display: block;
   box-sizing: border-box;
+  contain: layout style;
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
 }
 
 .ui-stat {
-  padding: 18px 20px;
-  border-radius: var(--ui-raio-borda, 10px);
+  padding: var(--ui-stat-padding, 18px 20px);
+  border-radius: var(--ui-stat-raio, var(--ui-raio-lg, 10px));
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   background: var(--ui-degrade-interno, var(--ui-stat-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
   color: var(--ui-cor-texto, #e1e1e6);
@@ -35,21 +36,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
-  gap: 8px;
+  margin-bottom: var(--ui-espaco-sm, 8px);
+  gap: var(--ui-espaco-sm, 8px);
 }
 
 .ui-stat__rotulo {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ui-cor-texto-secundario, #888899);
+  font-size: var(--ui-tamanho-corpo-sm, 13px);
+  font-weight: var(--ui-peso-medio, 500);
+  color: var(--ui-cor-texto-secundario, #9696a6);
   letter-spacing: 0.01em;
 }
 
 .ui-stat__icone-slot {
   display: flex;
   align-items: center;
-  color: var(--ui-cor-texto-secundario, #888899);
+  color: var(--ui-cor-texto-secundario, #9696a6);
 }
 
 .ui-stat__icone-slot svg,
@@ -68,8 +69,8 @@
 }
 
 .ui-stat__valor {
-  font-size: 28px;
-  font-weight: 700;
+  font-size: var(--ui-stat-tamanho-valor, 28px);
+  font-weight: var(--ui-peso-negrito, 700);
   color: var(--ui-cor-texto, #ffffff);
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -79,18 +80,18 @@
 .ui-stat__indicador {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 5px;
-  font-size: 12px;
-  font-weight: 600;
+  gap: var(--ui-espaco-xs, 4px);
+  padding: 3px var(--ui-espaco-sm, 8px);
+  border-radius: var(--ui-raio-sm, 5px);
+  font-size: var(--ui-tamanho-codigo, 12px);
+  font-weight: var(--ui-peso-seminegrito, 600);
   line-height: 1;
 }
 
 .ui-stat__indicador--positivo,
 .ui-stat__indicador--alta {
   background: color-mix(in srgb, var(--ui-cor-texto-sucesso, #00E08A) 14%, transparent);
-  color: var(--ui-cor-primaria, #00E08A);
+  color: var(--ui-cor-texto-sucesso, #00E08A);
 }
 
 .ui-stat__indicador--negativo,
@@ -101,7 +102,7 @@
 
 .ui-stat__indicador--neutro {
   background: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 8%, transparent);
-  color: var(--ui-cor-texto-secundario, #888899);
+  color: var(--ui-cor-texto-secundario, #9696a6);
 }
 
 .ui-stat__seta {
@@ -117,8 +118,8 @@
 }
 
 .ui-stat__descricao {
-  font-size: 12px;
-  color: var(--ui-cor-texto-secundario, #888899);
+  font-size: var(--ui-tamanho-codigo, 12px);
+  color: var(--ui-cor-texto-secundario, #9696a6);
   line-height: 1.3;
 }
 

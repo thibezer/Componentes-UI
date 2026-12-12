@@ -1,7 +1,7 @@
 # Lista de Revisão de Componentes (`ui-kit-autor`)
 
 ## Regras do Fluxo (seguro para paralelo)
-- **Alterados desde o último publish no npm:** `3/4`
+- **Alterados desde o último publish no npm:** `1/4`
 - **Ao iniciar (imediato):**
   1. Leia este arquivo, escolha 1 componente de **Pendentes** e **mova-o imediatamente para Em andamento** (salvando `componentes.md`).
   2. **Avise o usuário na hora** qual componente escolheu (para ele já poder abrir o próximo chat sem risco de repetir).
@@ -19,16 +19,16 @@
 
 <!-- Componentes sendo revisados neste momento -->
 
-### ui-checkbox
+### ui-badge (aliases: `ui-chip`, `ui-tag`)
 ```text
-O componente ui-checkbox é uma caixa de seleção booleana ou indeterminada associada a formulário, com suporte a rótulo e acessibilidade por teclado.
+O componente ui-badge é um rótulo compacto usado para destacar status, categorias, contadores ou etiquetas removíveis.
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
 Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
 
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-checkbox` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-badge` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -93,21 +93,6 @@ Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `compone
 
 Ao concluir:
 1. Atualize `componentes.md`: remova `ui-avatar` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
-
-### ui-badge (aliases: `ui-chip`, `ui-tag`)
-```text
-O componente ui-badge é um rótulo compacto usado para destacar status, categorias, contadores ou etiquetas removíveis.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-badge` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -414,21 +399,6 @@ Ao concluir:
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
 ```
 
-### ui-stat (aliases: `ui-kpi`, `ui-metrica`)
-```text
-O componente ui-stat exibe indicadores numéricos e KPIs com rótulo, valor principal e variação/tendência.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-stat` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
-
 ### ui-switch (alias: `ui-toggle`)
 ```text
 O componente ui-switch é um interruptor liga/desliga acessível e associado a formulários para alternar configurações booleanas.
@@ -508,10 +478,12 @@ Ao concluir:
 
 ## Prontos
 
-- [x] `ui-segmented` (alias: `ui-segmento`) — alterado (aguardando lote)
+- [x] `ui-stat` (aliases: `ui-kpi`, `ui-metrica`) — alterado (aguardando lote)
 
-- [x] `ui-calendario` — alterado (aguardando lote)
-- [x] `ui-editor-prancha` — alterado (aguardando lote)
+- [x] `ui-checkbox` — alterado (publicado na v2.62.0)
+- [x] `ui-segmented` (alias: `ui-segmento`) — alterado (publicado na v2.62.0)
+- [x] `ui-calendario` — alterado (publicado na v2.62.0)
+- [x] `ui-editor-prancha` — alterado (publicado na v2.62.0)
 - [x] `ui-texto-editavel` — alterado (publicado na v2.61.0)
 - [x] `ui-camadas` (aliases: `ui-painel-camadas`, `ui-layer-panel`) — alterado (publicado na v2.60.1)
 - [x] `ui-drawer` (aliases: `ui-sheet`, `ui-painel-lateral`, `ui-gaveta`) — alterado (publicado na v2.61.0)

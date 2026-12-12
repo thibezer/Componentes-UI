@@ -61,4 +61,34 @@ describe('Web Component: <ui-stat>', () => {
     expect(seta?.textContent).toBe('↓');
     expect(indicador.getAttribute('aria-label')).toBe('Queda de -3.2%');
   });
+
+  it('deve expor todos os ::part() estruturais e propriedade elevacao', () => {
+    const stat = document.createElement('ui-stat') as UIStat;
+    stat.rotulo = 'Usuários';
+    stat.valor = '450';
+    stat.variacao = '+5%';
+    stat.elevacao = 'media';
+    stat.descricao = 'Últimos 30 dias';
+    document.body.appendChild(stat);
+
+    const shadow = stat.shadowRoot!;
+    for (const part of [
+      'base',
+      'cabecalho',
+      'rotulo',
+      'icone',
+      'conteudo',
+      'valor',
+      'indicador',
+      'seta',
+      'variacao',
+      'rodape',
+      'descricao'
+    ]) {
+      expect(shadow.querySelector(`[part="${part}"]`)).not.toBeNull();
+    }
+
+    expect(stat.elevacao).toBe('media');
+    expect(shadow.querySelector('.ui-stat')?.classList.contains('ui-stat--media')).toBe(true);
+  });
 });
