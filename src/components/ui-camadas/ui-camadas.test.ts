@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import './ui-camadas';
 import type { UICamadas } from './ui-camadas';
+import { UIBus } from '../../core/ui-bus';
 import type { CamadaItem, FeicaoItem } from './tipos';
 import { calcularComprimentoLinha, calcularAreaPoligono, formatarMetricaFeicoes } from './camadas-metricas';
 import { escapeHtml, sanitizarCorCss } from './camadas-utils';
@@ -1207,6 +1210,34 @@ describe('UICamadas - Painel de Camadas GIS/CAD', () => {
       // Ao limpar camadas, o slot vazio volta a projetar o conteúdo do Light DOM
       elemento.definirCamadas([], []);
       expect((shadow.querySelector('slot[name="vazio"]') as HTMLSlotElement).assignedElements().map((el) => el.id)).toEqual(['custom-empty']);
+    });
+  });
+
+  describe('Tokens, Mobile e Integração com UIBus', () => {
+    it('deve reagir a densidade:alterada no UIBus enquanto conectado e limpar assinatura no disconnectedCallback', () => {
+      expect(painel.densidade).toBe('normal');
+
+      UIBus.definirDensidade('compacta');
+      expect(painel.densidade).toBe('compacto');
+      expect(painel.getAttribute('densidade')).toBe('compacto');
+
+      UIBus.definirDensidade('normal');
+      expect(painel.densidade).toBe('normal');
+
+      // Ao desconectar, não deve mais reagir ao UIBus (zero vazamento)
+      painel.remove();
+      UIBus.definirDensidade('compacta');
+      expect(painel.densidade).toBe('normal');
+    });
+
+    it('deve usar tokens --ui-*, safe-area no modo flutuante e área de toque >= 44px em pointer coarse', () => {
+      const css = readFileSync(resolve(process.cwd(), 'src/components/ui-camadas/ui-camadas.css'), 'utf8');
+      expect(css).toContain('--ui-fonte-base');
+      expect(css).toContain('--ui-tamanho-caption');
+      expect(css).toContain('--ui-espaco-sm');
+      expect(css).toContain('safe-area-inset-');
+      expect(css).toContain('@media (pointer: coarse)');
+      expect(css).toContain('--ui-touch-target-min, 44px');
     });
   });
 });

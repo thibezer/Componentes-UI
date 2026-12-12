@@ -8,6 +8,7 @@ import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import '../ui-lista-flutuante/ui-lista-flutuante';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { ListenerBag } from '../../core/listener-bag';
+import { UIBus } from '../../core/ui-bus';
 import estilos from './ui-camadas.css?inline';
 import {
   CamadaItem,
@@ -128,6 +129,7 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
 
   private shadow: ShadowRoot;
   private listeners = new ListenerBag();
+  private unsubDensidadeBus: (() => void) | null = null;
   private dragDropManager!: CamadasDragDropManager;
   private resizerController!: ControladorResizerCamadas;
   private bordaResizeObserver: ResizeObserver | null = null;
@@ -293,6 +295,13 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     this.listeners.add(this.corpoElement, 'scroll', () => this.agendarJanelaVirtual(), { capture: true, passive: true });
     conectarTecladoEAcessibilidade(this, this, this.shadow, this.corpoElement, this.listeners);
 
+    this.unsubDensidadeBus?.();
+    this.unsubDensidadeBus = UIBus.on('densidade:alterada', (dados) => {
+      if (!this.conectado || !dados) return;
+      const d = dados.densidade;
+      this.densidade = d === 'compacta' || (typeof d === 'number' && d <= 28) ? 'compacto' : 'normal';
+    });
+
     // A partir daqui os atributos já foram lidos: é seguro gravar no storage com a chave correta
     this.conectado = true;
     if (this.camadas.length > 0) this.salvarLembrancaEstado();
@@ -308,6 +317,8 @@ export class UICamadas extends SafeHTMLElement implements CamadasHostCompleto {
     this.resizerController?.destruir();
     this.dragDropManager?.destruir();
     cancelarArrasteControles(this);
+    this.unsubDensidadeBus?.();
+    this.unsubDensidadeBus = null;
     this.listeners.cleanup();
   }
 

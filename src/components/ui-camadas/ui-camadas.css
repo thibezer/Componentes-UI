@@ -7,19 +7,19 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  font-family: inherit;
-  font-size: 11px;
+  font-family: var(--ui-fonte-base, inherit);
+  font-size: var(--ui-tamanho-caption, 11px);
   color: var(--ui-cor-texto, #e1e1e6);
   user-select: none;
   width: 100%;
   height: var(--ui-camadas-altura, 100%);
   min-height: var(--ui-camadas-min-altura, 140px);
   position: relative;
-  --camada-respiro: 8px;
+  --camada-respiro: var(--ui-espaco-sm, 8px);
   --camada-barra-altura: 28px;
   --camada-linha-altura: 25px;
   --camada-thumb-tamanho: 20px;
-  --camada-indent-nivel: 16px;
+  --camada-indent-nivel: var(--ui-espaco-md, 16px);
   --camada-transicao: 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -31,9 +31,9 @@
 
 :host([flutuante]) {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  bottom: 46px;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(46px + env(safe-area-inset-bottom, 0px));
   z-index: var(--ui-z-workspace-hud, 500);
   width: auto;
   height: var(--ui-camadas-altura, auto);
@@ -96,8 +96,8 @@
 .ui-camadas-toggle-flutuante {
   display: none;
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
   z-index: calc(var(--ui-z-workspace-hud, 500) - 1);
   background: var(--ui-camadas-toggle-fundo, var(--ui-fundo-superficie, var(--ui-cor-superficie, #141417)));
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.18));
@@ -1862,5 +1862,26 @@ slot[name="rodape-acoes"]::slotted(*) {
   padding: 12px 10px;
   text-align: center;
   color: var(--ui-cor-texto-secundario, #888899);
-  font-size: 11px;
+  font-size: var(--ui-tamanho-caption, 11px);
+}
+
+/* Ergonomia Touch / Mobile (>= 44px de área de toque) */
+@media (pointer: coarse) {
+  :host {
+    --camada-linha-altura: max(36px, var(--ui-altura-lg, 42px));
+  }
+
+  .ui-camadas-toggle-flutuante,
+  .ui-camadas-btn-colapsar,
+  .ui-tree-action-btn,
+  .ui-micro-btn,
+  .ui-footer-btn,
+  .ui-drawer-btn-fechar {
+    min-width: var(--ui-touch-target-min, 44px);
+    min-height: var(--ui-touch-target-min, 44px);
+  }
+
+  .ui-footer-chip-btn {
+    min-height: var(--ui-touch-target-min, 44px);
+  }
 }
