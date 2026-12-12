@@ -1,7 +1,7 @@
 # Lista de Revisão de Componentes (`ui-kit-autor`)
 
 ## Regras do Fluxo
-- **Alterados desde o último publish no npm:** `3/4`
+- **Alterados desde o último publish no npm:** `0/4`
 - Ao finalizar a revisão de um componente:
   1. Remova o bloco dele de **Pendentes** e adicione o nome dele em **Prontos** (indicando se houve alteração no código ou não).
   2. Se houve alteração no código, incremente o contador acima (`Alterados desde o último publish no npm`).
@@ -298,19 +298,6 @@ Ao concluir:
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
 ```
 
-### ui-mapa-marcador
-```text
-O componente ui-mapa-marcador é um elemento declarativo filho de ui-mapa que representa marcadores pontuais e popups sobre o mapa.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-mapa-marcador` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
-
 ### ui-modal (alias: `ui-dialog`)
 ```text
 O componente ui-modal é uma janela de diálogo sobreposta com pilha de modais, focus trap, fechamento por Escape e suporte a gatilhos declarativos.
@@ -484,9 +471,10 @@ Ao concluir:
 
 ## Prontos
 
-- [x] `ui-texto-editavel` — alterado (aguardando lote)
-- [x] `ui-camadas` (aliases: `ui-painel-camadas`, `ui-layer-panel`) — alterado (aguardando lote)
-- [x] `ui-drawer` (aliases: `ui-sheet`, `ui-painel-lateral`, `ui-gaveta`) — alterado (aguardando lote)
+- [x] `ui-texto-editavel` — alterado (publicado na v2.61.0)
+- [x] `ui-camadas` (aliases: `ui-painel-camadas`, `ui-layer-panel`) — alterado (publicado na v2.60.1)
+- [x] `ui-drawer` (aliases: `ui-sheet`, `ui-painel-lateral`, `ui-gaveta`) — alterado (publicado na v2.61.0)
+- [x] `ui-mapa-marcador` — alterado (publicado na v2.61.0)
 
 <!-- Exemplo após concluir:
 - [x] `ui-alerta` — alterado (aguardando lote)

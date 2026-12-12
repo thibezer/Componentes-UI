@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.61.0 — 2026-12-12
+
+> No app: `npm install @thibezer/ui-components-kit@2.61.0` (ou `npm run update:kit`).
+
+### `<ui-mapa-marcador>` e `<ui-mapa>`: propriedades JS, métodos imperativos e acessibilidade (minor)
+
+- **Propriedades JS refletidas (`UIMapaMarcador`):** adicionados getters/setters tipados para `lat`, `lng`, `titulo`, `cor` e `formato` refletindo nos atributos HTML.
+- **Métodos imperativos:** adicionados `abrirPopup()`, `fecharPopup()` e `getMarker()` em `<ui-mapa-marcador>`.
+- **Acessibilidade e ciclo de vida:** suporte à tecla `Space` no ícone do marcador via `ListenerBag` (sem vazamentos ao trocar ícone ou desconectar) e limpeza garantida de timer pendente em `VinculoMapaPai`.
+
+### `<ui-drawer>` e `<ui-texto-editavel>`: melhorias do lote (minor)
+
+- **`<ui-drawer>`:** acessibilidade, ciclo de abertura, Shadow DOM leve e aliases (`ui-sheet`, `ui-painel-lateral`, `ui-gaveta`).
+- **`<ui-texto-editavel>`:** aprimoramentos de FACE, acessibilidade e performance de Shadow DOM.
+
 ## 2.60.1 — 2026-12-12
 
 > No app: `npm install @thibezer/ui-components-kit@2.60.1` (ou `npm run update:kit`).
