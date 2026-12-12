@@ -38,21 +38,6 @@ Ao concluir:
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
 ```
 
-### ui-campo-texto (alias: `ui-input`)
-```text
-O componente ui-campo-texto é um campo de entrada de texto de linha única associado a formulário, com suporte a rótulo, validação, máscara/tipos e ações internas.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-campo-texto` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
-
 ### ui-canvas-cad
 ```text
 O componente ui-canvas-cad é um canvas vetorial interativo para desenho, edição geométrica, snapping, histórico (undo/redo) e visualização de feições CAD/GIS.
@@ -179,6 +164,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-campo-texto` (alias: `ui-input`) — alterado
 - [x] `ui-mapa-linha` — sem alterações no componente (só 4 testes adversariais novos; 59 testes e tipos ok)
 - [x] `ui-botao` (alias: `ui-botao-primario`) — alterado (aguardando lote)
 - [x] `ui-seletor-cor` — alterado (aguardando lote)

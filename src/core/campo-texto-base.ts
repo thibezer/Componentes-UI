@@ -124,8 +124,7 @@ export abstract class CampoTextoBase<C extends ControleTexto> extends FormAssoci
 
     this._defaultValue = this.getAttribute('value') ?? '';
     if (this.hasAttribute('value') && !c.value) {
-      c.value = this._defaultValue;
-      this._valorBruto = this._defaultValue;
+      this.gravarValorNoControle(this._defaultValue);
     }
     this.syncState();
   }
@@ -139,10 +138,7 @@ export abstract class CampoTextoBase<C extends ControleTexto> extends FormAssoci
     if (!this.controle) return;
     if (name === 'value') {
       this._defaultValue = valor ?? '';
-      if (valor !== this.controle.value && !this._focado) {
-        this.controle.value = valor ?? '';
-        this._valorBruto = valor ?? '';
-      }
+      if (valor !== this.controle.value && !this._focado) this.gravarValorNoControle(valor ?? '');
     }
     this.syncState();
   }
@@ -163,13 +159,21 @@ export abstract class CampoTextoBase<C extends ControleTexto> extends FormAssoci
 
   set value(val: string) {
     const texto = val === null || val === undefined ? '' : String(val);
+    this.gravarValorNoControle(texto);
+    this.syncState();
+  }
+
+  /**
+   * Escreve o valor no controle nativo sem nunca lançar. Alguns tipos (ex.: `file`) só aceitam string vazia
+   * por código e lançam `InvalidStateError`; nesse caso o texto fica só como valor bruto (a validação o acusa).
+   */
+  private gravarValorNoControle(texto: string): void {
     this._valorBruto = texto;
     try {
       this.controle.value = texto;
     } catch {
-      // Valor que o controle nativo não aceita: continua só como texto bruto (a validação o acusa)
+      // Valor que o controle nativo não aceita
     }
-    this.syncState();
   }
 
   /** Valor inicial (atributo `value`); é para ele que `form.reset()` volta. */
@@ -300,8 +304,7 @@ export abstract class CampoTextoBase<C extends ControleTexto> extends FormAssoci
   public formResetCallback(): void {
     this._tocado = false;
     this._envioInvalido = false;
-    this._valorBruto = this._defaultValue;
-    this.controle.value = this._defaultValue;
+    this.gravarValorNoControle(this._defaultValue);
     this.syncState();
   }
 
