@@ -22,6 +22,7 @@ import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { criarBotaoAba, criarGrupoRibbon } from './ribbon-render';
 import { acaoDaTeclaAba } from './ribbon-teclado';
+import { normalizarAbas } from './ribbon-normalizar';
 import { chavesAlteradas, soMudouEstado } from './ribbon-atualizacao';
 import {
   NIVEL_COLAPSADO,
@@ -286,7 +287,7 @@ export class UIRibbon extends SafeHTMLElement {
   }
 
   set abas(val: RibbonAba[]) {
-    const lista = Array.isArray(val) ? val : [];
+    const lista = normalizarAbas(val);
     this._abas = this.modoControlado
       ? lista.map(a => ({
           ...a,
