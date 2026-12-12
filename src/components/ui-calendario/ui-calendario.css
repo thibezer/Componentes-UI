@@ -1,6 +1,7 @@
 :host {
   display: block;
   box-sizing: border-box;
+  contain: layout style;
   container-type: inline-size;
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   --_cor: var(--ui-calendario-cor, var(--ui-cor-primaria, #00e08a));
@@ -358,6 +359,17 @@
 .ui-calendario[data-variante="simples"] .ui-calendario__corpo {
   margin: 0;
   background: transparent;
+}
+
+@media (pointer: coarse) {
+  .ui-calendario__nav-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ui-calendario__hoje {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

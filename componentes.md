@@ -1,12 +1,23 @@
 # Lista de Revisão de Componentes (`ui-kit-autor`)
 
-## Regras do Fluxo
-- **Alterados desde o último publish no npm:** `1/4`
-- Ao finalizar a revisão de um componente:
-  1. Remova o bloco dele de **Pendentes** e adicione o nome dele em **Prontos** (indicando se houve alteração no código ou não).
-  2. Se houve alteração no código, incremente o contador acima (`Alterados desde o último publish no npm`).
-  3. **Componentes 1, 2 e 3 alterados (ou sem alterações):** salve tudo (testes, commit e `git push`), atualize este arquivo e encerre deixando o chat pronto para ser excluído — **não** publique no npm.
-  4. **4º componente alterado:** salve tudo (testes, commit e `git push`), faça o publish do pacote no npm (seguindo `docs/protocolo-de-release-e-sincronizacao.md`), zere o contador para `0/4` marcando o lote como publicado em **Prontos** e deixe o chat pronto para ser excluído.
+## Regras do Fluxo (seguro para paralelo)
+- **Alterados desde o último publish no npm:** `2/4`
+- **Ao iniciar (imediato):**
+  1. Leia este arquivo, escolha 1 componente de **Pendentes** e **mova-o imediatamente para Em andamento** (salvando `componentes.md`).
+  2. **Avise o usuário na hora** qual componente escolheu (para ele já poder abrir o próximo chat sem risco de repetir).
+- **Ao concluir:**
+  1. **Re-leia `componentes.md`** antes de salvar (outros chats podem tê-lo atualizado enquanto você trabalhava).
+  2. Remova o componente de **Em andamento** e adicione o nome dele em **Prontos** (indicando se houve alteração no código ou não).
+  3. Se houve alteração no código, incremente o contador acima (`Alterados desde o último publish no npm`).
+  4. **Commit seletivo:** faça `git add` **apenas** dos arquivos do seu componente e de `componentes.md` (nunca use `git add .` ou `git add -A`, pois outros chats podem estar editando outros componentes).
+  5. **Componentes 1, 2 e 3 alterados (ou sem alterações):** valide testes/tipos do seu componente, faça commit + `git push` e encerre deixando o chat pronto para ser excluído — **não** publique no npm.
+  6. **4º componente alterado:** valide testes/tipos, faça commit + `git push`, publique no npm (seguindo `docs/protocolo-de-release-e-sincronizacao.md`), zere o contador para `0/4` marcando o lote como publicado em **Prontos** e deixe o chat pronto para ser excluído.
+
+---
+
+## Em andamento
+
+<!-- Componentes sendo revisados neste momento -->
 
 ---
 
@@ -18,8 +29,10 @@ O componente ui-alerta é um banner de feedback inline usado para exibir mensage
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-alerta` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-alerta` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -31,8 +44,10 @@ O componente ui-toast é uma notificação flutuante temporária (integrada ao U
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-toast` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-toast` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -44,8 +59,10 @@ O componente ui-area-texto é um campo de entrada de texto multilinha associado 
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-area-texto` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-area-texto` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -57,8 +74,10 @@ O componente ui-avatar exibe a foto de perfil, iniciais ou ícone representativo
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-avatar` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-avatar` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -70,8 +89,10 @@ O componente ui-badge é um rótulo compacto usado para destacar status, categor
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-badge` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-badge` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -83,21 +104,10 @@ O componente ui-botao é o botão de ação padrão da biblioteca, com suporte a
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-botao` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
-2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
-3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
-4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
-```
-
-### ui-calendario
-```text
-O componente ui-calendario é um seletor de datas interativo para navegação por meses/anos e escolha de datas ou intervalos.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
 
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-calendario` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-botao` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -109,8 +119,10 @@ O componente ui-camadas é um mostrador e gerenciador da estrutura hierárquica 
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-camadas` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-camadas` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -122,8 +134,10 @@ O componente ui-campo-texto é um campo de entrada de texto de linha única asso
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-campo-texto` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-campo-texto` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -135,8 +149,10 @@ O componente ui-canvas-cad é um canvas vetorial interativo para desenho, ediç�
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-canvas-cad` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-canvas-cad` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -148,8 +164,10 @@ O componente ui-canvas-prancha é um canvas de diagramação em milímetros (sem
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-canvas-prancha` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-canvas-prancha` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -161,8 +179,10 @@ O componente ui-card é um contêiner estrutural de superfície usado para agrup
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-card` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-card` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -174,8 +194,10 @@ O componente ui-checkbox é uma caixa de seleção booleana ou indeterminada ass
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-checkbox` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-checkbox` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -187,8 +209,10 @@ O componente ui-controle-cores é um controle compacto de cor (amostra + entrada
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-controle-cores` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-controle-cores` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -200,8 +224,10 @@ O componente ui-seletor-cor é um seletor visual completo de cores (paleta, espe
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-seletor-cor` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-seletor-cor` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -213,8 +239,10 @@ O componente ui-editor-bloco é um editor visual de blocos paramétricos e suas 
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-editor-bloco` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-editor-bloco` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -226,8 +254,10 @@ O componente ui-icone é um renderizador seguro de ícones SVG com sanitização
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-icone` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-icone` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -239,8 +269,10 @@ O componente ui-linha é um divisor visual horizontal ou vertical usado para sep
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-linha` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-linha` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -252,8 +284,10 @@ O componente ui-lista-flutuante é um seletor suspenso (dropdown/select) acessí
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-lista-flutuante` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-lista-flutuante` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -265,8 +299,10 @@ O componente ui-mapa é um componente geoespacial baseado em Leaflet para exibi�
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-mapa` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-mapa` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -278,8 +314,10 @@ O componente ui-mapa-linha é um elemento declarativo filho de ui-mapa que repre
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-mapa-linha` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-mapa-linha` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -291,8 +329,10 @@ O componente ui-modal é uma janela de diálogo sobreposta com pilha de modais, 
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-modal` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-modal` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -304,8 +344,10 @@ O componente ui-paleta-ferramentas é uma barra ou grade responsiva de ferrament
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-paleta-ferramentas` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-paleta-ferramentas` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -317,8 +359,10 @@ O componente ui-radio é um botão de seleção exclusiva em grupo, integrado ao
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-radio` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-radio` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -330,8 +374,10 @@ O componente ui-ribbon é uma barra de ferramentas em abas (incluindo abas conte
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-ribbon` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-ribbon` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -343,8 +389,10 @@ O componente ui-segmented é um controle segmentado de seleção única ou múlt
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-segmented` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-segmented` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -356,8 +404,10 @@ O componente ui-seletor-mapa-base permite escolher e alternar o provedor/estilo 
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-seletor-mapa-base` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-seletor-mapa-base` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -369,8 +419,10 @@ O componente ui-skeleton é um placeholder animado de carregamento usado para re
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-skeleton` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-skeleton` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -382,8 +434,10 @@ O componente ui-stat exibe indicadores numéricos e KPIs com rótulo, valor prin
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-stat` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-stat` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -395,8 +449,10 @@ O componente ui-switch é um interruptor liga/desliga acessível e associado a f
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-switch` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-switch` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -408,8 +464,10 @@ O componente ui-tabela é um grid de dados de alta densidade estilo planilha, co
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-tabela` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-tabela` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -421,8 +479,10 @@ O componente ui-tabela-propriedades é um inspetor de propriedades em árvore/ca
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-tabela-propriedades` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-tabela-propriedades` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -434,8 +494,10 @@ O componente ui-texto é o componente tipográfico da biblioteca para renderizar
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-texto` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-texto` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -447,8 +509,10 @@ O componente ui-tooltip é um balão flutuante contextual usado para exibir dica
 
 Quero que você inicie uma revisão com base no ui-kit-autor.
 
+Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
+
 Ao concluir:
-1. Atualize `componentes.md`: remova `ui-tooltip` de Pendentes e mova para Prontos (marcando se foi alterado ou não).
+1. Atualize `componentes.md`: remova `ui-tooltip` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
 2. Se houve alteração, incremente o contador "Alterados desde o último publish no npm" em `componentes.md`.
 3. Se ainda não for o 4º componente alterado desde o último publish, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído.
 4. Se este for o 4º componente alterado do lote, salve tudo (commit e git push), publique no npm seguindo o protocolo do projeto e zere o contador para 0/4.
@@ -458,6 +522,7 @@ Ao concluir:
 
 ## Prontos
 
+- [x] `ui-calendario` — alterado (aguardando lote)
 - [x] `ui-editor-prancha` — alterado (aguardando lote)
 - [x] `ui-texto-editavel` — alterado (publicado na v2.61.0)
 - [x] `ui-camadas` (aliases: `ui-painel-camadas`, `ui-layer-panel`) — alterado (publicado na v2.60.1)

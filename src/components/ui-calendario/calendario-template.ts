@@ -14,31 +14,64 @@ export const ATRIBUTOS_OBSERVADOS_CALENDARIO = [
   'max-eventos'
 ];
 
-export function criarTemplateCalendario(): string {
-  return `
-    <div class="ui-calendario" part="base">
-      <div class="ui-calendario__cabecalho" part="cabecalho">
-        <span class="ui-calendario__titulo" part="titulo"></span>
-        <div class="ui-calendario__nav" part="nav">
-          <button type="button" class="ui-calendario__nav-btn" data-acao="anterior" part="nav-botao" aria-label="Mês anterior">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-          </button>
-          <button type="button" class="ui-calendario__hoje" data-acao="hoje" part="hoje-botao">Hoje</button>
-          <button type="button" class="ui-calendario__nav-btn" data-acao="proximo" part="nav-botao" aria-label="Próximo mês">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-          </button>
-        </div>
-      </div>
-      <div class="ui-calendario__corpo" part="corpo">
-        <div class="ui-calendario__seletores" part="seletores">
-          <select class="ui-calendario__select" data-seletor="mes" part="select" aria-label="Mês"></select>
-          <select class="ui-calendario__select" data-seletor="ano" part="select" aria-label="Ano"></select>
-        </div>
-        <div class="ui-calendario__semana" part="semana" aria-hidden="true"></div>
-        <div class="ui-calendario__grade" part="grade" role="grid"></div>
+const HTML_INTERNO_CALENDARIO = `
+  <div class="ui-calendario" part="base">
+    <div class="ui-calendario__cabecalho" part="cabecalho">
+      <span class="ui-calendario__titulo" part="titulo"></span>
+      <div class="ui-calendario__nav" part="nav">
+        <button type="button" class="ui-calendario__nav-btn" data-acao="anterior" part="nav-botao" aria-label="Mês anterior">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <button type="button" class="ui-calendario__hoje" data-acao="hoje" part="hoje-botao">Hoje</button>
+        <button type="button" class="ui-calendario__nav-btn" data-acao="proximo" part="nav-botao" aria-label="Próximo mês">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
       </div>
     </div>
-  `;
+    <div class="ui-calendario__corpo" part="corpo">
+      <div class="ui-calendario__seletores" part="seletores">
+        <select class="ui-calendario__select" data-seletor="mes" part="select" aria-label="Mês"></select>
+        <select class="ui-calendario__select" data-seletor="ano" part="select" aria-label="Ano"></select>
+      </div>
+      <div class="ui-calendario__semana" part="semana" aria-hidden="true"></div>
+      <div class="ui-calendario__grade" part="grade" role="grid"></div>
+      <slot name="rodape"></slot>
+    </div>
+  </div>
+`;
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+export function criarTemplateCalendario(): string {
+  return HTML_INTERNO_CALENDARIO;
+}
+
+/**
+ * Monta o Shadow DOM do `<ui-calendario>` com `<template>` estático cacheado
+ * e `adoptedStyleSheets` compartilhado (com fallback seguro para `<style>`).
+ */
+export function montarShadowCalendario(shadow: ShadowRoot, estilos: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(estilos);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_CALENDARIO;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${estilos}</style>${HTML_INTERNO_CALENDARIO}`;
 }
 
 
@@ -113,10 +146,12 @@ export function criarCelulaDia(doc: Document, o: OpcoesCelula): HTMLButtonElemen
 
   const pontos = doc.createElement('span');
   pontos.className = 'ui-calendario__pontos';
+  pontos.setAttribute('part', 'pontos');
   pontos.setAttribute('aria-hidden', 'true');
   eventos.slice(0, 3).forEach((ev) => {
     const p = doc.createElement('span');
     p.className = 'ui-calendario__ponto';
+    p.setAttribute('part', 'ponto');
     const cor = corSegura(ev.cor);
     if (cor) p.style.setProperty('--ui-calendario-evento-cor', cor);
     pontos.appendChild(p);

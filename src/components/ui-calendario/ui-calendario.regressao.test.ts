@@ -1,6 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import './ui-calendario';
 import type { UICalendario } from './ui-calendario';
+import { nomesDeMeses, nomesDiasSemana } from './calendario-datas';
 
 function criar(attrs: Record<string, string> = {}): UICalendario {
   const el = document.createElement('ui-calendario') as UICalendario;
@@ -72,5 +73,69 @@ describe('UICalendario — robustez (entradas hostis)', () => {
     el.proximoMes();
     expect(el.mes).toBe('2026-02');
     expect(el.shadowRoot!.querySelector('[data-data="2026-02-28"]')!.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('propriedade value atua como alias de valor e limpa ambos os atributos ao zerar', () => {
+    el = criar({ mes: '2026-11', value: '2026-11-10' });
+    expect(el.value).toBe('2026-11-10');
+    expect(el.valor).toBe('2026-11-10');
+    el.value = '2026-11-15';
+    expect(el.getAttribute('valor')).toBe('2026-11-15');
+    expect(el.getAttribute('value')).toBe('2026-11-15');
+    el.value = '';
+    expect(el.hasAttribute('valor')).toBe(false);
+    expect(el.hasAttribute('value')).toBe(false);
+  });
+
+  it('expõe slot="rodape" e parts de semana-dia, pontos e ponto', () => {
+    el = criar({ mes: '2026-11' });
+    el.eventos = [{ data: '2026-11-05', titulo: 'Reunião' }];
+    expect(el.shadowRoot!.querySelector('slot[name="rodape"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelectorAll('[part="semana-dia"]')).toHaveLength(7);
+    expect(el.shadowRoot!.querySelector('[part="pontos"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[part="ponto"]')).not.toBeNull();
+  });
+
+  it('eventos customizados atravessam Shadow DOM (bubbles e composed)', () => {
+    el = criar({ mes: '2026-11' });
+    el.eventos = [{ data: '2026-11-05', titulo: 'Evento', id: 1 }];
+    const recebidos: CustomEvent[] = [];
+    const listener = (e: Event) => recebidos.push(e as CustomEvent);
+    document.body.addEventListener('ui-change', listener);
+    document.body.addEventListener('ui-mes-change', listener);
+    document.body.addEventListener('ui-evento-click', listener);
+    try {
+      el.shadowRoot!.querySelector<HTMLElement>('[data-data="2026-11-05"]')!.click();
+      el.shadowRoot!.querySelector<HTMLElement>('.ui-calendario__evento')!.click();
+      el.proximoMes();
+      expect(recebidos.map((e) => e.type)).toEqual(['ui-change', 'ui-evento-click', 'ui-mes-change']);
+      expect(recebidos.every((e) => e.bubbles && e.composed)).toBe(true);
+    } finally {
+      document.body.removeEventListener('ui-change', listener);
+      document.body.removeEventListener('ui-mes-change', listener);
+      document.body.removeEventListener('ui-evento-click', listener);
+    }
+  });
+
+  it('preserva nós dos seletores de mês e semana ao selecionar dias no mesmo mês', () => {
+    el = criar({ mes: '2026-11' });
+    const primeiraOpcaoMes = el.shadowRoot!.querySelector('[data-seletor="mes"] option');
+    const primeiroDiaSemana = el.shadowRoot!.querySelector('.ui-calendario__semana-dia');
+    el.shadowRoot!.querySelector<HTMLElement>('[data-data="2026-11-12"]')!.click();
+    expect(el.shadowRoot!.querySelector('[data-seletor="mes"] option')).toBe(primeiraOpcaoMes);
+    expect(el.shadowRoot!.querySelector('.ui-calendario__semana-dia')).toBe(primeiroDiaSemana);
+  });
+
+  it('nomesDeMeses e nomesDiasSemana possuem fallback estático se Intl falhar', () => {
+    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function () {
+      throw new Error('Intl indisponível');
+    });
+    try {
+      expect(nomesDeMeses('pt-BR')).toHaveLength(12);
+      expect(nomesDeMeses('pt-BR')[0]).toBe('Janeiro');
+      expect(nomesDiasSemana('pt-BR', 1)).toEqual(['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

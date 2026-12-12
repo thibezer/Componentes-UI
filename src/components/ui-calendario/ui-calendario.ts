@@ -17,7 +17,7 @@ import {
   somarMeses
 } from './calendario-datas';
 import { proximaDataFoco } from './calendario-teclado';
-import { ATRIBUTOS_OBSERVADOS_CALENDARIO, criarCelulaDia, criarTemplateCalendario } from './calendario-template';
+import { ATRIBUTOS_OBSERVADOS_CALENDARIO, criarCelulaDia, montarShadowCalendario } from './calendario-template';
 import type {
   DataSimples,
   DetalheDiaCalendario,
@@ -54,6 +54,8 @@ const VARIANTES = ['moldura', 'simples'] as const;
  * Eventos: `ui-change` ({ data, eventos }), `ui-mes-change` ({ mes }), `ui-evento-click` ({ evento, data }).
  * Cor da moldura: `--ui-calendario-cor`. Cor de cada evento: `EventoCalendario.cor`.
  *
+ * @slot rodape - Conteúdo opcional exibido abaixo da grade de dias.
+ *
  * @csspart base - Cartão inteiro.
  * @csspart cabecalho - Faixa colorida com título e navegação.
  * @csspart titulo - Texto do título.
@@ -64,11 +66,14 @@ const VARIANTES = ['moldura', 'simples'] as const;
  * @csspart seletores - Linha com os selects de mês e ano.
  * @csspart select - Selects de mês e ano.
  * @csspart semana - Linha com os nomes dos dias da semana.
+ * @csspart semana-dia - Cada rótulo de dia da semana.
  * @csspart grade - Grade de dias.
  * @csspart dia - Cada dia (também `dia-fora`, `dia-hoje`, `dia-selecionado`, `dia-com-eventos`).
  * @csspart numero - Número do dia.
  * @csspart evento - Marcador de evento.
  * @csspart mais - Indicador "+N".
+ * @csspart pontos - Contêiner de pontos de evento (modo compacto/estreito).
+ * @csspart ponto - Ponto individual de evento.
  */
 export class UICalendario extends SafeHTMLElement {
   static get observedAttributes() {
@@ -90,11 +95,18 @@ export class UICalendario extends SafeHTMLElement {
   private _porDia = new Map<string, EventoCalendario[]>();
   private _eventosAttr = true;
   private _conectado = false;
+  private _silenciarAttr = false;
+  private _cacheMesesLocale = '';
+  private _cacheMesesNomes: string[] = [];
+  private _cacheAnoSelect = -1;
+  private _cacheSemanaKey = '';
+  private _cacheFmtLocale = '';
+  private _cacheFmtDia: ((d: DataSimples) => string) | null = null;
 
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `<style>${estilos}</style>${criarTemplateCalendario()}`;
+    montarShadowCalendario(shadow, estilos);
     this.raiz = shadow.querySelector('.ui-calendario')!;
     this.tituloEl = shadow.querySelector('.ui-calendario__titulo')!;
     this.selectMes = shadow.querySelector('[data-seletor="mes"]')!;
@@ -125,7 +137,7 @@ export class UICalendario extends SafeHTMLElement {
   }
 
   attributeChangedCallback(nome: string, antigo: string | null, novo: string | null) {
-    if (antigo === novo) return;
+    if (antigo === novo || this._silenciarAttr) return;
     if (nome === 'mes') {
       const m = lerMes(novo);
       if (m && (m.ano !== this._ano || m.mes !== this._mes)) {
@@ -164,8 +176,22 @@ export class UICalendario extends SafeHTMLElement {
   }
 
   set valor(v: string) {
-    if (v) this.setAttribute('valor', v);
-    else this.removeAttribute('valor');
+    if (v) {
+      this.setAttribute('valor', v);
+      if (this.hasAttribute('value')) this.setAttribute('value', v);
+    } else {
+      this.removeAttribute('valor');
+      this.removeAttribute('value');
+    }
+  }
+
+  /** Alias de `valor` para integração idiomática com formulários e React. */
+  get value(): string {
+    return this.valor;
+  }
+
+  set value(v: string) {
+    this.valor = v;
   }
 
   /** Mês exibido (`AAAA-MM`). */
@@ -258,13 +284,20 @@ export class UICalendario extends SafeHTMLElement {
     this.definirFoco(novo, false);
   }
 
-  private definirFoco(d: DataSimples, focarElemento: boolean) {
+  private definirFoco(d: DataSimples, focarElemento: boolean, render = true) {
     const mudouMes = d.ano !== this._ano || d.mes !== this._mes;
     this._ano = d.ano;
     this._mes = d.mes;
     this._foco = d;
-    if (mudouMes) this.setAttribute('mes', formatarMes(d.ano, d.mes));
-    this.renderizar();
+    if (mudouMes) {
+      this._silenciarAttr = true;
+      try {
+        this.setAttribute('mes', formatarMes(d.ano, d.mes));
+      } finally {
+        this._silenciarAttr = false;
+      }
+    }
+    if (render) this.renderizar();
     if (focarElemento) this.focarCelula();
     if (mudouMes) {
       this.dispatchEvent(new CustomEvent<DetalheMesCalendario>('ui-mes-change', {
@@ -278,7 +311,13 @@ export class UICalendario extends SafeHTMLElement {
   private selecionar(d: DataSimples) {
     if (this.selecao === 'nenhum') return;
     const iso = formatarIso(d);
-    this.setAttribute('valor', iso);
+    this._silenciarAttr = true;
+    try {
+      this.setAttribute('valor', iso);
+      if (this.hasAttribute('value')) this.setAttribute('value', iso);
+    } finally {
+      this._silenciarAttr = false;
+    }
     this._foco = d;
     this.renderizar();
     this.dispatchEvent(new CustomEvent<DetalheDiaCalendario>('ui-change', {
@@ -321,7 +360,10 @@ export class UICalendario extends SafeHTMLElement {
       }
     }
 
-    if (d.ano !== this._ano || d.mes !== this._mes) this.definirFoco(d, false);
+    if (d.ano !== this._ano || d.mes !== this._mes) {
+      const vaiSelecionar = this.selecao !== 'nenhum';
+      this.definirFoco(d, false, !vaiSelecionar);
+    }
     this.selecionar(d);
     this.focarCelula();
   };
@@ -357,7 +399,17 @@ export class UICalendario extends SafeHTMLElement {
     const valorIso = valor ? formatarIso(valor) : '';
     const focoIso = formatarIso(this._foco);
     const maxEventos = escolherInteiro(this.getAttribute('max-eventos'), 1, 6, 3);
-    const meses = nomesDeMeses(locale);
+    if (locale !== this._cacheMesesLocale) {
+      this._cacheMesesNomes = nomesDeMeses(locale);
+      this._cacheMesesLocale = locale;
+      this.selectMes.replaceChildren(...this._cacheMesesNomes.map((nome, i) => {
+        const o = doc.createElement('option');
+        o.value = String(i + 1);
+        o.textContent = nome;
+        return o;
+      }));
+    }
+    const meses = this._cacheMesesNomes;
 
     this.raiz.dataset.exibicao = this.exibicao;
     this.raiz.dataset.variante = escolherOpcao(this.getAttribute('variante'), VARIANTES, 'moldura');
@@ -367,34 +419,36 @@ export class UICalendario extends SafeHTMLElement {
     this.tituloEl.hidden = !titulo;
 
     // Seletores de mês e ano
-    this.selectMes.replaceChildren(...meses.map((nome, i) => {
-      const o = doc.createElement('option');
-      o.value = String(i + 1);
-      o.textContent = nome;
-      return o;
-    }));
     this.selectMes.value = String(this._mes);
-    const anos: HTMLOptionElement[] = [];
-    for (let a = Math.max(1, this._ano - 10); a <= Math.min(9999, this._ano + 10); a++) {
-      const o = doc.createElement('option');
-      o.value = String(a);
-      o.textContent = String(a);
-      anos.push(o);
+    if (this._ano !== this._cacheAnoSelect) {
+      this._cacheAnoSelect = this._ano;
+      const anos: HTMLOptionElement[] = [];
+      for (let a = Math.max(1, this._ano - 10); a <= Math.min(9999, this._ano + 10); a++) {
+        const o = doc.createElement('option');
+        o.value = String(a);
+        o.textContent = String(a);
+        anos.push(o);
+      }
+      this.selectAno.replaceChildren(...anos);
     }
-    this.selectAno.replaceChildren(...anos);
     this.selectAno.value = String(this._ano);
 
     // Cabeçalho da semana
-    this.semanaEl.replaceChildren(...nomesDiasSemana(locale, inicio).map((nome) => {
-      const s = doc.createElement('span');
-      s.className = 'ui-calendario__semana-dia';
-      s.textContent = capitalizar(nome);
-      return s;
-    }));
+    const semanaKey = `${locale}|${inicio}`;
+    if (semanaKey !== this._cacheSemanaKey) {
+      this._cacheSemanaKey = semanaKey;
+      this.semanaEl.replaceChildren(...nomesDiasSemana(locale, inicio).map((nome) => {
+        const s = doc.createElement('span');
+        s.className = 'ui-calendario__semana-dia';
+        s.setAttribute('part', 'semana-dia');
+        s.textContent = capitalizar(nome);
+        return s;
+      }));
+    }
 
     // Grade
     const dias = montarGradeMes(this._ano, this._mes, inicio);
-    const fmtDia = this.criarFormatadorDia(locale);
+    const fmtDia = this.obterFormatadorDia(locale);
     this.gradeEl.setAttribute('aria-label', `${meses[this._mes - 1]} de ${this._ano}`);
     const linhas: HTMLElement[] = [];
     for (let l = 0; l < dias.length / 7; l++) {
@@ -421,13 +475,16 @@ export class UICalendario extends SafeHTMLElement {
     this.gradeEl.replaceChildren(...linhas);
   }
 
-  private criarFormatadorDia(locale: string): (d: DataSimples) => string {
+  private obterFormatadorDia(locale: string): (d: DataSimples) => string {
+    if (this._cacheFmtDia && this._cacheFmtLocale === locale) return this._cacheFmtDia;
+    this._cacheFmtLocale = locale;
     try {
       const fmt = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-      return (d) => fmt.format(new Date(Date.UTC(d.ano, d.mes - 1, d.dia)));
+      this._cacheFmtDia = (d) => fmt.format(new Date(Date.UTC(d.ano, d.mes - 1, d.dia)));
     } catch {
-      return (d) => formatarIso(d);
+      this._cacheFmtDia = (d) => formatarIso(d);
     }
+    return this._cacheFmtDia;
   }
 }
 

@@ -109,28 +109,40 @@ export function agruparEventosPorDia(eventos: unknown): Map<string, EventoCalend
   return mapa;
 }
 
+const MESES_PT_BR = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+const DIAS_SEMANA_SHORT_PT_BR = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const DIAS_SEMANA_NARROW_PT_BR = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
 /** Nomes localizados dos meses e dias da semana (curtos), via `Intl`, com fallback em pt-BR. */
 export function nomesDeMeses(locale: string): string[] {
   try {
     const fmt = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
     return Array.from({ length: 12 }, (_, i) => capitalizar(fmt.format(new Date(Date.UTC(2021, i, 15)))));
   } catch {
-    return nomesDeMeses('pt-BR');
+    return locale === 'pt-BR' ? [...MESES_PT_BR] : nomesDeMeses('pt-BR');
   }
 }
 
 export function nomesDiasSemana(locale: string, inicioSemana: number, estilo: 'short' | 'narrow' = 'short'): string[] {
+  const inicio = inicioSemana >= 0 && inicioSemana <= 6 ? Math.trunc(inicioSemana) : 0;
   const nomes: string[] = [];
   try {
     const fmt = new Intl.DateTimeFormat(locale, { weekday: estilo, timeZone: 'UTC' });
     // 2021-08-01 foi domingo.
     for (let i = 0; i < 7; i++) {
-      const dia = (inicioSemana + i) % 7;
+      const dia = (inicio + i) % 7;
       nomes.push(fmt.format(new Date(Date.UTC(2021, 7, 1 + dia))).replace(/\.$/, ''));
     }
     return nomes;
   } catch {
-    return nomesDiasSemana('pt-BR', inicioSemana, estilo);
+    if (locale === 'pt-BR') {
+      const base = estilo === 'narrow' ? DIAS_SEMANA_NARROW_PT_BR : DIAS_SEMANA_SHORT_PT_BR;
+      return Array.from({ length: 7 }, (_, i) => base[(inicio + i) % 7]);
+    }
+    return nomesDiasSemana('pt-BR', inicio, estilo);
   }
 }
 
