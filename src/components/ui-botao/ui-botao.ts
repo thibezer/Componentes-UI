@@ -17,6 +17,18 @@ export type VarianteBotao =
   | 'destaque'
   | 'outline' | 'borda';
 
+const VARIANTES_VALIDAS: readonly string[] = [
+  'primary', 'primario', 'secondary', 'secundario', 'ghost', 'terciario', 'destructive', 'destrutivo', 'erro',
+  'icon-only', 'icone', 'destaque', 'outline', 'borda'
+];
+const ESTADOS_VALIDOS: readonly string[] = ['hover', 'active', 'loading', 'disabled'];
+
+/** Normaliza (trim + minúsculas) e só aceita valores conhecidos: atributo hostil nunca vira classe CSS. */
+function valorConhecido(bruto: string | null, validos: readonly string[]): string | null {
+  const v = (bruto ?? '').trim().toLowerCase();
+  return validos.includes(v) ? v : null;
+}
+
 export class UIBotao extends SafeHTMLElement {
   /** Form-associated: respeita `form="id"` e `<fieldset disabled>` como um <button> nativo. */
   static formAssociated = true;
@@ -44,7 +56,7 @@ export class UIBotao extends SafeHTMLElement {
       <style>${estilos}</style>
       <button class="ui-botao-primario" part="base" type="button">
         <span class="ui-botao-primario__spinner-container" part="spinner" style="display: none;">
-          <svg class="ui-botao-primario__spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="ui-botao-primario__spinner" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
             <path d="M12 2 a 10 10 0 0 1 10 10"></path>
           </svg>
@@ -205,8 +217,8 @@ export class UIBotao extends SafeHTMLElement {
 
     const isCarregando = this.carregando;
     const isDisabled = this.disabled || isCarregando;
-    const variante = this.getAttribute('variante') || 'primario';
-    const estadoForcado = this.getAttribute('estado');
+    const variante = valorConhecido(this.getAttribute('variante'), VARIANTES_VALIDAS) ?? 'primario';
+    const estadoForcado = valorConhecido(this.getAttribute('estado'), ESTADOS_VALIDOS);
 
     this.button.disabled = isDisabled;
     this.spinnerContainer.style.display = isCarregando ? 'inline-flex' : 'none';
