@@ -5,16 +5,55 @@ import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { carregarLeafletTipado } from './mapa-leaflet';
 import { obterBasemaps } from './mapa-basemaps';
 import { lerCamadas, lerVista } from './mapa-atributos';
+import type { LeafletModulo } from './tipos';
 
 const ROTULO_PADRAO = 'Mapa';
 
 const AVISO_SEM_LEAFLET = `
-  <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 140px; padding: 16px; box-sizing: border-box; text-align: center; color: var(--ui-cor-texto-secundario, #888899); font-family: var(--ui-fonte-base, 'Inter', sans-serif); font-size: 12px; background: var(--ui-cor-superficie, #141417); border-radius: var(--ui-raio-borda, 6px); border: 1px dashed var(--ui-cor-borda, rgba(255,255,255,0.15));">
-    <span style="font-size: 20px; margin-bottom: 6px;" aria-hidden="true">🗺️</span>
-    <strong style="color: var(--ui-cor-texto, #e1e1e6); margin-bottom: 4px;">Leaflet não encontrado</strong>
-    <span style="max-width: 320px; line-height: 1.4;">Para utilizar o componente <code>&lt;ui-mapa&gt;</code>, instale a biblioteca <code>leaflet</code> ou inclua seu script no HTML: <code>&lt;script src=".../leaflet.js"&gt;&lt;/script&gt;</code>.</span>
+  <div class="ui-mapa-aviso">
+    <span class="ui-mapa-aviso-icone" aria-hidden="true">🗺️</span>
+    <strong class="ui-mapa-aviso-titulo">Leaflet não encontrado</strong>
+    <span class="ui-mapa-aviso-texto">Para utilizar o componente <code>&lt;ui-mapa&gt;</code>, instale a biblioteca <code>leaflet</code> ou inclua seu script no HTML: <code>&lt;script src=".../leaflet.js"&gt;&lt;/script&gt;</code>.</span>
   </div>
 `;
+
+let folhaEstilosCache: CSSStyleSheet | null | undefined;
+let templateComEstiloCache: HTMLTemplateElement | null = null;
+let templateSemEstiloCache: HTMLTemplateElement | null = null;
+
+function obterFolhaEstilosMapa(): CSSStyleSheet | null {
+  if (folhaEstilosCache !== undefined) return folhaEstilosCache;
+  if (typeof CSSStyleSheet === 'undefined') {
+    folhaEstilosCache = null;
+    return null;
+  }
+  try {
+    const sheet = new CSSStyleSheet();
+    if (typeof sheet.replaceSync === 'function') {
+      sheet.replaceSync(`${leafletCss}\n${estilos}`);
+      folhaEstilosCache = sheet;
+      return sheet;
+    }
+  } catch {
+    // Fallback para ambientes sem CSSStyleSheet construtível
+  }
+  folhaEstilosCache = null;
+  return null;
+}
+
+function obterTemplateMapa(incluirStyleInline: boolean): HTMLTemplateElement {
+  const cached = incluirStyleInline ? templateComEstiloCache : templateSemEstiloCache;
+  if (cached) return cached;
+
+  const tpl = document.createElement('template');
+  tpl.innerHTML = `${incluirStyleInline ? `<style>${leafletCss}\n${estilos}</style>` : ''}
+    <div class="ui-mapa-container" id="map-container" part="base" role="region"></div>
+    <div style="display: none;"><slot></slot></div>
+  `;
+  if (incluirStyleInline) templateComEstiloCache = tpl;
+  else templateSemEstiloCache = tpl;
+  return tpl;
+}
 
 /**
  * Mapa Leaflet encapsulado. Aceita `<ui-mapa-marcador>` e `<ui-mapa-linha>` como filhos.
@@ -25,15 +64,19 @@ const AVISO_SEM_LEAFLET = `
  * @attr {string} camadas - Camadas base separadas por vírgula (`osm`, `satelite`, `topografia`, `ruas`).
  * @attr {string} aria-label - Nome acessível da região do mapa (padrão: "Mapa").
  * @fires ui-mapa-pronto - O mapa foi criado (`detail.map`); é emitido de novo se o elemento for reconectado.
+ * @fires ui-mapa-erro - Falha ao carregar o Leaflet ou inicializar o mapa (`detail.motivo`, `detail.erro`).
  * @csspart base - Contêiner interno do mapa Leaflet.
  */
 export class UIMapa extends SafeHTMLElement {
   static get observedAttributes() {
-    return ['lat', 'lng', 'zoom', 'aria-label'];
+    return ['lat', 'lng', 'zoom', 'camadas', 'aria-label'];
   }
 
   private mapContainer: HTMLDivElement;
   private mapInstance: L.Map | null = null;
+  private leafletModulo: LeafletModulo | null = null;
+  private camadasAtivasInstancias: L.TileLayer[] = [];
+  private controleCamadas: L.Control.Layers | null = null;
   private _initTimer: ReturnType<typeof setTimeout> | null = null;
   private _resizeObserver?: ResizeObserver;
   private _resizeTimer?: ReturnType<typeof setTimeout>;
@@ -42,14 +85,18 @@ export class UIMapa extends SafeHTMLElement {
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>
-        ${leafletCss}
-        ${estilos}
-      </style>
-      <div class="ui-mapa-container" id="map-container" part="base" role="region"></div>
-      <div style="display: none;"><slot></slot></div>
-    `;
+    const folha = obterFolhaEstilosMapa();
+    const raizComAdotadas = shadow as ShadowRoot & { adoptedStyleSheets?: CSSStyleSheet[] };
+    let usouAdotada = false;
+    if (folha && Array.isArray(raizComAdotadas.adoptedStyleSheets)) {
+      try {
+        raizComAdotadas.adoptedStyleSheets = [...raizComAdotadas.adoptedStyleSheets, folha];
+        usouAdotada = true;
+      } catch {
+        usouAdotada = false;
+      }
+    }
+    shadow.appendChild(obterTemplateMapa(!usouAdotada).content.cloneNode(true));
     this.mapContainer = shadow.getElementById('map-container') as HTMLDivElement;
     this.sincronizarRotulo();
   }
@@ -74,6 +121,9 @@ export class UIMapa extends SafeHTMLElement {
     if (this._invalidarTimer) clearTimeout(this._invalidarTimer);
     this._resizeTimer = undefined;
     this._invalidarTimer = undefined;
+    this.camadasAtivasInstancias = [];
+    this.controleCamadas = null;
+    this.leafletModulo = null;
     if (this.mapInstance) {
       this.mapInstance.remove();
       this.mapInstance = null;
@@ -86,15 +136,49 @@ export class UIMapa extends SafeHTMLElement {
       this.sincronizarRotulo();
       return;
     }
-    if (this.mapInstance) {
-      const v = lerVista(this.getAttribute('lat'), this.getAttribute('lng'), this.getAttribute('zoom'));
-      this.mapInstance.setView([v.lat, v.lng], v.zoom);
+    if (!this.mapInstance) return;
+    if (name === 'camadas') {
+      if (this.leafletModulo) {
+        this.aplicarCamadas(this.leafletModulo, this.mapInstance);
+      }
+      return;
     }
+    const v = lerVista(this.getAttribute('lat'), this.getAttribute('lng'), this.getAttribute('zoom'));
+    this.mapInstance.setView([v.lat, v.lng], v.zoom);
   }
 
   /** Nome acessível da região: o `aria-label` do host ou "Mapa". */
   private sincronizarRotulo(): void {
     this.mapContainer?.setAttribute('aria-label', this.getAttribute('aria-label') || ROTULO_PADRAO);
+  }
+
+  private aplicarCamadas(L: LeafletModulo, mapa: L.Map): void {
+    for (const layer of this.camadasAtivasInstancias) {
+      if (mapa.hasLayer(layer)) mapa.removeLayer(layer);
+    }
+    this.camadasAtivasInstancias = [];
+    if (this.controleCamadas) {
+      this.controleCamadas.remove();
+      this.controleCamadas = null;
+    }
+
+    const basemaps = obterBasemaps(L);
+    const camadasAtivas = lerCamadas(this.getAttribute('camadas'), Object.keys(basemaps));
+
+    // A primeira camada da lista é a visível; as demais entram no controle de camadas
+    const principal = basemaps[camadasAtivas[0]].layer();
+    principal.addTo(mapa);
+    this.camadasAtivasInstancias.push(principal);
+
+    if (camadasAtivas.length > 1) {
+      const baseMaps: Record<string, L.TileLayer> = { [basemaps[camadasAtivas[0]].nome]: principal };
+      for (const chave of camadasAtivas.slice(1)) {
+        const extra = basemaps[chave].layer();
+        baseMaps[basemaps[chave].nome] = extra;
+        this.camadasAtivasInstancias.push(extra);
+      }
+      this.controleCamadas = L.control.layers(baseMaps, undefined, { position: 'topright' }).addTo(mapa);
+    }
   }
 
   private async initMap(): Promise<void> {
@@ -106,48 +190,72 @@ export class UIMapa extends SafeHTMLElement {
 
     if (!L) {
       this.mapContainer.innerHTML = AVISO_SEM_LEAFLET;
+      this.dispatchEvent(new CustomEvent('ui-mapa-erro', {
+        detail: { motivo: 'leaflet-ausente' },
+        bubbles: true,
+        composed: true
+      }));
       return;
     }
 
-    const basemaps = obterBasemaps(L);
-    const v = lerVista(this.getAttribute('lat'), this.getAttribute('lng'), this.getAttribute('zoom'));
-    const mapa = L.map(this.mapContainer).setView([v.lat, v.lng], v.zoom);
-    this.mapInstance = mapa;
+    try {
+      this.mapContainer.replaceChildren();
+      const v = lerVista(this.getAttribute('lat'), this.getAttribute('lng'), this.getAttribute('zoom'));
+      const mapa = L.map(this.mapContainer).setView([v.lat, v.lng], v.zoom);
+      this.mapInstance = mapa;
+      this.leafletModulo = L;
 
-    const camadasAtivas = lerCamadas(this.getAttribute('camadas'), Object.keys(basemaps));
+      this.aplicarCamadas(L, mapa);
 
-    // A primeira camada da lista é a visível; as demais entram no controle de camadas
-    const principal = basemaps[camadasAtivas[0]].layer();
-    principal.addTo(mapa);
-    if (camadasAtivas.length > 1) {
-      const baseMaps: Record<string, L.TileLayer> = { [basemaps[camadasAtivas[0]].nome]: principal };
-      for (const chave of camadasAtivas.slice(1)) baseMaps[basemaps[chave].nome] = basemaps[chave].layer();
-      L.control.layers(baseMaps, undefined, { position: 'topright' }).addTo(mapa);
+      // Contorno para o problema do caminho das imagens do Leaflet no Webpack/Vite
+      if (L.Icon?.Default && !L.Icon.Default.imagePath) {
+        L.Icon.Default.imagePath = 'https://unpkg.com/leaflet@1.9.4/dist/images/';
+      }
+
+      // Monitora redimensionamento do contêiner com ResizeObserver
+      if (typeof ResizeObserver !== 'undefined') {
+        this._resizeObserver = new ResizeObserver(() => {
+          if (this._resizeTimer) clearTimeout(this._resizeTimer);
+          this._resizeTimer = setTimeout(() => this.mapInstance?.invalidateSize(), 60);
+        });
+        this._resizeObserver.observe(this.mapContainer);
+      }
+
+      // Força a atualização de tamanho após a inicialização
+      this._invalidarTimer = setTimeout(() => this.mapInstance?.invalidateSize(), 100);
+
+      // Notifica elementos filhos ou containers que o mapa está pronto
+      this.dispatchEvent(new CustomEvent('ui-mapa-pronto', {
+        detail: { map: mapa },
+        bubbles: true,
+        composed: true
+      }));
+    } catch (erro) {
+      this.mapInstance = null;
+      this.leafletModulo = null;
+      this.dispatchEvent(new CustomEvent('ui-mapa-erro', {
+        detail: { motivo: 'erro-inicializacao', erro },
+        bubbles: true,
+        composed: true
+      }));
     }
+  }
 
-    // Contorno para o problema do caminho das imagens do Leaflet no Webpack/Vite
-    if (L.Icon?.Default) {
-      L.Icon.Default.imagePath = 'https://unpkg.com/leaflet@1.9.4/dist/images/';
+  /** Centraliza o mapa em novas coordenadas (ignora valores fora do domínio). */
+  public centralizar(lat: number, lng: number, zoom?: number): void {
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
+      return;
     }
-
-    // Monitora redimensionamento do contêiner com ResizeObserver
-    if (typeof ResizeObserver !== 'undefined') {
-      this._resizeObserver = new ResizeObserver(() => {
-        if (this._resizeTimer) clearTimeout(this._resizeTimer);
-        this._resizeTimer = setTimeout(() => this.mapInstance?.invalidateSize(), 60);
-      });
-      this._resizeObserver.observe(this.mapContainer);
+    this.setAttribute('lat', String(lat));
+    this.setAttribute('lng', String(lng));
+    if (zoom !== undefined && Number.isFinite(zoom) && zoom >= 0 && zoom <= 22) {
+      this.setAttribute('zoom', String(Math.trunc(zoom)));
     }
+  }
 
-    // Força a atualização de tamanho após a inicialização
-    this._invalidarTimer = setTimeout(() => this.mapInstance?.invalidateSize(), 100);
-
-    // Notifica elementos filhos ou containers que o mapa está pronto
-    this.dispatchEvent(new CustomEvent('ui-mapa-pronto', {
-      detail: { map: mapa },
-      bubbles: true,
-      composed: true
-    }));
+  /** Força o recálculo de dimensões do contêiner Leaflet. */
+  public invalidarTamanho(): void {
+    this.mapInstance?.invalidateSize();
   }
 
   public getMap(): L.Map | null {

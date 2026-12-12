@@ -198,3 +198,67 @@ describe('<ui-mapa-linha>', () => {
     expect(caminhos(mapa)).toBe(1);
   });
 });
+
+describe('<ui-mapa> e <ui-mapa-marcador> - revisão ui-kit-autor', () => {
+  it('marcador com lat/lng inválidos inicialmente é criado quando corrigido depois (falhava antes)', async () => {
+    const mapa = await montarMapa();
+    const m = await comMarcador(mapa, { lat: 'abc', lng: 'xyz', titulo: 'Depois' });
+    expect(mapa.getMap()!.getContainer().querySelectorAll('.leaflet-marker-icon').length).toBe(0);
+
+    m.setAttribute('lat', '-23.55');
+    m.setAttribute('lng', '-46.63');
+    expect(mapa.getMap()!.getContainer().querySelectorAll('.leaflet-marker-icon').length).toBe(1);
+
+    m.setAttribute('lat', 'invalido');
+    expect(mapa.getMap()!.getContainer().querySelectorAll('.leaflet-marker-icon').length).toBe(0);
+  });
+
+  it('trocar cor ou formato do marcador preserva aria-label e title (falhava antes: setIcon recria o DOM)', async () => {
+    const mapa = await montarMapa();
+    const m = await comMarcador(mapa, { lat: '-23.55', lng: '-46.63', titulo: 'Ponto A', cor: '#ff0000' });
+    m.setAttribute('cor', '#0000ff');
+    m.setAttribute('formato', 'circle');
+    const icone = mapa.getMap()!.getContainer().querySelector('.leaflet-marker-icon') as HTMLElement;
+    expect(icone.getAttribute('aria-label')).toBe('Ponto A');
+    expect(icone.getAttribute('title')).toBe('Ponto A');
+  });
+
+  it('clicar no marcador emite ui-marcador-clique com bubbles e composed', async () => {
+    const mapa = await montarMapa();
+    const m = await comMarcador(mapa, { lat: '-23.55', lng: '-46.63', titulo: 'Ponto B' });
+    const aoClicar = vi.fn();
+    mapa.addEventListener('ui-marcador-clique', aoClicar);
+
+    const icone = mapa.getMap()!.getContainer().querySelector('.leaflet-marker-icon') as HTMLElement;
+    icone.click();
+    expect(aoClicar).toHaveBeenCalledTimes(1);
+    const evento = aoClicar.mock.calls[0][0] as CustomEvent;
+    expect(evento.bubbles).toBe(true);
+    expect(evento.composed).toBe(true);
+    expect(evento.detail).toEqual({ lat: -23.55, lng: -46.63, titulo: 'Ponto B' });
+    expect(m).toBeTruthy();
+  });
+
+  it('alterar camadas dinamicamente atualiza o controle de camadas sem lançar', async () => {
+    const mapa = await montarMapa({ camadas: 'osm' });
+    expect(mapa.getMap()!.getContainer().querySelector('.leaflet-control-layers')).toBeNull();
+
+    mapa.setAttribute('camadas', 'satelite,osm');
+    expect(mapa.getMap()!.getContainer().querySelector('.leaflet-control-layers')).not.toBeNull();
+
+    mapa.setAttribute('camadas', 'ruas');
+    expect(mapa.getMap()!.getContainer().querySelector('.leaflet-control-layers')).toBeNull();
+  });
+
+  it('centralizar() atualiza a vista com valores válidos e ignora inválidos', async () => {
+    const mapa = await montarMapa({ lat: '0', lng: '0', zoom: '5' });
+    mapa.centralizar(-15.78, -47.93, 12);
+    const centro = mapa.getMap()!.getCenter();
+    expect(centro.lat).toBeCloseTo(-15.78, 2);
+    expect(centro.lng).toBeCloseTo(-47.93, 2);
+    expect(mapa.getMap()!.getZoom()).toBe(12);
+
+    mapa.centralizar(NaN, Infinity, -5);
+    expect(mapa.getMap()!.getCenter().lat).toBeCloseTo(-15.78, 2);
+  });
+});

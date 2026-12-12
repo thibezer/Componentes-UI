@@ -4,6 +4,7 @@
  * `ui-mapa-pronto` (o pai recria o mapa ao reconectar) e soltar tudo ao desconectar.
  */
 import type L from 'leaflet';
+import { ListenerBag } from '../../core/listener-bag';
 import type { UIMapa } from './ui-mapa';
 
 export interface OpcoesVinculo {
@@ -22,20 +23,21 @@ export class VinculoMapaPai {
   private pai: UIMapa | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private tentativas = 0;
+  private listeners = new ListenerBag();
 
   constructor(private host: HTMLElement, private opcoes: OpcoesVinculo) {}
 
   public conectar(): void {
     this.desconectar();
     this.pai = this.host.closest('ui-mapa') as UIMapa | null;
-    this.pai?.addEventListener('ui-mapa-pronto', this.aoPronto);
+    this.listeners.add(this.pai, 'ui-mapa-pronto', this.aoPronto);
     this.agendar(0);
   }
 
   public desconectar(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.pai?.removeEventListener('ui-mapa-pronto', this.aoPronto);
+    this.listeners.cleanup();
     this.pai = null;
     this.tentativas = 0;
   }

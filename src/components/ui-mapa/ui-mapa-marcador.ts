@@ -15,6 +15,7 @@ import type { FormatoMarcador } from './tipos';
  * @attr {string} titulo - Texto do popup e nome acessível do marcador (aria-label e title).
  * @attr {string} cor - Cor do ícone (hex, rgb/hsl ou nome; outro valor usa a cor padrão).
  * @attr {'pin'|'circle'} formato - Forma do ícone (padrão `pin`).
+ * @fires ui-marcador-clique - Disparado ao clicar no marcador (`detail: { lat, lng, titulo }`).
  */
 export class UIMapaMarcador extends SafeHTMLElement {
   static get observedAttributes() {
@@ -22,10 +23,17 @@ export class UIMapaMarcador extends SafeHTMLElement {
   }
 
   private marker: L.Marker | null = null;
+  private mapaAtual: L.Map | null = null;
   private vinculo = new VinculoMapaPai(this, {
     rotulo: 'ui-mapa-marcador',
-    aoMapa: (mapa) => this.criarMarcador(mapa),
-    aoPerderMapa: () => this.removerMarcador()
+    aoMapa: (mapa) => {
+      this.mapaAtual = mapa;
+      this.criarMarcador(mapa);
+    },
+    aoPerderMapa: () => {
+      this.mapaAtual = null;
+      this.removerMarcador();
+    }
   });
 
   connectedCallback() {
@@ -34,25 +42,37 @@ export class UIMapaMarcador extends SafeHTMLElement {
 
   disconnectedCallback() {
     this.vinculo.desconectar();
+    this.mapaAtual = null;
     this.removerMarcador();
   }
 
   attributeChangedCallback(name: string, oldVal: string | null, newVal: string | null) {
-    if (oldVal === newVal || !this.marker) return;
+    if (oldVal === newVal) return;
+    if (!this.marker) {
+      if ((name === 'lat' || name === 'lng') && this.isConnected && this.mapaAtual) {
+        this.criarMarcador(this.mapaAtual);
+      }
+      return;
+    }
     if (name === 'lat' || name === 'lng') {
       const coord = parseCoordenada(this.getAttribute('lat'), this.getAttribute('lng'));
       if (coord) this.marker.setLatLng([coord.lat, coord.lon]);
+      else this.removerMarcador();
     } else if (name === 'titulo') {
       this.marker.unbindPopup();
       if (newVal) this.marker.bindPopup(this.createPopupContent(newVal));
       this.aplicarNomeAcessivel();
     } else if (name === 'cor' || name === 'formato') {
       const L = obterLeaflet();
-      if (L) this.marker.setIcon(this.createIcon(L));
+      if (L) {
+        this.marker.setIcon(this.createIcon(L));
+        this.aplicarNomeAcessivel();
+      }
     }
   }
 
   private removerMarcador(): void {
+    this.marker?.off();
     this.marker?.remove();
     this.marker = null;
   }
@@ -93,6 +113,14 @@ export class UIMapaMarcador extends SafeHTMLElement {
     const titulo = this.getAttribute('titulo');
     const marcador = L.marker([coord.lat, coord.lon], { icon: this.createIcon(L), keyboard: true, title: titulo || undefined });
     if (titulo) marcador.bindPopup(this.createPopupContent(titulo));
+    marcador.on('click', () => {
+      const pos = marcador.getLatLng();
+      this.dispatchEvent(new CustomEvent('ui-marcador-clique', {
+        detail: { lat: pos.lat, lng: pos.lng, titulo: this.getAttribute('titulo') || undefined },
+        bubbles: true,
+        composed: true
+      }));
+    });
     marcador.addTo(mapa);
     this.marker = marcador;
     this.aplicarNomeAcessivel();
