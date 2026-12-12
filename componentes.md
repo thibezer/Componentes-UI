@@ -36,20 +36,6 @@ Ao concluir:
 3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
 ```
 
-### ui-canvas-prancha
-```text
-O componente ui-canvas-prancha é um canvas de diagramação em milímetros (sem Leaflet) voltado para composição e visualização de pranchas técnicas e impressão.
-
-Quero que você inicie uma revisão com base no ui-kit-autor.
-
-Ao iniciar (antes de tudo): mova este componente para "Em andamento" em `componentes.md` e me avise no chat qual você escolheu.
-
-Ao concluir:
-1. Atualize `componentes.md`: remova `ui-canvas-prancha` de Em andamento e mova para Prontos (re-leia `componentes.md` antes e faça `git add` apenas dos arquivos deste componente + `componentes.md`, nunca `git add .`) (marcando se foi alterado ou não).
-2. Se ainda houver outros itens em Pendentes ou Em andamento, apenas salve tudo (testes, commit e git push) e deixe o chat pronto para ser excluído — NÃO publique no npm.
-3. Se este for o ÚLTIMO componente (Pendentes e Em andamento vazios), salve tudo (commit e git push) e publique o pacote no npm seguindo o protocolo do projeto antes de encerrar.
-```
-
 
 ### ui-editor-bloco
 ```text
@@ -101,6 +87,7 @@ Ao concluir:
 - [x] `ui-area-texto` (alias: `ui-textarea`) — alterado (JSDoc unificado para o manifesto; aguardando lote)
 
 - [x] `ui-paleta-ferramentas` — alterado (itens/filhos hostis não lançam mais; 233 testes e tipos ok)
+- [x] `ui-canvas-prancha` — alterado (aguardando lote)
 - [x] `ui-linha` — alterado (aguardando lote)
 - [x] `ui-mapa` — alterado (aguardando lote)
 - [x] `ui-campo-texto` (alias: `ui-input`) — alterado

@@ -536,5 +536,6 @@ export function desenharPlano(ctx: ContextoPrancha2D | ContextoPranchaRelativo, 
  * lança. Devolve as estatísticas da pintura (para teste e diagnóstico), incluindo `falhas`.
  */
 export function desenharElementos(ctx: ContextoPrancha2D | ContextoPranchaRelativo, elementos: readonly ElementoGrafico[], opcoes: OpcoesPintura = {}): EstatisticasPintura {
-  return desenharPlano(ctx, planejar(elementos, { camadas: opcoes.camadas }), opcoes);
+  const o = opcoes && typeof opcoes === 'object' ? opcoes : {};
+  return desenharPlano(ctx, planejar(elementos, { camadas: o.camadas }), o);
 }

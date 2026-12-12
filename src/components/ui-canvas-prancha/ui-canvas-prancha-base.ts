@@ -273,7 +273,7 @@ export class UICanvasPranchaBase extends SafeHTMLElement {
 
   /** Id provisório dos elementos criados pelo usuário (o app pode trocar por um gerador próprio). */
   get gerarId(): (tipo: string) => string { return this.c.gerarId; }
-  set gerarId(fn: (tipo: string) => string) { if (typeof fn === 'function') this.c.gerarId = fn; }
+  set gerarId(fn: (tipo: string) => string) { if (typeof fn === 'function') this.c.definirGeradorId(fn); }
 
   /** Fábrica do contexto 2D de cada canvas (padrão `getContext('2d')`); serve para pintar com um contexto próprio ou de teste. */
   get fabricaContexto(): FabricaContextoPrancha { return this._fabrica; }
@@ -302,7 +302,7 @@ export class UICanvasPranchaBase extends SafeHTMLElement {
 
   /** Lote de mudanças do app (adicionar, atualizar, remover) de uma vez. */
   aplicarLote(lote: LotePrancha, opcoes: OpcoesDadosPrancha = {}): ResultadoLotePrancha {
-    const { resultado } = this.c.doc.aplicarLote(lote, opcoes.historico !== false);
+    const { resultado } = this.c.doc.aplicarLote(lote, opcoes?.historico !== false);
     this.c.emitirHistorico();
     this.c.agendar();
     return resultado;
@@ -442,7 +442,7 @@ export class UICanvasPranchaBase extends SafeHTMLElement {
 
   /** Ponto da área de desenho (px CSS) → folha (mm), e o inverso. */
   paraFolha(x: number, y: number): Par { return this.c.vista.paraFolha(x, y); }
-  paraTela(p: Par): Par { return this.c.vista.paraTela(p); }
+  paraTela(p: Par): Par { return Array.isArray(p) ? this.c.vista.paraTela(p) : this.c.vista.paraTela([NaN, NaN]); }
 
   // ---------- guias e snap ----------
 
