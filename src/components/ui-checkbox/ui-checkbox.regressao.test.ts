@@ -165,4 +165,64 @@ describe('ui-checkbox: indeterminado', () => {
     expect(el.indeterminado).toBe(true);
     expect(el.marcado).toBe(false);
   });
+
+  it('reconectar após alteração não sobrescreve o estado inicial do formResetCallback', () => {
+    const el = criar('ui-checkbox', { marcado: '' }) as UICheckbox;
+    document.body.appendChild(el);
+    caixa(el, '.ui-checkbox').click();
+    expect(el.marcado).toBe(false);
+
+    el.remove();
+    document.body.appendChild(el);
+    el.formResetCallback();
+    expect(el.marcado).toBe(true);
+  });
+
+  it('setters value e name tratam null/undefined removendo o atributo sem gravar "null"', () => {
+    const el = criar('ui-checkbox', { value: 'sim', name: 'aceite' }) as UICheckbox;
+    document.body.appendChild(el);
+
+    el.value = null as unknown as string;
+    el.name = undefined as unknown as string;
+
+    expect(el.hasAttribute('value')).toBe(false);
+    expect(el.hasAttribute('name')).toBe(false);
+    expect(el.value).toBe('on');
+    expect(el.name).toBe('');
+  });
+
+  it('marca visual SVG tem aria-hidden="true" e não é recriada ao alterar apenas o label', () => {
+    const el = criar('ui-checkbox', { marcado: '', label: 'Inicial' }) as UICheckbox;
+    document.body.appendChild(el);
+
+    const svgAntes = el.shadowRoot!.querySelector('.ui-checkbox__mark svg');
+    expect(svgAntes).not.toBeNull();
+    expect(svgAntes?.getAttribute('aria-hidden')).toBe('true');
+
+    el.setAttribute('label', 'Atualizado');
+    const svgDepois = el.shadowRoot!.querySelector('.ui-checkbox__mark svg');
+    expect(svgDepois).toBe(svgAntes);
+  });
+
+  it('checkbox desabilitado envia null para internals.setFormValue e volta a enviar o valor ao habilitar', () => {
+    const el = criar('ui-checkbox', { marcado: '', disabled: '', name: 'termos', value: 'sim' }) as UICheckbox;
+    const setFormValue = vi.fn();
+    (el as unknown as { internals: Record<string, unknown> }).internals = {
+      setFormValue,
+      setValidity: vi.fn(),
+    };
+
+    document.body.appendChild(el);
+    expect(setFormValue).toHaveBeenLastCalledWith(null);
+
+    el.disabled = false;
+    expect(setFormValue).toHaveBeenLastCalledWith('sim');
+  });
+
+  it('não lança erro quando internals.setFormValue não está disponível', () => {
+    const el = criar('ui-checkbox', { marcado: '' }) as UICheckbox;
+    (el as unknown as { internals: Record<string, unknown> }).internals = {};
+    expect(() => document.body.appendChild(el)).not.toThrow();
+    expect(() => { el.marcado = false; }).not.toThrow();
+  });
 });

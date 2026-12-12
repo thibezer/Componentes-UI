@@ -2,6 +2,7 @@
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
+  contain: layout style;
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   vertical-align: middle;
 }
@@ -98,7 +99,7 @@
    ========================================== */
 @media (max-width: 640px) {
   .ui-checkbox {
-    min-height: 40px;
+    min-height: 44px;
     padding: 4px 0;
   }
 

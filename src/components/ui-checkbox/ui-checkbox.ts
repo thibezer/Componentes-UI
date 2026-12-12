@@ -6,6 +6,107 @@ import { gerarIdUnico, cliqueVeioDeRotuloExterno } from '../../core/acessibilida
 import { sincronizarRotuloControle } from '../../core/rotulo-controle';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
 
+type EstadoMarca = 'none' | 'checked' | 'indeterminate';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const HTML_INTERNO_CHECKBOX = `
+  <div class="ui-checkbox" part="base" tabindex="0" role="checkbox" aria-checked="false">
+    <span class="ui-checkbox__box" part="controle">
+      <span class="ui-checkbox__mark" part="indicador"></span>
+    </span>
+    <span class="ui-checkbox__label" part="rotulo" style="display: none;"></span>
+  </div>
+`;
+
+let _templateCache: HTMLTemplateElement | null = null;
+let _sheetCache: CSSStyleSheet | null = null;
+
+function montarShadowCheckbox(shadow: ShadowRoot, cssText: string): void {
+  const suportaAdopted =
+    typeof CSSStyleSheet !== 'undefined' &&
+    'adoptedStyleSheets' in shadow &&
+    typeof CSSStyleSheet.prototype.replaceSync === 'function';
+
+  if (suportaAdopted && typeof document !== 'undefined') {
+    if (!_sheetCache) {
+      _sheetCache = new CSSStyleSheet();
+      _sheetCache.replaceSync(cssText);
+    }
+    if (!_templateCache) {
+      _templateCache = document.createElement('template');
+      _templateCache.innerHTML = HTML_INTERNO_CHECKBOX;
+    }
+    shadow.adoptedStyleSheets = [_sheetCache];
+    shadow.appendChild(_templateCache.content.cloneNode(true));
+    return;
+  }
+
+  shadow.innerHTML = `<style>${cssText}</style>${HTML_INTERNO_CHECKBOX}`;
+}
+
+function criarSvgMarca(tipo: 'checked' | 'indeterminate'): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+
+  if (tipo === 'indeterminate') {
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', '5');
+    line.setAttribute('y1', '12');
+    line.setAttribute('x2', '19');
+    line.setAttribute('y2', '12');
+    svg.appendChild(line);
+  } else {
+    const polyline = document.createElementNS(SVG_NS, 'polyline');
+    polyline.setAttribute('points', '20 6 9 17 4 12');
+    svg.appendChild(polyline);
+  }
+
+  return svg;
+}
+
+/**
+ * Caixa de seleção booleana ou indeterminada associada a formulário (W3C FACE).
+ *
+ * @tag ui-checkbox
+ *
+ * @attr {boolean} marcado - Define o estado marcado do checkbox.
+ * @attr {boolean} checked - Alias HTML para `marcado`.
+ * @attr {boolean} indeterminado - Define o estado visual/acessível indeterminado (`aria-checked="mixed"`).
+ * @attr {boolean} indeterminate - Alias HTML para `indeterminado`.
+ * @attr {boolean} disabled - Desabilita interação, validação e envio em formulários.
+ * @attr {string} formato - Formato visual da caixa (`squarecircle` / `squircle`).
+ * @attr {string} value - Valor enviado no `FormData` quando marcado (padrão `'on'`).
+ * @attr {string} label - Texto do rótulo exibido ao lado da caixa.
+ * @attr {string} posicao-label - Posição do rótulo (`'direita'` padrão ou `'esquerda'`).
+ * @attr {string} name - Nome do campo no formulário.
+ * @attr {boolean} obrigatorio - Torna a marcação obrigatória para validação de formulário.
+ * @attr {boolean} required - Alias HTML para `obrigatorio`.
+ * @attr {string} mensagem-validacao - Mensagem personalizada exibida quando `obrigatorio` não é atendido.
+ *
+ * @prop {boolean} marcado - Estado marcado.
+ * @prop {boolean} checked - Alias para `marcado`.
+ * @prop {boolean} indeterminado - Estado indeterminado.
+ * @prop {boolean} disabled - Estado desabilitado.
+ * @prop {string} value - Valor do controle.
+ * @prop {string} name - Nome do campo.
+ *
+ * @event ui-change - Disparado ao alternar o estado por interação (`{ marcado, indeterminado, value }`).
+ * @event change - Evento nativo disparado em conjunto com `ui-change`.
+ *
+ * @csspart base - Contêiner interativo principal (`role="checkbox"`).
+ * @csspart controle - Caixa visual do checkbox.
+ * @csspart indicador - Contêiner da marca visual (check ou traço indeterminado).
+ * @csspart rotulo - Elemento de texto do rótulo interno.
+ *
+ * @cssprop --ui-checkbox-fundo - Fundo da caixa quando desmarcada.
+ * @cssprop --ui-checkbox-ativo-fundo - Fundo da caixa quando marcada/indeterminada.
+ * @cssprop --ui-cor-primaria - Cor de destaque no foco e estado ativo.
+ * @cssprop --ui-cor-borda - Cor da borda da caixa desmarcada.
+ * @cssprop --ui-cor-texto - Cor do texto do rótulo.
+ * @cssprop --ui-raio-sm - Raio da borda da caixa.
+ */
 export class UICheckbox extends FormAssociatedElement {
   static get observedAttributes() {
     return [
@@ -32,19 +133,13 @@ export class UICheckbox extends FormAssociatedElement {
   private listeners = new ListenerBag();
   private _defaultChecked: boolean = false;
   private _defaultIndeterminate: boolean = false;
+  private _estadoInicialCapturado: boolean = false;
+  private _estadoMarcaAtual: EstadoMarca = 'none';
 
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `
-      <style>${estilos}</style>
-      <div class="ui-checkbox" part="base" tabindex="0" role="checkbox" aria-checked="false">
-        <span class="ui-checkbox__box" part="controle">
-          <span class="ui-checkbox__mark" part="indicador"></span>
-        </span>
-        <span class="ui-checkbox__label" part="rotulo" style="display: none;"></span>
-      </div>
-    `;
+    montarShadowCheckbox(shadow, estilos);
 
     this.containerElement = shadow.querySelector('.ui-checkbox')!;
     this.markElement = shadow.querySelector('.ui-checkbox__mark')!;
@@ -60,8 +155,11 @@ export class UICheckbox extends FormAssociatedElement {
     this.listeners.add(this.containerElement, 'focus', this.handleFocus);
     this.listeners.add(this.containerElement, 'blur', this.handleBlur);
     this.listeners.add(this, 'click', this.handleHostClick);
-    this._defaultChecked = this.hasAttribute('marcado') || this.hasAttribute('checked');
-    this._defaultIndeterminate = this.hasAttribute('indeterminado') || this.hasAttribute('indeterminate');
+    if (!this._estadoInicialCapturado) {
+      this._defaultChecked = this.hasAttribute('marcado') || this.hasAttribute('checked');
+      this._defaultIndeterminate = this.hasAttribute('indeterminado') || this.hasAttribute('indeterminate');
+      this._estadoInicialCapturado = true;
+    }
     this.syncState();
   }
 
@@ -69,7 +167,10 @@ export class UICheckbox extends FormAssociatedElement {
     this.listeners.cleanup();
   }
 
-  attributeChangedCallback(_name: string, _old: string | null, _value: string | null) {
+  attributeChangedCallback(name: string, _old: string | null, value: string | null) {
+    if (name === 'disabled' && value === null && !this.closest('fieldset[disabled]')) {
+      this._formDisabled = false;
+    }
     this.syncState();
   }
 
@@ -100,7 +201,11 @@ export class UICheckbox extends FormAssociatedElement {
   }
 
   set value(val: string) {
-    this.setAttribute('value', val);
+    if (val === null || val === undefined) {
+      this.removeAttribute('value');
+    } else {
+      this.setAttribute('value', String(val));
+    }
     this.syncState();
   }
 
@@ -109,7 +214,11 @@ export class UICheckbox extends FormAssociatedElement {
   }
 
   set name(val: string) {
-    this.setAttribute('name', val);
+    if (val === null || val === undefined) {
+      this.removeAttribute('name');
+    } else {
+      this.setAttribute('name', String(val));
+    }
     this.syncState();
   }
 
@@ -136,6 +245,9 @@ export class UICheckbox extends FormAssociatedElement {
       this.setAttribute('disabled', '');
     } else {
       this.removeAttribute('disabled');
+      if (!this.closest('fieldset[disabled]')) {
+        this._formDisabled = false;
+      }
     }
     this.syncState();
   }
@@ -244,21 +356,20 @@ export class UICheckbox extends FormAssociatedElement {
       this.containerElement.classList.remove('ui-checkbox--label-esquerda');
     }
 
-    // Marca visual (Check ou Indeterminado)
-    if (isIndeterminate) {
-      this.markElement.innerHTML = `
-        <svg viewBox="0 0 24 24">
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-      `;
-    } else if (isChecked) {
-      this.markElement.innerHTML = `
-        <svg viewBox="0 0 24 24">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
-      `;
-    } else {
-      this.markElement.innerHTML = '';
+    // Marca visual (atualização cirúrgica apenas quando o estado da marca muda)
+    const proximoEstadoMarca: EstadoMarca = isIndeterminate
+      ? 'indeterminate'
+      : isChecked
+        ? 'checked'
+        : 'none';
+
+    if (proximoEstadoMarca !== this._estadoMarcaAtual) {
+      this._estadoMarcaAtual = proximoEstadoMarca;
+      if (proximoEstadoMarca === 'none') {
+        this.markElement.replaceChildren();
+      } else {
+        this.markElement.replaceChildren(criarSvgMarca(proximoEstadoMarca));
+      }
     }
 
     // Rótulo (visível via atributo `label` ou externo via aria-label / <label for> / <label> envolvente)
@@ -270,10 +381,12 @@ export class UICheckbox extends FormAssociatedElement {
       texto: labelText
     });
 
-    if (isChecked) {
-      this.internals.setFormValue(this.getAttribute('value') || 'on');
-    } else {
-      this.internals.setFormValue(null);
+    if (typeof this.internals?.setFormValue === 'function') {
+      if (isChecked && !isDisabled) {
+        this.internals.setFormValue(this.getAttribute('value') || 'on');
+      } else {
+        this.internals.setFormValue(null);
+      }
     }
 
     this.atualizarValidade();
