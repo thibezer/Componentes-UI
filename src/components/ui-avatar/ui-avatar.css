@@ -6,6 +6,7 @@
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   vertical-align: middle;
   position: relative;
+  contain: layout style;
 }
 
 .ui-avatar {
@@ -29,6 +30,16 @@
   line-height: 1;
 }
 
+/* Conteúdo interno e fallback */
+.ui-avatar__content,
+.ui-avatar__fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
 /* Imagem do Avatar */
 .ui-avatar__img {
   width: 100%;
@@ -39,7 +50,7 @@
 
 /* Formato Quadrado Arredondado */
 .ui-avatar--quadrado {
-  border-radius: 8px;
+  border-radius: var(--ui-avatar-raio-quadrado, var(--ui-raio-borda, 8px));
 }
 
 /* Indicador de Status (Online, Offline, Ausente, Ocupado) */
@@ -54,24 +65,24 @@
   max-width: 14px;
   max-height: 14px;
   border-radius: 50%;
-  border: 2px solid var(--ui-cor-fundo-card, #121214);
+  border: 2px solid var(--ui-cor-fundo-card, #18181c);
   box-sizing: border-box;
 }
 
 .ui-avatar__status--online {
-  background: var(--ui-cor-primaria, #00E08A);
+  background: var(--ui-cor-texto-sucesso, var(--ui-cor-primaria, #00E08A));
 }
 
 .ui-avatar__status--offline {
-  background: #888899;
+  background: var(--ui-cor-texto-secundario, #888899);
 }
 
 .ui-avatar__status--ausente {
-  background: #ffb86c;
+  background: var(--ui-cor-texto-alerta, #ffb86c);
 }
 
 .ui-avatar__status--ocupado {
-  background: #ff5555;
+  background: var(--ui-cor-texto-erro, #ff5555);
 }
 
 /* Tamanhos Pré-definidos */

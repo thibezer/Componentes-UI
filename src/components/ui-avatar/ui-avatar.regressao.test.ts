@@ -105,3 +105,86 @@ describe('imagem', () => {
     expect((el.shadowRoot!.querySelector('.ui-avatar__status') as HTMLElement).style.display).toBe('none');
   });
 });
+
+
+describe('eventos, propriedades JS, slot e robustez', () => {
+  it('dispara ui-erro-imagem com bubbles/composed ao falhar e ignora erro obsoleto após troca de src', () => {
+    const el = montar({ src: 'antiga.png', nome: 'Ana Lima' });
+    const imgAntiga = el.shadowRoot!.querySelector('img')!;
+    const recebidos: string[] = [];
+    document.body.addEventListener('ui-erro-imagem', (ev) => {
+      const custom = ev as CustomEvent<{ src: string }>;
+      expect(custom.bubbles).toBe(true);
+      expect(custom.composed).toBe(true);
+      recebidos.push(custom.detail.src);
+    });
+
+    el.setAttribute('src', 'nova.png');
+    imgAntiga.dispatchEvent(new Event('error'));
+    expect(recebidos).toEqual([]);
+    expect(el.shadowRoot!.querySelector('img')?.getAttribute('src')).toBe('nova.png');
+
+    el.shadowRoot!.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(recebidos).toEqual(['nova.png']);
+    expect(conteudo(el).textContent).toBe('AL');
+  });
+
+  it('propriedades JS refletem nos atributos e aceitam limpeza com null/vazio', () => {
+    const el = montar();
+    el.nome = 'Carlos Dias';
+    el.tamanho = 'lg';
+    el.formato = 'quadrado';
+    el.status = 'ocupado';
+
+    expect(el.getAttribute('nome')).toBe('Carlos Dias');
+    expect(el.name).toBe('Carlos Dias');
+    expect(conteudo(el).textContent).toBe('CD');
+    expect(raiz(el).classList.contains('ui-avatar--lg')).toBe(true);
+    expect(raiz(el).classList.contains('ui-avatar--quadrado')).toBe(true);
+    expect(el.status).toBe('ocupado');
+
+    el.nome = null;
+    el.status = null;
+    expect(el.hasAttribute('nome')).toBe(false);
+    expect(el.status).toBeNull();
+  });
+
+  it('renderiza conteúdo customizado no slot padrão quando não há src e ignora espaços em branco', () => {
+    const el = document.createElement('ui-avatar') as UIAvatar;
+    el.innerHTML = '<span>★</span>';
+    document.body.appendChild(el);
+
+    const slot = el.shadowRoot!.querySelector('slot') as HTMLSlotElement;
+    const fallback = el.shadowRoot!.querySelector('.ui-avatar__fallback') as HTMLElement;
+    expect(slot.style.display).not.toBe('none');
+    expect(fallback.style.display).toBe('none');
+
+    const comEspaco = document.createElement('ui-avatar') as UIAvatar;
+    comEspaco.setAttribute('nome', 'Ana');
+    comEspaco.textContent = '   ';
+    document.body.appendChild(comEspaco);
+    expect(conteudo(comEspaco).textContent).toBe('AN');
+  });
+
+  it('src e nome só com espaços são tratados como vazios e aria-label sem nome define role=img', () => {
+    const el = montar({ src: '   ', nome: '   ' });
+    expect(el.shadowRoot!.querySelector('img')).toBeNull();
+    expect(conteudo(el).querySelector('svg')).not.toBeNull();
+    expect(el.getAttribute('aria-hidden')).toBe('true');
+
+    el.setAttribute('aria-label', 'Suporte técnico');
+    expect(el.getAttribute('role')).toBe('img');
+    expect(el.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  it('reconectar no DOM não duplica listeners nem quebra o estado', () => {
+    const el = montar({ nome: 'Pedro' });
+    el.remove();
+    document.body.appendChild(el);
+    el.setAttribute('src', 'falha.png');
+    let contagem = 0;
+    el.addEventListener('ui-erro-imagem', () => { contagem += 1; });
+    el.shadowRoot!.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(contagem).toBe(1);
+  });
+});
