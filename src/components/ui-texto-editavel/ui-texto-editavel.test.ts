@@ -193,4 +193,58 @@ describe('<ui-texto-editavel>', () => {
     expect(sucesso).toBe(false);
     expect(el.estaEditando()).toBe(true); // Permanece em edição para correção
   });
+
+  it('deve salvar ao pressionar Tab no modo de edição', () => {
+    el.valor = 'Original';
+    el.editar();
+
+    const shadow = el.shadowRoot!;
+    const input = shadow.querySelector('.ui-texto-editavel__input') as HTMLInputElement;
+    input.value = 'Editado via Tab';
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+    expect(el.estaEditando()).toBe(false);
+    expect(el.valor).toBe('Editado via Tab');
+  });
+
+  it('deve sincronizar placeholder no input interno e atributos ARIA (aria-readonly, aria-required, aria-label)', () => {
+    el.placeholder = 'Digite o nome';
+    el.setAttribute('aria-label', 'Nome da camada');
+    el.readOnly = true;
+    el.obrigatorio = true;
+
+    const shadow = el.shadowRoot!;
+    const botao = shadow.querySelector('.ui-texto-editavel__botao') as HTMLButtonElement;
+    const input = shadow.querySelector('.ui-texto-editavel__input') as HTMLInputElement;
+
+    expect(input.placeholder).toBe('Digite o nome');
+    expect(botao.getAttribute('aria-label')).toBe('Nome da camada');
+    expect(input.getAttribute('aria-label')).toBe('Nome da camada');
+    expect(botao.getAttribute('aria-readonly')).toBe('true');
+    expect(botao.getAttribute('aria-required')).toBe('true');
+    expect(input.getAttribute('aria-required')).toBe('true');
+  });
+
+  it('deve suportar validação nativa FACE (obrigatorio, setCustomValidity e formResetCallback)', () => {
+    el.obrigatorio = true;
+    el.valor = '';
+    expect(el.checkValidity()).toBe(false);
+
+    el.valor = 'Válido';
+    expect(el.checkValidity()).toBe(true);
+
+    el.setCustomValidity('Erro personalizado');
+    expect(el.checkValidity()).toBe(false);
+    expect(el.validationMessage).toBe('Erro personalizado');
+
+    el.setCustomValidity('');
+    expect(el.checkValidity()).toBe(true);
+
+    el.setAttribute('valor', 'Inicial');
+    el.valor = 'Modificado';
+    el.setAttribute('valor', 'Inicial');
+    el.formResetCallback();
+    expect(el.valor).toBe('Inicial');
+  });
 });

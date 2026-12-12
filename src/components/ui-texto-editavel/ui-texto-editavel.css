@@ -2,6 +2,7 @@
   display: inline-block;
   box-sizing: border-box;
   vertical-align: middle;
+  contain: layout style;
 }
 
 :host([largura-total]),
@@ -36,9 +37,9 @@
   background: var(--ui-cor-botao-secundario-fundo, #1e1e24);
   color: var(--ui-cor-texto, #e1e1e6);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
-  font-size: clamp(11px, 0.85rem, 13px);
-  font-weight: 500;
-  line-height: 1.2;
+  font-size: var(--ui-tamanho-corpo-sm, clamp(11px, 0.85rem, 13px));
+  font-weight: var(--ui-peso-medio, 500);
+  line-height: var(--ui-altura-linha-compacta, 1.2);
   text-align: left;
   user-select: none;
   cursor: pointer;
@@ -88,9 +89,9 @@
   background: var(--ui-cor-campo-fundo, #121217);
   color: var(--ui-cor-texto, #ffffff);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
-  font-size: clamp(11px, 0.85rem, 13px);
-  font-weight: 500;
-  line-height: 1.2;
+  font-size: var(--ui-tamanho-corpo-sm, clamp(11px, 0.85rem, 13px));
+  font-weight: var(--ui-peso-medio, 500);
+  line-height: var(--ui-altura-linha-compacta, 1.2);
   outline: none;
   box-shadow: 0 0 0 1px var(--ui-cor-primaria, #00E08A), 0 0 0 3px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 25%, transparent);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -98,7 +99,7 @@
 
 .ui-texto-editavel__input::selection {
   background: var(--ui-cor-primaria, #00E08A);
-  color: #000000;
+  color: var(--ui-cor-texto-sobre-primaria, #000000);
 }
 
 /* Ocultação limpa entre modos */
@@ -201,7 +202,9 @@
 }
 
 /* 6. Destrutivo / Erro */
-.ui-texto-editavel--destrutivo .ui-texto-editavel__botao {
+.ui-texto-editavel--destrutivo .ui-texto-editavel__botao,
+.ui-texto-editavel--destructive .ui-texto-editavel__botao,
+.ui-texto-editavel--erro .ui-texto-editavel__botao {
   background: var(--ui-cor-botao-destrutivo-fundo, #ff4444);
   color: var(--ui-cor-botao-destrutivo-texto, #ffffff);
   border-color: transparent;
@@ -210,7 +213,8 @@
 /* ==========================================
    Desabilitado / Somente Leitura
    ========================================== */
-:host([disabled]) {
+:host([disabled]),
+:host([desabilitado]) {
   pointer-events: none;
   opacity: 0.55;
   cursor: not-allowed;
@@ -224,4 +228,11 @@
 :host([readonly]) .ui-texto-editavel__botao,
 :host([somente-leitura]) .ui-texto-editavel__botao {
   cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-texto-editavel__botao,
+  .ui-texto-editavel__input {
+    transition: none;
+  }
 }

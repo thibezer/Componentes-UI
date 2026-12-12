@@ -4,11 +4,12 @@
 
 import estilos from './ui-texto-editavel.css?inline';
 import { FormAssociatedElement } from '../../core/form-associated-element';
+import { validarRestricoesCampoTexto } from '../../core/form-validacao';
 import { ListenerBag } from '../../core/listener-bag';
 import { definirCustomElement } from '../../core/ssr-safe';
 import {
   ATRIBUTOS_OBSERVADOS_TEXTO_EDITAVEL,
-  criarTemplateTextoEditavel
+  montarShadowTextoEditavel
 } from './texto-editavel-template';
 import {
   tratarTecladoLeitura,
@@ -30,11 +31,13 @@ import type {
  * @attr {string} placeholder - Texto exibido quando o valor está vazio.
  * @attr {string} variante - Estilo visual ('secundario', 'primario', 'ghost', 'outline', 'texto', etc.).
  * @attr {string} tamanho - Tamanho do controle ('sm', 'md', 'lg').
- * @attr {boolean} disabled - Desabilita o componente e impede edição.
- * @attr {boolean} readonly - Permite focar e ler, mas impede entrar em edição.
+ * @attr {boolean} disabled - Desabilita o componente e impede edição (alias: `desabilitado`).
+ * @attr {boolean} readonly - Permite focar e ler, mas impede entrar em edição (alias: `somente-leitura`).
  * @attr {string} ao-perder-foco - Ação ao sair do campo ('salvar', 'cancelar', 'ignorar'). Padrão: 'salvar'.
- * @attr {boolean} obrigatorio - Impede salvar com valor em branco.
- * @attr {number} maxlength - Quantidade máxima de caracteres permitida.
+ * @attr {boolean} obrigatorio - Impede salvar com valor em branco (alias: `required`).
+ * @attr {number} maxlength - Quantidade máxima de caracteres permitida (alias: `limite-caracteres`).
+ * @attr {string} name - Nome do campo para submissão nativa em formulários (alias: `nome`).
+ * @attr {boolean} largura-total - Faz o componente ocupar 100% da largura do contêiner (alias: `full-width`).
  *
  * @fires ui-salvar - Disparado ao confirmar a edição com `{ valor, valorAnterior }`. Cancelável via preventDefault().
  * @fires ui-cancelar - Disparado ao cancelar a edição com `{ valor }`.
@@ -67,7 +70,7 @@ export class UITextoEditavel extends FormAssociatedElement {
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open', delegatesFocus: true });
-    shadow.innerHTML = criarTemplateTextoEditavel(estilos);
+    montarShadowTextoEditavel(shadow, estilos);
 
     this.container = shadow.querySelector('.ui-texto-editavel')!;
     this.botaoElement = shadow.querySelector('.ui-texto-editavel__botao')!;
@@ -115,11 +118,26 @@ export class UITextoEditavel extends FormAssociatedElement {
   }
 
   attributeChangedCallback(nome: string, _antigo: string | null, novo: string | null) {
-    if ((nome === 'valor' || nome === 'value') && novo !== null) {
+    if (nome === 'valor' || nome === 'value') {
       if (this._modo === 'leitura') {
-        this._valorInterno = novo;
+        this._valorInterno = novo ?? '';
       }
     }
+    this.syncState();
+  }
+
+  public override formDisabledCallback(disabled: boolean): void {
+    this._formDisabled = disabled && !this.hasAttribute('disabled') && !this.hasAttribute('desabilitado');
+    this.syncState();
+  }
+
+  public formResetCallback(): void {
+    if (this._modo === 'edicao') {
+      this._modo = 'leitura';
+      this.container.setAttribute('data-modo', 'leitura');
+    }
+    this._valorInterno = this.getAttribute('valor') ?? this.getAttribute('value') ?? '';
+    this._customErrorMessage = '';
     this.syncState();
   }
 
@@ -182,6 +200,11 @@ export class UITextoEditavel extends FormAssociatedElement {
    */
   public salvar(): boolean {
     if (this._modo !== 'edicao' || this._concluindo) return false;
+
+    if (this.disabled || this.readOnly) {
+      this.cancelar();
+      return false;
+    }
 
     this._concluindo = true;
     const novoValorBruto = this.inputElement.value;
@@ -280,6 +303,14 @@ export class UITextoEditavel extends FormAssociatedElement {
   // === Sincronização do DOM & Form-Associated ===
 
   protected override syncState(): void {
+    const isDesabilitado = this.disabled;
+    const isSomenteLeitura = this.readOnly;
+
+    if ((isDesabilitado || isSomenteLeitura) && this._modo === 'edicao') {
+      this.cancelar();
+      return;
+    }
+
     const valor = this._valorInterno;
     const placeholder = this.placeholder;
 
@@ -291,16 +322,40 @@ export class UITextoEditavel extends FormAssociatedElement {
       this.textoElement.classList.add('ui-texto-editavel__texto--placeholder');
     }
 
+    this.inputElement.placeholder = placeholder;
+
     // Variantes e classes CSS
     const variante = this.variante;
     const tamanho = this.tamanho;
 
     this.container.className = `ui-texto-editavel ui-texto-editavel--${variante} ui-texto-editavel--${tamanho}`;
 
-    // Estado desabilitado
-    const isDesabilitado = this.disabled;
+    // Estado desabilitado e somente leitura
     this.botaoElement.disabled = isDesabilitado;
     this.inputElement.disabled = isDesabilitado;
+
+    if (isSomenteLeitura) {
+      this.botaoElement.setAttribute('aria-readonly', 'true');
+    } else {
+      this.botaoElement.removeAttribute('aria-readonly');
+    }
+
+    if (this.obrigatorio) {
+      this.botaoElement.setAttribute('aria-required', 'true');
+      this.inputElement.setAttribute('aria-required', 'true');
+    } else {
+      this.botaoElement.removeAttribute('aria-required');
+      this.inputElement.removeAttribute('aria-required');
+    }
+
+    const ariaLabel = this.getAttribute('aria-label');
+    if (ariaLabel !== null) {
+      this.botaoElement.setAttribute('aria-label', ariaLabel);
+      this.inputElement.setAttribute('aria-label', ariaLabel);
+    } else {
+      this.botaoElement.removeAttribute('aria-label');
+      this.inputElement.removeAttribute('aria-label');
+    }
 
     // Atributos HTML do input
     const max = this.maxlength;
@@ -314,8 +369,27 @@ export class UITextoEditavel extends FormAssociatedElement {
   }
 
   public override atualizarValidade(): void {
-    if (this.internals && typeof this.internals.setFormValue === 'function') {
+    if (!this.internals) return;
+
+    if (typeof this.internals.setFormValue === 'function') {
       this.internals.setFormValue(this._valorInterno);
+    }
+
+    if (typeof this.internals.setValidity === 'function') {
+      const resultado = validarRestricoesCampoTexto({
+        val: this._valorInterno,
+        disabled: this.disabled,
+        required: this.obrigatorio,
+        maxlength: this.maxlength,
+        customError: this._customErrorMessage
+      });
+
+      const ancora = this._modo === 'edicao' ? this.inputElement : this.botaoElement;
+      if (resultado.valido) {
+        this.internals.setValidity({});
+      } else {
+        this.internals.setValidity(resultado.flags, resultado.mensagem, ancora);
+      }
     }
   }
 
@@ -326,7 +400,7 @@ export class UITextoEditavel extends FormAssociatedElement {
   }
 
   set valor(val: string) {
-    this._valorInterno = val ?? '';
+    this._valorInterno = val === null || val === undefined ? '' : String(val);
     this.setAttribute('valor', this._valorInterno);
     this.syncState();
   }
@@ -394,6 +468,7 @@ export class UITextoEditavel extends FormAssociatedElement {
       this.removeAttribute('readonly');
       this.removeAttribute('somente-leitura');
     }
+    this.syncState();
   }
 
   get obrigatorio(): boolean {
@@ -406,6 +481,7 @@ export class UITextoEditavel extends FormAssociatedElement {
       this.removeAttribute('obrigatorio');
       this.removeAttribute('required');
     }
+    this.syncState();
   }
 
   get aoPerderFoco(): ComportamentoAoPerderFoco {

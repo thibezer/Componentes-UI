@@ -103,4 +103,28 @@ describe('<ui-texto-editavel> (Regressão & Robustez Adversarial)', () => {
     expect(el.estaEditando()).toBe(false);
     expect(spySalvar).not.toHaveBeenCalled();
   });
+
+  it('deve limpar o valor interno ao remover o atributo valor no modo leitura', () => {
+    el.setAttribute('valor', 'Com valor');
+    expect(el.valor).toBe('Com valor');
+
+    el.removeAttribute('valor');
+    expect(el.valor).toBe('');
+  });
+
+  it('deve sair do modo de edição graciosamente se ficar disabled ou readonly durante a edição', () => {
+    el.valor = 'Em edição';
+    el.editar();
+    expect(el.estaEditando()).toBe(true);
+
+    el.disabled = true;
+    expect(el.estaEditando()).toBe(false);
+
+    el.disabled = false;
+    el.editar();
+    expect(el.estaEditando()).toBe(true);
+
+    el.readOnly = true;
+    expect(el.estaEditando()).toBe(false);
+  });
 });
