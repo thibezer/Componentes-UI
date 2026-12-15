@@ -49,7 +49,7 @@ export function ladoEDistancia(
     return ladoEDistanciaPlano(g, cursor, { fusoUtm: op.fusoUtm, espaco: op.espaco });
   }
   if (op.modo === 'elipsoide') {
-    return ladoEDistanciaElipsoide(g, cursor, { altitudeM: op.altitudeM });
+    return ladoEDistanciaElipsoide(g, cursor, { altitudeM: op.altitudeM, referenciasAltitude: op.referenciasAltitude });
   }
   const esp = op.espaco ?? ESPACO_GEOGRAFICO;
   return ladoEDistanciaComPlanoLocal(g, cursor, (pts) => esp.planoLocal(pts[0]), (a, b) => esp.distancia(a, b));

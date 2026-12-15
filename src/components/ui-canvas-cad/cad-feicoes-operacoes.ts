@@ -145,6 +145,7 @@ export class OperacoesFeicoes {
       ...(modoCalculo ? { modo: modoCalculo } : {}),
       fusoUtm: opcoes.fusoUtm ?? padrao.fusoUtm,
       altitudeM: opcoes.altitudeM ?? padrao.altitudeM,
+      referenciasAltitude: padrao.referenciasAltitude,
       espaco: padrao.espaco
     };
     const geometria = offsetParalelo(f.geometria, metros, lado, calc);

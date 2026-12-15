@@ -86,6 +86,7 @@ export class UICanvasCAD extends SafeHTMLElement {
   private _zonaProjecao?: number;
   private _modoOffset: ModoOffsetCalculo = 'elipsoide';
   private _altitudeOffset = 0;
+  private _referenciasAltitudeOffset: ReadonlyArray<readonly [number, number, number]> | null = null;
 
   constructor() {
     super();
@@ -140,7 +141,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       aoSnapMudar: (ligado) => { marcarSnap(this.shadow, ligado); },
       aoEdicao: (ativa) => { this.barraFerramentas.marcarEdicao(ativa); },
       atalhoValido: () => this.ponteiroSobre || this.matchesFocoInterno() || this.ehUnicoCanvas(),
-      opcoesOffset: () => ({ modo: this._modoOffset, fusoUtm: this._zonaProjecao, altitudeM: this._altitudeOffset }),
+      opcoesOffset: () => ({ modo: this._modoOffset, fusoUtm: this._zonaProjecao, altitudeM: this._altitudeOffset, referenciasAltitude: this._referenciasAltitudeOffset ?? undefined }),
       emitir: (evento, detalhe, cancelavel) => {
         const ev = new CustomEvent(evento, { detail: detalhe, bubbles: true, composed: true, cancelable: !!cancelavel });
         this.dispatchEvent(ev);
@@ -630,6 +631,16 @@ export class UICanvasCAD extends SafeHTMLElement {
     } else if (this.getAttribute('altitude-offset') !== str) {
       this.setAttribute('altitude-offset', str);
     }
+  }
+
+  /**
+   * Altitude elipsoidal de cada vértice de referência do offset (`[lat, lon, altitudeM]`). Vértices da feição que coincidem
+   * com uma referência entram no SGL com a altitude própria (Manual SIGEF 3.3); os demais usam a média das referências.
+   * `null` volta ao comportamento de altitude única (`altitudeOffset`).
+   */
+  public get referenciasAltitudeOffset(): ReadonlyArray<readonly [number, number, number]> | null { return this._referenciasAltitudeOffset; }
+  public set referenciasAltitudeOffset(val: ReadonlyArray<readonly [number, number, number]> | null) {
+    this._referenciasAltitudeOffset = Array.isArray(val) && val.length > 0 ? val : null;
   }
 
   public get canalConfiguracao(): string | null { return this.getAttribute('canal-configuracao'); }

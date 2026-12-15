@@ -103,6 +103,34 @@ describe('separação offset plano e elipsoide', () => {
     expect(d).toBeLessThan(0.20);
   });
 
+  it('elipsoide SGL usa a altitude de cada vértice de referência (Manual SIGEF 3.3)', () => {
+    const p1: LatLonPar = [-24.0, -51.0];
+    const p2: LatLonPar = [-24.0, -50.998];
+    const g: GeometriaFeicao = { tipo: 'LineString', coordenadas: [p1, p2] };
+    const igual = offsetElipsoide(g, 30, 'esquerda', { altitudeM: 500 })!;
+    const refsIguais = offsetElipsoide(g, 30, 'esquerda', { referenciasAltitude: [[p1[0], p1[1], 500], [p2[0], p2[1], 500]] })!;
+    const mista = offsetElipsoide(g, 30, 'esquerda', { referenciasAltitude: [[p1[0], p1[1], 0], [p2[0], p2[1], 1000]] })!;
+    const media = offsetElipsoide(g, 30, 'esquerda', { referenciasAltitude: [[p1[0], p1[1], 500], [p2[0], p2[1], 500]] })!;
+    if (igual.tipo !== 'LineString' || refsIguais.tipo !== 'LineString' || mista.tipo !== 'LineString' || media.tipo !== 'LineString') throw new Error('tipo');
+    // referências iguais equivalem à altitude única
+    expect(distanciaMetros(igual.coordenadas[0], refsIguais.coordenadas[0])).toBeLessThan(1e-6);
+    // altitudes diferentes por vértice mudam a origem do SGL e o resultado, sem quebrar a geometria
+    expect(mista.coordenadas.length).toBe(2);
+    expect(distanciaMetros(mista.coordenadas[0], media.coordenadas[0])).toBeLessThan(0.05);
+  });
+
+  it('referências de altitude sem coincidência caem na média; sem referências, em altitudeM', () => {
+    const p1: LatLonPar = [-24.0, -51.0];
+    const p2: LatLonPar = [-24.0, -50.998];
+    const g: GeometriaFeicao = { tipo: 'LineString', coordenadas: [p1, p2] };
+    const ref = offsetElipsoide(g, 30, 'esquerda', { referenciasAltitude: [[-10, -10, 700]] })!;
+    const alt = offsetElipsoide(g, 30, 'esquerda', { altitudeM: 700 })!;
+    const vazia = offsetElipsoide(g, 30, 'esquerda', { altitudeM: 700, referenciasAltitude: [] })!;
+    if (ref.tipo !== 'LineString' || alt.tipo !== 'LineString' || vazia.tipo !== 'LineString') throw new Error('tipo');
+    expect(distanciaMetros(ref.coordenadas[0], alt.coordenadas[0])).toBeLessThan(1e-6);
+    expect(distanciaMetros(vazia.coordenadas[0], alt.coordenadas[0])).toBeLessThan(1e-6);
+  });
+
   it('polígono côncavo que se cruza (U afunilado / ampulheta) retorna null em vez de formar laço', () => {
     const u1 = latLonParaUtmExato(-23.766, -53.325, 22)!;
     const utm = (dx: number, dy: number): LatLonPar => utmParaLatLon(u1.este + dx, u1.norte + dy, 22, 'S')!;

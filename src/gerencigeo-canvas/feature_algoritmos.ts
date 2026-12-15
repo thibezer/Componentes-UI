@@ -350,6 +350,8 @@ export interface OpcoesCalculoOffset {
   fusoUtm?: number;
   /** Altitude elipsoidal média (m) quando `modo === 'elipsoide'`. */
   altitudeM?: number;
+  /** Altitude de cada vértice de referência (`[lat, lon, altitudeM]`) para o SGL (Manual SIGEF 3.3); ver `OpcoesOffsetElipsoide`. */
+  referenciasAltitude?: ReadonlyArray<readonly [number, number, number]>;
   /** Espaço explícito (ex.: `ESPACO_PLANO` da prancha). */
   espaco?: Espaco;
 }
@@ -377,7 +379,7 @@ export function offsetParalelo(
     return offsetPlano(g, distancia, lado, { fusoUtm: op.fusoUtm, espaco: op.espaco });
   }
   if (op.modo === 'elipsoide') {
-    return offsetElipsoide(g, distancia, lado, { altitudeM: op.altitudeM });
+    return offsetElipsoide(g, distancia, lado, { altitudeM: op.altitudeM, referenciasAltitude: op.referenciasAltitude });
   }
   const esp = op.espaco ?? ESPACO_GEOGRAFICO;
   return offsetComPlanoLocal(g, distancia, lado, (pts) => esp.planoLocal(pts[0]));

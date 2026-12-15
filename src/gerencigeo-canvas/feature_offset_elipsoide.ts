@@ -11,9 +11,33 @@ import type { PlanoLocal, XY } from './espaco/espaco_tipos';
  * Sem DOM e sem Leaflet (roda em Node, SSR e Web Worker).
  */
 
+/** Altitude elipsoidal de um vértice de referência: `[lat, lon, altitudeM]`. */
+export type ReferenciaAltitude = readonly [number, number, number];
+
 export interface OpcoesOffsetElipsoide {
   /** Altitude elipsoidal média de referência (em metros, padrão `0`). */
   altitudeM?: number;
+  /**
+   * Altitude de cada vértice de referência (`[lat, lon, altitudeM]`). Quando o vértice da geometria coincide com uma
+   * referência (tolerância ~1 mm), o SGL usa a altitude dele (Manual SIGEF 3.3 e 3.8.1); sem coincidência, usa a média
+   * das referências; sem referências, `altitudeM`.
+   */
+  referenciasAltitude?: readonly ReferenciaAltitude[];
+}
+
+const TOL_COINCIDENCIA_GRAUS = 1e-8;
+
+/** Resolve a altitude de um ponto a partir das referências (vértice coincidente, senão média, senão `padrao`). */
+function criarResolvedorAltitude(refs: readonly ReferenciaAltitude[] | undefined, padrao: number): (p: Par) => number {
+  const validas = (refs ?? []).filter((r) => r.length >= 3 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && Number.isFinite(r[2]));
+  if (validas.length === 0) return () => padrao;
+  const media = validas.reduce((s, r) => s + r[2], 0) / validas.length;
+  return (p: Par): number => {
+    for (const r of validas) {
+      if (Math.abs(r[0] - p[0]) <= TOL_COINCIDENCIA_GRAUS && Math.abs(r[1] - p[1]) <= TOL_COINCIDENCIA_GRAUS) return r[2];
+    }
+    return media;
+  };
 }
 
 const GRS80_A = 6378137.0;
@@ -63,14 +87,19 @@ export function ecefParaGeodesico(x: number, y: number, z: number): [number, num
  * Cria o plano topográfico local SGL (eixo X = leste, eixo Y = norte geodésico) com origem na média das
  * coordenadas geocêntricas dos pontos de referência, segundo a formulação oficial do INCRA/SIGEF.
  */
-export function criarPlanoSgl(pontos: readonly LatLonPar[], altitudeM = 0): PlanoLocal {
+export function criarPlanoSgl(
+  pontos: readonly LatLonPar[],
+  altitudeM = 0,
+  referenciasAltitude?: readonly ReferenciaAltitude[]
+): PlanoLocal {
   const validos = pontos.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
   const lista = validos.length > 0 ? validos : [[0, 0] as LatLonPar];
-  const alt = Number.isFinite(altitudeM) ? altitudeM : 0;
+  const padrao = Number.isFinite(altitudeM) ? altitudeM : 0;
+  const altDe = criarResolvedorAltitude(referenciasAltitude, padrao);
 
   let sx = 0, sy = 0, sz = 0;
   for (const p of lista) {
-    const [x, y, z] = geodesicoParaEcef(p[0], p[1], alt);
+    const [x, y, z] = geodesicoParaEcef(p[0], p[1], altDe(p));
     sx += x;
     sy += y;
     sz += z;
@@ -88,7 +117,7 @@ export function criarPlanoSgl(pontos: readonly LatLonPar[], altitudeM = 0): Plan
   return {
     paraXY: (p: Par): XY => {
       if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) return [NaN, NaN];
-      const [x, y, z] = geodesicoParaEcef(p[0], p[1], alt);
+      const [x, y, z] = geodesicoParaEcef(p[0], p[1], altDe(p));
       const dx = x - x0, dy = y - y0, dz = z - z0;
       const e = -sl * dx + cl * dy;
       const n = -sp * cl * dx - sp * sl * dy + cp * dz;
@@ -118,7 +147,7 @@ export function offsetElipsoide(
   opcoes: OpcoesOffsetElipsoide = {}
 ): GeometriaFeicao | null {
   const alt = opcoes.altitudeM ?? 0;
-  return offsetComPlanoLocal(g, distancia, lado, (pts) => criarPlanoSgl(pts, alt));
+  return offsetComPlanoLocal(g, distancia, lado, (pts) => criarPlanoSgl(pts, alt, opcoes.referenciasAltitude));
 }
 
 /** Lado e distância perpendicular do cursor em metros reais no **ELIPSOIDE GRS80 (SGL)**. */
@@ -128,5 +157,5 @@ export function ladoEDistanciaElipsoide(
   opcoes: OpcoesOffsetElipsoide = {}
 ): { lado: LadoOffset; distancia: number } | null {
   const alt = opcoes.altitudeM ?? 0;
-  return ladoEDistanciaComPlanoLocal(g, cursor, (pts) => criarPlanoSgl(pts, alt), distanciaMetros);
+  return ladoEDistanciaComPlanoLocal(g, cursor, (pts) => criarPlanoSgl(pts, alt, opcoes.referenciasAltitude), distanciaMetros);
 }

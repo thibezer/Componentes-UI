@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.67.0 — 2026-12-15
+
+> No app: `npm install @thibezer/ui-components-kit@2.67.0` (ou `npm run update:kit`).
+
+### Offset elipsoide (SGL) com altitude por vértice de referência (minor)
+
+- **`<ui-canvas-cad>`:** nova propriedade `referenciasAltitudeOffset` (lista de `[lat, lon, altitudeM]` dos vértices de referência). No modo `'elipsoide'`, o SGL passa a usar a altitude de cada vértice da feição que coincide com uma referência (tolerância ~1 mm), como pede o Manual Técnico do INCRA/SIGEF (itens 3.3 e 3.8.1); vértices sem coincidência usam a média das referências e, sem referências, `altitudeOffset`. Vale na prévia interativa e em `offsetFeicao`.
+- **Núcleo puro:** `OpcoesCalculoOffset` e `OpcoesOffsetElipsoide` ganham `referenciasAltitude`; `criarPlanoSgl(pontos, altitudeM, referenciasAltitude?)` aceita o terceiro argumento opcional (retrocompatível).
+
 ## 2.66.0 — 2026-12-15
 
 > No app: `npm install @thibezer/ui-components-kit@2.66.0` (ou `npm run update:kit`).
