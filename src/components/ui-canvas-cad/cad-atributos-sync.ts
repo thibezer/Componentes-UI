@@ -48,6 +48,15 @@ export function sincronizarAtributoCAD(
     }
   } else if (name === 'canal-configuracao') {
     ctx.broadcastConfig.conectar(newVal);
+  } else if (name === 'modo-offset') {
+    if (newVal === 'elipsoide' || newVal === 'plano') {
+      ctx.host.modoOffset = newVal;
+    } else if (newVal === null) {
+      ctx.host.modoOffset = 'elipsoide';
+    }
+  } else if (name === 'altitude-offset') {
+    const alt = parseFloat(newVal);
+    ctx.host.altitudeOffset = Number.isFinite(alt) ? alt : 0;
   } else if (name === 'crosshair') {
     const isCrosshair = newVal !== null && newVal !== 'false';
     if (ctx.mapContainer) ctx.mapContainer.style.cursor = isCrosshair ? 'crosshair' : '';

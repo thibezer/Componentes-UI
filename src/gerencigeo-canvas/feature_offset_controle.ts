@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import { focoEmCampoDeTexto, focoEmControleAcionavel } from '../core/alvo-digitavel';
 import type { Feicao, GeometriaFeicao, LatLonPar } from './feature_types';
-import type { LadoOffset } from './feature_algoritmos';
+import type { LadoOffset, ModoOffsetCalculo, OpcoesCalculoOffset } from './feature_algoritmos';
 import { aceitaOffset, ladoEDistancia, previaOffset, type PreviaOffset } from './feature_offset';
 import { offsetParalelo } from './feature_algoritmos';
 import { formatarExtensao } from './feature_metricas';
@@ -52,6 +52,11 @@ export interface DependenciasOffset {
    * (`null` = o padrão); `'nenhum'` = sem rótulo (o app lê `estado.rotulo` e desenha o seu).
    */
   rotulo?: OpcaoVisual<InfoRotuloOffset>;
+  /**
+   * Opções dinâmicas de cálculo geodésico/plano (`'elipsoide'` | `'plano'`, fuso UTM, altitude média).
+   * Sem isto, usa `'elipsoide'` (SGL GRS80 oficial SIGEF).
+   */
+  opcoesCalculo?: () => OpcoesCalculoOffset;
 }
 
 /** Dados do rótulo do offset em andamento. */
@@ -68,6 +73,8 @@ export interface InfoRotuloOffset {
 export interface EstadoOffset {
   ativo: boolean;
   modo: ModoOffset;
+  /** Modo matemático em uso: `'elipsoide'` (SGL GRS80) ou `'plano'` (UTM / 2D). */
+  modoCalculo: ModoOffsetCalculo;
   distanciaM: number;
   apagarOrigem: boolean;
   multiplo: boolean;
@@ -80,7 +87,7 @@ export interface EstadoOffset {
 }
 
 const ESTADO_OFFSET_INATIVO: EstadoOffset = Object.freeze({
-  ativo: false, modo: 'distancia', distanciaM: DISTANCIA_PADRAO_M, apagarOrigem: false, multiplo: false, temObjeto: false, dica: '', rotulo: null
+  ativo: false, modo: 'distancia', modoCalculo: 'elipsoide', distanciaM: DISTANCIA_PADRAO_M, apagarOrigem: false, multiplo: false, temObjeto: false, dica: '', rotulo: null
 });
 
 export class ControleOffset {
@@ -89,6 +96,7 @@ export class ControleOffset {
   private escolhida: Feicao | null = null;
   private distancia = DISTANCIA_PADRAO_M;
   private modo: ModoOffset = 'distancia';
+  private modoCalculoOverride: ModoOffsetCalculo | null = null;
   private apagarOrigem = false;
   private multiplo = false;
   private ultimoCursor: LatLonPar | null = null;
@@ -120,6 +128,22 @@ export class ControleOffset {
 
   public get modoAtual(): ModoOffset {
     return this.modo;
+  }
+
+  public get modoCalculoAtual(): ModoOffsetCalculo {
+    return this.opcoesCalculoEfetivas().modo ?? 'elipsoide';
+  }
+
+  public definirModoCalculo(modo: ModoOffsetCalculo | null): void {
+    if (modo !== null && modo !== 'elipsoide' && modo !== 'plano') return;
+    this.modoCalculoOverride = modo;
+    this.atualizarHud();
+    this.redesenhar(this.ultimoCursor ?? undefined);
+  }
+
+  private opcoesCalculoEfetivas(): OpcoesCalculoOffset {
+    const base = this.dep.opcoesCalculo?.() ?? {};
+    return this.modoCalculoOverride ? { ...base, modo: this.modoCalculoOverride } : base;
   }
 
   public get distanciaAtual(): number {
@@ -264,7 +288,7 @@ export class ControleOffset {
     }
     const prev = this.previa(coord);
     if (!prev) {
-      const temLado = !!ladoEDistancia(this.escolhida.geometria, coord);
+      const temLado = !!ladoEDistancia(this.escolhida.geometria, coord, this.opcoesCalculoEfetivas());
       this.avisar(temLado
         ? 'Distância maior que o objeto: reduza a distância ou clique do lado de fora.'
         : this.modo === 'distancia' ? 'Clique de um dos lados do objeto.' : 'Clique fora do objeto, no ponto por onde o offset passa.');
@@ -360,17 +384,18 @@ export class ControleOffset {
 
   private previa(coord: LatLonPar): PreviaOffset | null {
     if (!this.escolhida) return null;
-    return previaOffset(this.escolhida.geometria, coord, this.modo === 'distancia' ? this.distancia : null);
+    return previaOffset(this.escolhida.geometria, coord, this.modo === 'distancia' ? this.distancia : null, this.opcoesCalculoEfetivas());
   }
 
   /** Prévia sem cursor útil: modo Distância, lado direito, na distância digitada. */
   private previaPadrao(): PreviaOffset | null {
     if (!this.escolhida || this.modo !== 'distancia') return null;
-    const geometria = offsetParalelo(this.escolhida.geometria, this.distancia, 'direita');
+    const geometria = offsetParalelo(this.escolhida.geometria, this.distancia, 'direita', this.opcoesCalculoEfetivas());
     return geometria ? { geometria, lado: 'direita', distancia: this.distancia } : null;
   }
 
   private pontoDoRotulo(g: GeometriaFeicao): LatLonPar {
+    if (g.tipo === 'Circle') return g.centro;
     const pts = g.tipo === 'LineString' ? g.coordenadas : g.tipo === 'Polygon' ? g.aneis[0] : [];
     return pts[Math.floor(pts.length / 2)] ?? [0, 0];
   }
@@ -431,6 +456,7 @@ export class ControleOffset {
     if (curva) return curva;
     if (g.tipo === 'Polygon') return L.polygon(g.aneis, estilo);
     if (g.tipo === 'LineString') return L.polyline(g.coordenadas, estilo);
+    if (g.tipo === 'Circle') return L.circle(g.centro, { ...estilo, radius: g.raioMetros });
     const c = g.tipo === 'Point' ? g.coordenada : (g as { coordenada: LatLonPar }).coordenada;
     return L.circleMarker(c, { ...estilo, radius: 5 });
   }
@@ -464,6 +490,7 @@ export class ControleOffset {
     return {
       ativo: true,
       modo: this.modo,
+      modoCalculo: this.modoCalculoAtual,
       distanciaM: this.distancia,
       apagarOrigem: this.apagarOrigem,
       multiplo: this.multiplo,

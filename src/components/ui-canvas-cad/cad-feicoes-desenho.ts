@@ -14,7 +14,7 @@ import type { OpcaoHud } from '../../gerencigeo-canvas/feature_hud';
 import type { OpcaoVisual } from '../../gerencigeo-canvas/feature_visuais';
 import type { InfoRotuloOffset } from '../../gerencigeo-canvas/feature_offset_controle';
 import { aceitaOffset } from '../../gerencigeo-canvas/feature_offset';
-import type { LadoOffset } from '../../gerencigeo-canvas/feature_algoritmos';
+import type { LadoOffset, ModoOffsetCalculo, OpcoesCalculoOffset } from '../../gerencigeo-canvas/feature_algoritmos';
 import { ehFerramenta, type Ferramenta } from '../../gerencigeo-canvas/feature_desenho';
 import { feicaoNoPonto } from '../../gerencigeo-canvas/feature_amostra';
 import type { buscarSnap } from '../../gerencigeo-canvas/feature_snap';
@@ -45,7 +45,15 @@ export interface PortasDesenho {
   /** A feição pode ser deslocada pelo offset (feição e camada desbloqueadas)? */
   podeDeslocar: (f: Feicao) => boolean;
   /** Cria o offset da feição (ver `OperacoesFeicoes.offsetFeicao`). */
-  offsetFeicao: (camadaId: string, id: string, metros: number, lado: LadoOffset, opcoes: { apagarOrigem?: boolean }) => Feicao | null;
+  offsetFeicao: (
+    camadaId: string,
+    id: string,
+    metros: number,
+    lado: LadoOffset,
+    opcoes: { apagarOrigem?: boolean; modoCalculo?: ModoOffsetCalculo; fusoUtm?: number; altitudeM?: number }
+  ) => Feicao | null;
+  /** Opções de cálculo do offset (`'elipsoide'` | `'plano'`, fuso UTM, altitude), vindas do consumidor. */
+  opcoesOffset?: () => OpcoesCalculoOffset;
   /** Feição selecionada que o offset usa como objeto inicial (exatamente uma), ou `null`. */
   selecaoUnica: () => Feicao | null;
   /** Barras de desenho e offset escolhidas pelo consumidor (`'padrao'` se não definiu). */
@@ -183,9 +191,13 @@ export class FerramentasDesenho {
       this.offset = new ControleOffset({
         map,
         escolher: (coord) => this.escolherParaOffset(coord),
-        criar: (origem, lado, metros, apagar) => this.p.offsetFeicao(origem.camadaId, origem.id, metros, lado, { apagarOrigem: apagar }),
+        criar: (origem, lado, metros, apagar) => this.p.offsetFeicao(origem.camadaId, origem.id, metros, lado, {
+          apagarOrigem: apagar,
+          modoCalculo: this.offset?.modoCalculoAtual
+        }),
         get hud() { return portas.hudsDesenho?.().offset; },
         get rotulo() { return portas.rotuloOffset?.(); },
+        opcoesCalculo: () => portas.opcoesOffset?.() ?? {},
         aoEstado: (estado) => this.p.emitir('cad-offset-estado', estado),
         aoAviso: (texto) => this.p.emitir('cad-offset-aviso', { texto }),
         aoDesativar: () => {

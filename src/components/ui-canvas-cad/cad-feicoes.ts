@@ -37,6 +37,7 @@ import type { EditorVertices } from '../../gerencigeo-canvas/feature_editor_vert
 import type { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
 import type { Ferramenta } from '../../gerencigeo-canvas/feature_desenho';
 import type { CampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
+import type { ModoOffsetCalculo, OpcoesCalculoOffset } from '../../gerencigeo-canvas/feature_algoritmos';
 import type { EstiloFeicao, LatLonPar } from '../../gerencigeo-canvas/feature_types';
 import { aplicarMargensHud, type MargensHud } from '../../gerencigeo-canvas/feature_hud';
 import type { HudsCad, VisuaisCad } from './cad-feicoes-tipos';
@@ -89,6 +90,8 @@ interface Contexto {
    * sobre ele ou o foco dentro dele; sem esta função, valem sempre (a edição e as ferramentas em andamento também sempre valem).
    */
   atalhoValido?: () => boolean;
+  /** Opções padrão de cálculo de offset (`'elipsoide'` | `'plano'`, fuso UTM, altitude), vindas do consumidor. */
+  opcoesOffset?: () => OpcoesCalculoOffset;
 }
 
 
@@ -118,6 +121,7 @@ export class GerenciadorFeicoes {
   private visuais: VisuaisCad = {};
   /** Aceita a coordenada (0, 0) exata nas feições de entrada (atributo `aceitar-origem`). */
   public aceitarOrigem = false;
+  private opcoesOffsetLocal: OpcoesCalculoOffset = {};
   private opcoesPopup: Required<OpcoesPopup> = { copiarParaAreaDeTransferencia: true };
 
   constructor(private contexto: Contexto) {
@@ -213,6 +217,7 @@ export class GerenciadorFeicoes {
       candidatasEm: (c, t) => this.candidatasEm(c, t),
       podeDeslocar: (f) => !this.operacoes.bloqueada(f),
       offsetFeicao: (c, i, m, l, o) => this.offsetFeicao(c, i, m, l, o),
+      opcoesOffset: () => this.obterOpcoesOffset(),
       selecaoUnica: () => {
         const s = this.selecao.obter();
         return s.length === 1 ? s[0] : null;
@@ -240,7 +245,8 @@ export class GerenciadorFeicoes {
       selecionadas: () => this.selecao.obter(),
       estaSelecionada: (r) => this.selecao.contem(r),
       divisaoAtiva: () => this.ferramentas.ferramentaAtiva === 'dividir',
-      encerrarDesenho: () => this.ferramentas.desativarFerramenta()
+      encerrarDesenho: () => this.ferramentas.desativarFerramenta(),
+      opcoesOffsetPadrao: () => this.obterOpcoesOffset()
     });
     this.alcaEscala = new AlcaEscala({
       obterMapa: () => this.contexto.obterMapa(),
@@ -882,8 +888,31 @@ export class GerenciadorFeicoes {
     return this.operacoes.gerarBuffer(camadaId, id, metros, opcoes);
   }
 
+  /** Configura o cálculo de offset do gerenciador (`modo`, `fusoUtm`, `altitudeM`, `espaco`). */
+  public definirOpcoesOffset(opcoes: OpcoesCalculoOffset): void {
+    this.opcoesOffsetLocal = { ...this.opcoesOffsetLocal, ...opcoes };
+  }
+
+  /** Opções efetivas de cálculo de offset (combina as do componente com eventuais overrides locais). */
+  public obterOpcoesOffset(): OpcoesCalculoOffset {
+    return { ...(this.contexto.opcoesOffset?.() ?? {}), ...this.opcoesOffsetLocal };
+  }
+
   /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado. */
-  public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes: { camadaDestino?: string; id?: string; apagarOrigem?: boolean } = {}): Feicao | null {
+  public offsetFeicao(
+    camadaId: string,
+    id: string,
+    metros: number,
+    lado: 'esquerda' | 'direita',
+    opcoes: {
+      camadaDestino?: string;
+      id?: string;
+      apagarOrigem?: boolean;
+      modoCalculo?: ModoOffsetCalculo;
+      fusoUtm?: number;
+      altitudeM?: number;
+    } = {}
+  ): Feicao | null {
     return this.operacoes.offsetFeicao(camadaId, id, metros, lado, opcoes);
   }
 

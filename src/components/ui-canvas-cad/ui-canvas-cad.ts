@@ -32,6 +32,7 @@ import { GerenciadorFeicoes, OpcoesCamadaFeicoes, OpcoesLote, LoteFeicoes, Resul
 import type { HudsCad, VisuaisCad } from './cad-feicoes-tipos';
 import { BarraFerramentas, interpretarFerramentas, barraPedeEdicao } from './cad-ferramentas-barra';
 import type { EstiloFeicao, Feicao } from '../../gerencigeo-canvas/feature_types';
+import type { ModoOffsetCalculo } from '../../gerencigeo-canvas/feature_algoritmos';
 import type { CampoEntrada, IdCampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
 import type { TipoSnap, TiposSnapAtivos } from '../../gerencigeo-canvas/feature_snap';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
@@ -54,7 +55,7 @@ import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type 
  */
 export class UICanvasCAD extends SafeHTMLElement {
   static get observedAttributes() {
-    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef',
+    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'modo-offset', 'altitude-offset', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef',
       // linha padrão (`cad-linha-padrao.ts`); literais para o manifesto e os tipos React/Vue enxergarem
       'linha-cor', 'linha-espessura', 'linha-tipo', 'linha-escala', 'linha-tracejado', 'linha-deslocamento', 'linha-opacidade', 'linha-terminacao', 'linha-juncao',
       ...ATRIBUTOS_DEGRADE];
@@ -83,6 +84,8 @@ export class UICanvasCAD extends SafeHTMLElement {
   private _chaveGrupo?: string;
   /** Fuso declarado (`zona-projecao`/`fuso`/propriedade); `undefined` = o HUD usa o fuso natural do cursor. */
   private _zonaProjecao?: number;
+  private _modoOffset: ModoOffsetCalculo = 'elipsoide';
+  private _altitudeOffset = 0;
 
   constructor() {
     super();
@@ -137,6 +140,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       aoSnapMudar: (ligado) => { marcarSnap(this.shadow, ligado); },
       aoEdicao: (ativa) => { this.barraFerramentas.marcarEdicao(ativa); },
       atalhoValido: () => this.ponteiroSobre || this.matchesFocoInterno() || this.ehUnicoCanvas(),
+      opcoesOffset: () => ({ modo: this._modoOffset, fusoUtm: this._zonaProjecao, altitudeM: this._altitudeOffset }),
       emitir: (evento, detalhe, cancelavel) => {
         const ev = new CustomEvent(evento, { detail: detalhe, bubbles: true, composed: true, cancelable: !!cancelavel });
         this.dispatchEvent(ev);
@@ -174,6 +178,10 @@ export class UICanvasCAD extends SafeHTMLElement {
       this.controller.zonaProjecao = parsed;
       this.controller.context.zonaProjecao = parsed;
     }
+    const modoAttr = this.getAttribute('modo-offset');
+    if (modoAttr === 'elipsoide' || modoAttr === 'plano') this._modoOffset = modoAttr;
+    const altAttr = parseFloat(this.getAttribute('altitude-offset') ?? '');
+    if (Number.isFinite(altAttr)) this._altitudeOffset = altAttr;
     this.controller.core.definirModoPopups(this.popups);
     this.aplicarPopupSigef();
     this.controladorTamanho.observe();
@@ -599,6 +607,31 @@ export class UICanvasCAD extends SafeHTMLElement {
     }
   }
 
+  /**
+   * Modo matemático do offset paralelo no mapa:
+   * - `'elipsoide'` (padrão): Sistema Geodésico Local (SGL) no elipsoide GRS80 (padrão INCRA/SIGEF).
+   * - `'plano'`: projeção plana cartográfica UTM (SIRGAS 2000) no fuso `zonaProjecao` (ou natural).
+   */
+  public get modoOffset(): ModoOffsetCalculo { return this._modoOffset; }
+  public set modoOffset(val: ModoOffsetCalculo) {
+    if (val !== 'elipsoide' && val !== 'plano') return;
+    this._modoOffset = val;
+    if (this.getAttribute('modo-offset') !== val) this.setAttribute('modo-offset', val);
+  }
+
+  /** Altitude elipsoidal média de referência (m) usada no offset `'elipsoide'` (padrão `0`). */
+  public get altitudeOffset(): number { return this._altitudeOffset; }
+  public set altitudeOffset(val: number) {
+    const alt = Number.isFinite(val) ? val : 0;
+    this._altitudeOffset = alt;
+    const str = String(alt);
+    if (alt === 0) {
+      if (this.hasAttribute('altitude-offset')) this.removeAttribute('altitude-offset');
+    } else if (this.getAttribute('altitude-offset') !== str) {
+      this.setAttribute('altitude-offset', str);
+    }
+  }
+
   public get canalConfiguracao(): string | null { return this.getAttribute('canal-configuracao'); }
   public set canalConfiguracao(val: string | null) {
     if (val) this.setAttribute('canal-configuracao', val);
@@ -744,8 +777,23 @@ export class UICanvasCAD extends SafeHTMLElement {
   /** Desliga a tecla S do snap para quem já trata a tecla; o botão e `definirSnap` seguem funcionando. */
   public definirAtalhoSnap(ligado: boolean): void { this.feicoes.definirAtalhoSnap(ligado); }
   public gerarBuffer(camadaId: string, id: string, metros: number, opcoes?: { camadaDestino?: string; id?: string }): Feicao | null { return this.feicoes.gerarBuffer(camadaId, id, metros, opcoes); }
-  /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado; linha ou polígono sem furos. */
-  public offsetFeicao(camadaId: string, id: string, metros: number, lado: 'esquerda' | 'direita', opcoes?: { camadaDestino?: string; id?: string; apagarOrigem?: boolean }): Feicao | null { return this.feicoes.offsetFeicao(camadaId, id, metros, lado, opcoes); }
+  /** Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado; linha, polígono sem furos ou círculo. */
+  public offsetFeicao(
+    camadaId: string,
+    id: string,
+    metros: number,
+    lado: 'esquerda' | 'direita',
+    opcoes?: {
+      camadaDestino?: string;
+      id?: string;
+      apagarOrigem?: boolean;
+      modoCalculo?: ModoOffsetCalculo;
+      fusoUtm?: number;
+      altitudeM?: number;
+    }
+  ): Feicao | null {
+    return this.feicoes.offsetFeicao(camadaId, id, metros, lado, opcoes);
+  }
   public duplicarFeicao(camadaId: string, id: string, deslocamento?: { lesteM?: number; norteM?: number }, opcoes?: { id?: string }): Feicao | null { return this.feicoes.duplicarFeicao(camadaId, id, deslocamento, opcoes); }
   public juntarFeicoes(camadaId: string, ids: string[], opcoes?: { toleranciaM?: number; id?: string }): Feicao | null { return this.feicoes.juntarFeicoes(camadaId, ids, opcoes); }
   /**

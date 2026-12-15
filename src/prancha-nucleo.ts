@@ -11,4 +11,6 @@ export * from './gerencigeo-canvas/espaco';
 export * from './gerencigeo-canvas/prancha';
 export type { Par, GeometriaFeicao, NoCurva } from './gerencigeo-canvas/feature_types';
 /** Offset paralelo (CAD): algoritmo puro, útil fora do canvas (sem Leaflet). */
-export { offsetParalelo, type LadoOffset } from './gerencigeo-canvas/feature_algoritmos';
+export { offsetParalelo, type LadoOffset, type ModoOffsetCalculo, type OpcoesCalculoOffset } from './gerencigeo-canvas/feature_algoritmos';
+export { offsetPlano, offsetParaleloPlanoXY, type OpcoesOffsetPlano } from './gerencigeo-canvas/feature_offset_plano';
+export { offsetElipsoide, type OpcoesOffsetElipsoide } from './gerencigeo-canvas/feature_offset_elipsoide';

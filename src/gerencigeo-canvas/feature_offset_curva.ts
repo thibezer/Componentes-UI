@@ -1,7 +1,7 @@
 import type { NoCurva } from './feature_types';
 import { amostrarCurva } from './feature_curvas';
-import type { Espaco, XY } from './espaco/espaco_tipos';
-import type { LadoOffset } from './feature_algoritmos';
+import type { Espaco, PlanoLocal, XY } from './espaco/espaco_tipos';
+import type { LadoOffset } from './feature_offset_plano';
 
 /*
  * Offset de curvas de Bézier (parte pura, sem DOM). O resultado continua sendo uma curva de nós com alças, não uma
@@ -151,8 +151,9 @@ function criarNo(ponto: XY, entrada?: XY, saida?: XY): NoCurva {
   return no;
 }
 
-/** Offset (em XY, `d` > 0 = esquerda) de uma curva de nós; `null` se degenerou ou foi consumida pelo recuo. */
-function deslocarNosXY(nos: NoCurva[], fechada: boolean, d: number): NoCurva[] | null {
+/** Offset (em XY, `d` > 0 = esquerda) de uma curva de nós já no plano local; `null` se degenerou ou foi consumida pelo recuo. */
+export function deslocarCurvaXY(nos: NoCurva[], fechada: boolean, d: number): NoCurva[] | null {
+  if (!Number.isFinite(d) || d === 0 || nos.length < (fechada ? 3 : 2)) return null;
   const n = nos.length;
   const nSeg = fechada ? n : n - 1;
   const segs: Cubica[] = [];
@@ -206,6 +207,16 @@ function deslocarNosXY(nos: NoCurva[], fechada: boolean, d: number): NoCurva[] |
         const s = cruz(sub(qb, qa), tb) / den;
         const m: XY = somar(qa, esc(ta, s));
         if (finito(m) && dist(m, nos[k % n].ponto) <= Math.max(LIMITE_ESQUADRIA * Math.abs(d), EPS)) {
+          // Extensão externa das tangentes até o encontro `m` em quinas reais: mantém as alças das curvas
+          // intactas sem puxar a barriga da Bézier para dentro do canto (em nós suaves mantém 1 único nó).
+          const extA = (m[0] - qa[0]) * ta[0] + (m[1] - qa[1]) * ta[1];
+          const extB = (qb[0] - m[0]) * tb[0] + (qb[1] - m[1]) * tb[1];
+          if (canto && extA > EPS && extB > EPS) {
+            if (ea && dist(qa, m) > EPS) saida.push(criarNo(qa, ea));
+            saida.push(criarNo(m));
+            if (sb && dist(qb, m) > EPS) saida.push(criarNo(qb, undefined, sb));
+            return;
+          }
           const da = sub(m, qa), db = sub(m, qb);
           saida.push(marcar(criarNo(m, ea && somar(ea, da), sb && somar(sb, db))));
           return;
@@ -263,16 +274,17 @@ function horario(anel: XY[]): boolean {
 
 /**
  * Offset de uma curva de Bézier (nós com alças) a `distancia` (> 0, unidade do espaço) do `lado` do sentido do traçado.
+ * Aceita um `Espaco` ou um `PlanoLocal` já construído (ex.: SGL no elipsoide ou UTM no plano).
  * Fechada: `esquerda` = para dentro, `direita` = para fora, em qualquer sentido do anel. Devolve nós novos (com alças),
  * ou `null` se a entrada é inválida ou o recuo consome a curva.
  */
-export function offsetCurva(nos: readonly NoCurva[], fechada: boolean, distancia: number, lado: LadoOffset, espaco: Espaco): NoCurva[] | null {
+export function offsetCurva(nos: readonly NoCurva[], fechada: boolean, distancia: number, lado: LadoOffset, espacoOuPlano: Espaco | PlanoLocal): NoCurva[] | null {
   if (!Number.isFinite(distancia) || !(distancia > 0)) return null;
   if (!Array.isArray(nos) || nos.length < (fechada ? 3 : 2)) return null;
   const ok = (p: unknown): p is XY => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
   if (nos.some((no) => !no || !ok(no.ponto) || (no.entrada !== undefined && !ok(no.entrada)) || (no.saida !== undefined && !ok(no.saida)))) return null;
 
-  const pl = espaco.planoLocal(nos[0].ponto);
+  const pl = 'planoLocal' in espacoOuPlano ? espacoOuPlano.planoLocal(nos[0].ponto) : espacoOuPlano;
   let xy: NoCurva[] = nos.map((no) => criarNo(pl.paraXY(no.ponto), no.entrada && pl.paraXY(no.entrada), no.saida && pl.paraXY(no.saida)));
   if (fechada && horario(amostrarCurva(xy, true, 8) as XY[])) {
     xy = [...xy].reverse().map((no) => {
@@ -282,7 +294,7 @@ export function offsetCurva(nos: readonly NoCurva[], fechada: boolean, distancia
       return novo;
     }); // anti-horário: esquerda = dentro
   }
-  const r = deslocarNosXY(xy, fechada, lado === 'esquerda' ? distancia : -distancia);
+  const r = deslocarCurvaXY(xy, fechada, lado === 'esquerda' ? distancia : -distancia);
   if (!r) return null;
   return r.map((no) => {
     const novo: NoCurva = { ponto: pl.deXY(no.ponto) };

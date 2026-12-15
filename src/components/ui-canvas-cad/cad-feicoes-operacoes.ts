@@ -8,7 +8,8 @@ import type { Feicao, GeometriaFeicao } from '../../gerencigeo-canvas/feature_ty
 import { criarLinha, ehMultilinha, type LatLonPar } from '../../gerencigeo-canvas/feature_types';
 import type { RefFeicao } from '../../gerencigeo-canvas/feature_selecao';
 import {
-  clonarFeicao, deslocarGeometria, dividirPoligonoComLinha, gerarBuffer as gerarBufferGeo, juntarLinhas, juntarPoligonos, offsetParalelo, type LadoOffset
+  clonarFeicao, deslocarGeometria, dividirPoligonoComLinha, gerarBuffer as gerarBufferGeo, juntarLinhas, juntarPoligonos, offsetParalelo,
+  type LadoOffset, type ModoOffsetCalculo, type OpcoesCalculoOffset
 } from '../../gerencigeo-canvas/feature_algoritmos';
 import { lerMarcasDeBloco, semMarcasDeBloco } from '../../gerencigeo-canvas/blocos/marcas';
 import {
@@ -33,6 +34,8 @@ export interface PortasOperacoes {
   /** `true` enquanto a ferramenta "dividir" está ativa. */
   divisaoAtiva: () => boolean;
   encerrarDesenho: () => void;
+  /** Opções padrão de cálculo de offset (`'elipsoide'` | `'plano'`, fuso UTM, altitude), vindas do canvas. */
+  opcoesOffsetPadrao?: () => OpcoesCalculoOffset;
 }
 
 export class OperacoesFeicoes {
@@ -120,17 +123,38 @@ export class OperacoesFeicoes {
    * Cria a feição paralela (offset de CAD) a `metros` do `lado` do sentido do traçado; linha ou polígono sem furos.
    * `apagarOrigem` remove a original (só depois de a nova existir). Feição ou camada bloqueada: recusa (`null`).
    */
-  public offsetFeicao(camadaId: string, id: string, metros: number, lado: LadoOffset, opcoes: { camadaDestino?: string; id?: string; apagarOrigem?: boolean } = {}): Feicao | null {
+  public offsetFeicao(
+    camadaId: string,
+    id: string,
+    metros: number,
+    lado: LadoOffset,
+    opcoes: {
+      camadaDestino?: string;
+      id?: string;
+      apagarOrigem?: boolean;
+      modoCalculo?: ModoOffsetCalculo;
+      fusoUtm?: number;
+      altitudeM?: number;
+    } = {}
+  ): Feicao | null {
     const f = this.p.buscar(camadaId, id);
     if (!f || this.bloqueada(f)) return null;
-    const geometria = offsetParalelo(f.geometria, metros, lado);
+    const padrao = this.p.opcoesOffsetPadrao?.() ?? {};
+    const modoCalculo = opcoes.modoCalculo ?? padrao.modo;
+    const calc: OpcoesCalculoOffset = {
+      ...(modoCalculo ? { modo: modoCalculo } : {}),
+      fusoUtm: opcoes.fusoUtm ?? padrao.fusoUtm,
+      altitudeM: opcoes.altitudeM ?? padrao.altitudeM,
+      espaco: padrao.espaco
+    };
+    const geometria = offsetParalelo(f.geometria, metros, lado, calc);
     if (!geometria) return null;
     const destino = opcoes.camadaDestino ?? camadaId;
     const criada = this.p.adicionarFeicao(destino, clonarFeicao(f, opcoes.id ?? this.p.idLivre(destino, `${id}-offset`), geometria));
     if (!criada) return null;
     this.p.emitir('cad-feicao-criada', { camadaId: destino, feicao: criada });
     if (opcoes.apagarOrigem) this.p.removerFeicao(camadaId, id);
-    this.p.emitir('cad-feicao-offset', { origem: f, criada, lado, metros, origemApagada: !!opcoes.apagarOrigem });
+    this.p.emitir('cad-feicao-offset', { origem: f, criada, lado, metros, origemApagada: !!opcoes.apagarOrigem, modoCalculo: modoCalculo ?? 'elipsoide' });
     return criada;
   }
 

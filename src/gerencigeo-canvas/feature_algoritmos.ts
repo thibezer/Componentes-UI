@@ -1,6 +1,9 @@
 import { criarLinha, ehMultilinha, partesDaLinha, type Feicao, type GeometriaFeicao, type LatLonPar } from './feature_types';
-import { amostrarCurva, moverNos, nosDaGeometria, temAlcas } from './feature_curvas';
-import { offsetCurva } from './feature_offset_curva';
+import { moverNos } from './feature_curvas';
+import {
+  offsetComPlanoLocal, offsetPlano, orientacaoHorariaXY, type LadoOffset, type ModoOffsetCalculo
+} from './feature_offset_plano';
+import { offsetElipsoide } from './feature_offset_elipsoide';
 import type { Espaco, PlanoLocal, XY } from './espaco/espaco_tipos';
 import { semMarcasDeBloco } from './blocos/marcas';
 import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
@@ -225,7 +228,7 @@ export function juntarPoligonos(a: LatLonPar[], b: LatLonPar[], toleranciaM = 0,
   let B = emXY(b, pl);
   if (aneisSeCruzam(A, B)) return null;
   // mesmo sentido nos dois anéis: com sentidos opostos as áreas com sinal se anulariam no anel costurado
-  if (orientacaoHoraria(A) !== orientacaoHoraria(B)) B = [...B].reverse();
+  if (orientacaoHorariaXY(A) !== orientacaoHorariaXY(B)) B = [...B].reverse();
 
   let melhor = { i: 0, j: 0, d: Infinity };
   for (let i = 0; i < A.length; i++) {
@@ -288,16 +291,6 @@ function deslocarCaminho(pts: XY[], dist: number, fechado: boolean): XY[] {
   return saida;
 }
 
-function orientacaoHoraria(anel: XY[]): boolean {
-  let s = 0;
-  for (let i = 0; i < anel.length; i++) {
-    const [x1, y1] = anel[i];
-    const [x2, y2] = anel[(i + 1) % anel.length];
-    s += (x2 - x1) * (y2 + y1);
-  }
-  return s > 0;
-}
-
 /**
  * Buffer de uma feição como polígono. Ponto/círculo: círculo de 64 lados. Linha: contorno com pontas
  * arredondadas. Polígono: offset do anel externo (distância negativa encolhe). Aproximação por
@@ -337,7 +330,7 @@ export function gerarBuffer(g: GeometriaFeicao, distanciaM: number, espaco: Espa
     const pl = espaco.planoLocal(anel[0]);
     let pts = emXY(anel, pl);
     // o offset "pela esquerda" é para fora em anel anti-horário; ajusta o sinal pelo sentido
-    const horario = orientacaoHoraria(pts);
+    const horario = orientacaoHorariaXY(pts);
     if (horario) pts = [...pts].reverse();
     const r = deslocarCaminho(pts, -distanciaM, true);
     if (r.length < 3 || (distanciaM < 0 && areaAbsXY(r) >= areaAbsXY(pts))) return null;
@@ -348,109 +341,46 @@ export function gerarBuffer(g: GeometriaFeicao, distanciaM: number, espaco: Espa
 
 // ---------- offset paralelo ----------
 
-export type LadoOffset = 'esquerda' | 'direita';
+export type { LadoOffset, ModoOffsetCalculo };
 
-/**
- * Caminho paralelo a `dist` (unidade do espaço) do lado `lado` do sentido do traçado, como o OFFSET do CAD.
- * Cada vértice é a interseção dos dois segmentos deslocados vizinhos; se eles são quase paralelos (< 1°) ou a
- * interseção foge a mais de max(2,5×dist, 1) do vértice original (canto agudo), usa o ponto médio das pontas.
- * Vértices consecutivos coincidentes (e o fecho repetido do anel) são descartados antes; devolve `null` se
- * sobrarem menos de 2 pontos (linha) ou 3 (anel) ou houver coordenada não finita.
- */
-function offsetParaleloXY(bruto: XY[], dist: number, lado: LadoOffset, fechado: boolean): XY[] | null {
-  if (bruto.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return null;
-  const pts = bruto.filter((p, i) => i === 0 || dXY(p, bruto[i - 1]) >= 1e-9);
-  if (fechado && pts.length > 1 && dXY(pts[0], pts[pts.length - 1]) < 1e-9) pts.pop();
-  const n = pts.length;
-  if (n < (fechado ? 3 : 2)) return null;
-  const sinal = lado === 'esquerda' ? 1 : -1;
-  const nSeg = fechado ? n : n - 1;
-  const segs: [XY, XY][] = [];
-  for (let i = 0; i < nSeg; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % n];
-    const len = dXY(a, b);
-    if (!Number.isFinite(len) || len < 1e-9) return null;
-    const ox = (-(b[1] - a[1]) / len) * dist * sinal;
-    const oy = ((b[0] - a[0]) / len) * dist * sinal;
-    segs.push([[a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy]]);
-  }
-
-  const canto = (s1: [XY, XY], s2: [XY, XY], orig: XY): XY => {
-    const media = (): XY => [(s1[1][0] + s2[0][0]) / 2, (s1[1][1] + s2[0][1]) / 2];
-    const l1 = dXY(s1[0], s1[1]);
-    const l2 = dXY(s2[0], s2[1]);
-    const dx1 = s1[1][0] - s1[0][0];
-    const dy1 = s1[1][1] - s1[0][1];
-    const dx2 = s2[1][0] - s2[0][0];
-    const dy2 = s2[1][1] - s2[0][1];
-    const den = dx1 * dy2 - dy1 * dx2;
-    if (Math.abs(den) < 1e-12 || Math.asin(Math.min(1, Math.abs(den) / (l1 * l2))) * (180 / Math.PI) < 1) return media();
-    const t = ((s2[0][0] - s1[0][0]) * dy2 - (s2[0][1] - s1[0][1]) * dx2) / den;
-    const p: XY = [s1[0][0] + t * dx1, s1[0][1] + t * dy1];
-    return dXY(p, orig) > Math.max(2.5 * Math.abs(dist), 1) ? media() : p;
-  };
-
-  const saida: XY[] = [];
-  if (fechado) {
-    for (let i = 0; i < n; i++) saida.push(canto(segs[(i - 1 + n) % n], segs[i], pts[i]));
-  } else {
-    saida.push(segs[0][0]);
-    for (let i = 1; i < n - 1; i++) saida.push(canto(segs[i - 1], segs[i], pts[i]));
-    saida.push(segs[nSeg - 1][1]);
-  }
-  if (fechado) {
-    // recuo que consome a feição: alguma aresta do anel novo inverte o sentido em relação à original
-    for (let i = 0; i < n; i++) {
-      const a = pts[i], b = pts[(i + 1) % n], c = saida[i], d = saida[(i + 1) % n];
-      if ((b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) <= 0) return null;
-    }
-  }
-  return saida;
+export interface OpcoesCalculoOffset {
+  /** `'elipsoide'` (SGL GRS80 oficial INCRA/SIGEF, padrão no mapa) ou `'plano'` (UTM no mapa ou 2D no `espaco`). */
+  modo?: ModoOffsetCalculo;
+  /** Fuso UTM (1 a 60) quando `modo === 'plano'` sobre coordenadas `[lat, lon]`. */
+  fusoUtm?: number;
+  /** Altitude elipsoidal média (m) quando `modo === 'elipsoide'`. */
+  altitudeM?: number;
+  /** Espaço explícito (ex.: `ESPACO_PLANO` da prancha). */
+  espaco?: Espaco;
 }
+
+const ehEspaco = (v: unknown): v is Espaco => !!v && typeof v === 'object' && typeof (v as Espaco).planoLocal === 'function';
 
 /**
  * Geometria paralela à feição (offset de CAD), `distancia` > 0 na unidade do espaço.
- * - Linha: paralela do `lado` do sentido do traçado (em coordenadas geográficas, indo a leste a esquerda é o norte).
- * - Polígono (sem furos): anel deslocado; independe do sentido do anel: `esquerda` = para dentro, `direita` = para fora.
- *   Devolve `null` se o recuo consome a feição (alguma aresta do anel novo inverte o sentido).
- * - Círculo: círculo concêntrico (`esquerda` = raio menor, `direita` = maior); `null` se o raio zera.
- * - Ponto, texto e multilinha: `null`.
- * Aproximação por interseção de cantos: boa para distâncias pequenas frente à feição.
+ * Aceita um `Espaco` (compatível com chamadas antigas, `ESPACO_PLANO` da prancha, etc.) ou `OpcoesCalculoOffset`
+ * para escolher explicitamente entre `'elipsoide'` (SGL GRS80 oficial SIGEF) e `'plano'` (UTM ou plano 2D).
  */
-export function offsetParalelo(g: GeometriaFeicao, distancia: number, lado: LadoOffset, espaco: Espaco = ESPACO_GEOGRAFICO): GeometriaFeicao | null {
-  if (!Number.isFinite(distancia) || distancia <= 0) return null;
-  if (g.tipo === 'Circle') {
-    // círculo concêntrico: `esquerda` = para dentro (raio menor), `direita` = para fora, como no polígono
-    const raio = g.raioMetros + (lado === 'esquerda' ? -distancia : distancia);
-    return Number.isFinite(raio) && Number.isFinite(g.raioMetros) && raio > 0 ? { ...g, raioMetros: raio } : null;
+export function offsetParalelo(
+  g: GeometriaFeicao,
+  distancia: number,
+  lado: LadoOffset,
+  opcoesOuEspaco: Espaco | OpcoesCalculoOffset = ESPACO_GEOGRAFICO
+): GeometriaFeicao | null {
+  if (ehEspaco(opcoesOuEspaco)) {
+    return opcoesOuEspaco.tipo === 'plano'
+      ? offsetPlano(g, distancia, lado, { espaco: opcoesOuEspaco })
+      : offsetComPlanoLocal(g, distancia, lado, (pts) => opcoesOuEspaco.planoLocal(pts[0]));
   }
-  const nos = nosDaGeometria(g);
-  if (nos && temAlcas(nos) && (g.tipo === 'LineString' || g.tipo === 'Polygon')) {
-    // curva de Bézier: o offset continua sendo curva (nós com alças), não uma polilinha
-    const fechada = g.tipo === 'Polygon';
-    const r = offsetCurva(nos, fechada, distancia, lado, espaco);
-    if (!r) return null;
-    const apoio = amostrarCurva(r, fechada);
-    return fechada ? { tipo: 'Polygon', aneis: [apoio], curva: r } : { tipo: 'LineString', coordenadas: apoio, curva: r };
+  const op = opcoesOuEspaco ?? {};
+  if (op.espaco?.tipo === 'plano' || op.modo === 'plano') {
+    return offsetPlano(g, distancia, lado, { fusoUtm: op.fusoUtm, espaco: op.espaco });
   }
-  if (g.tipo === 'LineString') {
-    if (ehMultilinha(g) || g.coordenadas.length < 2) return null;
-    const pl = espaco.planoLocal(g.coordenadas[0]);
-    const r = offsetParaleloXY(emXY(g.coordenadas, pl), distancia, lado, false);
-    return r ? { tipo: 'LineString', coordenadas: deXYTodos(r, pl) } : null;
+  if (op.modo === 'elipsoide') {
+    return offsetElipsoide(g, distancia, lado, { altitudeM: op.altitudeM });
   }
-  if (g.tipo === 'Polygon') {
-    const anel = g.aneis[0];
-    if (!anel || anel.length < 3 || g.aneis.length > 1) return null;
-    const pl = espaco.planoLocal(anel[0]);
-    let pts = emXY(anel, pl);
-    if (orientacaoHoraria(pts)) pts = [...pts].reverse(); // anti-horário: esquerda = dentro, em qualquer anel
-    const r = offsetParaleloXY(pts, distancia, lado, true);
-    if (!r) return null;
-    return { tipo: 'Polygon', aneis: [deXYTodos(r, pl)] };
-  }
-  return null;
+  const esp = op.espaco ?? ESPACO_GEOGRAFICO;
+  return offsetComPlanoLocal(g, distancia, lado, (pts) => esp.planoLocal(pts[0]));
 }
 
 // ---------- deslocamento ----------
