@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.66.0 — 2026-12-15
+
+> No app: `npm install @thibezer/ui-components-kit@2.66.0` (ou `npm run update:kit`).
+
+### Offset paralelo separado em modos Elipsoide (SGL SIGEF) e Plano (UTM / 2D) (minor)
+
+- **Separação arquitetural do offset:** novos módulos puros `feature_offset_plano.ts` (cartesiano 2D / projeção plana UTM SIRGAS 2000), `feature_offset_elipsoide.ts` (Sistema Geodésico Local — SGL 3D no elipsoide GRS80 centrado na média dos vértices, padrão oficial INCRA/SIGEF com suporte a altitude média) e `espaco/utm.ts` (conversão direta e inversa UTM sem arredondamento prematuro).
+- **Seleção pelo app consumidor no `<ui-canvas-cad>`:** novos atributos/propriedades `modo-offset` (`'elipsoide' | 'plano'`) e `altitude-offset`, refletidos tanto na prévia interativa (`ControleOffset` / `cad-offset-estado`) quanto em `offsetFeicao`.
+- **Correções geométricas:** corrigido o deslocamento externo em curvas mistas com canto vivo (preservando as alças de Bézier sem distorção) e adicionada detecção de auto-interseção para rejeitar polígonos côncavos que formariam laços cruzados.
+
 ## 2.65.0 — 2026-12-12
 
 > No app: `npm install @thibezer/ui-components-kit@2.65.0` (ou `npm run update:kit`).
