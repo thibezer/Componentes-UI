@@ -161,3 +161,32 @@ describe('rótulos: texto e estilo', () => {
     expect(estiloRotuloDe({ corRotulo: '#c00', corHaloRotulo: 'rgba(0,0,0,0.5)' }).corHalo).toBe('rgba(0,0,0,0.5)');
   });
 });
+
+describe('rótulos: desempenho (regressão)', () => {
+  const est = estiloRotuloDe(undefined);
+  const f = (...n: number[]) => new Float64Array(n);
+  const cfgD = { origemX: 0, origemY: 0, larguraPx: 800, alturaPx: 600, zoom: 15, medir: () => 40 };
+
+  it('feições fora do quadro não gastam o teto de rótulos tentados', () => {
+    const fora = Array.from({ length: 50 }, (_, i) => ({ id: `o${i}`, texto: 'Fora', tipo: 'ponto' as const, partes: [f(9000 + i, 9000)], raioPx: 3, estilo: est }));
+    const dentro = { id: 'd', texto: 'Dentro', tipo: 'ponto' as const, partes: [f(100, 100)], raioPx: 3, estilo: est };
+    const r = posicionarRotulos([...fora, dentro], { ...cfgD, limite: 1 });
+    expect(r.map((x) => x.entrada.id)).toEqual(['d']);
+  });
+
+  it('o medidor reaproveita larguras entre quadros', async () => {
+    const { criarMedidor } = await import('../src/gerencigeo-canvas/rotulos');
+    let chamadas = 0;
+    const ctx = { font: '', measureText: () => { chamadas++; return { width: 10 }; } } as never;
+    criarMedidor(ctx)('Cache unico xyz', est);
+    criarMedidor(ctx)('Cache unico xyz', est);
+    expect(chamadas).toBe(1);
+  });
+
+  it('colisão: retângulos girados continuam detectados sem alocar eixos', () => {
+    const i = new IndiceColisao();
+    i.reservar({ x: 50, y: 50, w: 60, h: 10, ang: Math.PI / 4 });
+    expect(i.ocupado({ x: 55, y: 55, w: 20, h: 10, ang: 0 })).toBe(true);
+    expect(i.ocupado({ x: 200, y: 200, w: 20, h: 10, ang: 0 })).toBe(false);
+  });
+});

@@ -19,13 +19,20 @@ export interface ContextoTexto {
   measureText(t: string): { width: number };
 }
 
-/** Mede o texto com a fonte do estilo (com cache por fonte+texto: o quadro repete muitos textos). */
+/**
+ * Larguras já medidas (fonte → texto → px). Vive entre quadros: o pan repete os mesmos textos e `measureText` é caro.
+ * Compartilhada porque a largura só depende de fonte e texto.
+ */
+const larguras = new Map<string, Map<string, number>>();
+let totalLarguras = 0;
+const LIMITE_LARGURAS = 20000;
+
+/** Mede o texto com a fonte do estilo (cache por fonte+texto, mantido entre quadros). */
 export function criarMedidor(ctx: ContextoTexto): (texto: string, estilo: EstiloRotulo) => number {
-  const cache = new Map<string, number>();
   return (texto, estilo) => {
     const fonte = fonteDoRotulo(estilo);
-    const chave = `${fonte}|${texto}`;
-    const guardada = cache.get(chave);
+    let porTexto = larguras.get(fonte);
+    const guardada = porTexto?.get(texto);
     if (guardada !== undefined) return guardada;
     ctx.font = fonte;
     let w = 0;
@@ -34,8 +41,17 @@ export function criarMedidor(ctx: ContextoTexto): (texto: string, estilo: Estilo
     } catch {
       w = texto.length * estilo.tamanhoPx * 0.55; // Regra #0: estimativa se o navegador falhar
     }
-    if (cache.size > 5000) cache.clear();
-    cache.set(chave, w);
+    if (totalLarguras >= LIMITE_LARGURAS) {
+      larguras.clear();
+      totalLarguras = 0;
+      porTexto = undefined;
+    }
+    if (!porTexto) {
+      porTexto = new Map();
+      larguras.set(fonte, porTexto);
+    }
+    porTexto.set(texto, w);
+    totalLarguras++;
     return w;
   };
 }

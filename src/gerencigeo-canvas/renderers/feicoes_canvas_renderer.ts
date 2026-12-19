@@ -201,7 +201,18 @@ interface CamadaRotulos {
 
 const camadasRotulos = new WeakMap<L.Map, CamadaRotulos>();
 
+/** Entrada de rótulo por item: o item é imutável por vista, então estilo e texto não são refeitos a cada pintura. */
+const entradasDeRotulo = new WeakMap<ItemDesenho, EntradaRotulo | null>();
+
 function entradaDoRotulo(it: ItemDesenho): EntradaRotulo | null {
+  const guardada = entradasDeRotulo.get(it);
+  if (guardada !== undefined) return guardada;
+  const nova = montarEntradaDoRotulo(it);
+  entradasDeRotulo.set(it, nova);
+  return nova;
+}
+
+function montarEntradaDoRotulo(it: ItemDesenho): EntradaRotulo | null {
   const g = it.feicao?.geometria;
   const texto = textoParaRotulo(it.texto);
   if (!g || !texto || it.geometriaEmPx.length === 0) return null;

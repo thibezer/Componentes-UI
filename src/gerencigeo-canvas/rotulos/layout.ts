@@ -38,15 +38,46 @@ function candidatas(e: EntradaRotulo, cfg: ConfigLayout, largura: number, altura
   return a ? [a] : [];
 }
 
+/**
+ * A geometria toca o quadro (com folga de `margem` px)? Varre os vértices sem alocar. Geometria sem vértice finito conta
+ * como fora. Ponto: o próprio ponto; linha e área: qualquer vértice dentro, ou a caixa dos vértices cruza o quadro.
+ */
+function tocaQuadro(e: EntradaRotulo, cfg: ConfigLayout, margem: number): boolean {
+  const x0 = cfg.origemX - margem;
+  const y0 = cfg.origemY - margem;
+  const x1 = cfg.origemX + cfg.larguraPx + margem;
+  const y1 = cfg.origemY + cfg.alturaPx + margem;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of e.partes) {
+    for (let i = 0; i + 1 < p.length; i += 2) {
+      const x = p[i];
+      const y = p[i + 1];
+      if (!finito(x) || !finito(y)) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (minX > maxX) return false;
+  return maxX >= x0 && minX <= x1 && maxY >= y0 && minY <= y1;
+}
+
 /** Posiciona os rótulos de um quadro. Nunca lança: entrada inválida é descartada. */
 export function posicionarRotulos(entradas: ReadonlyArray<EntradaRotulo>, cfg: ConfigLayout): RotuloPosicionado[] {
   const saida: RotuloPosicionado[] = [];
   if (!finito(cfg.larguraPx) || !finito(cfg.alturaPx) || !finito(cfg.origemX) || !finito(cfg.origemY)) return saida;
   const indice = new IndiceColisao();
+  // só entra no jogo o que toca o quadro: o que está fora não gasta índice nem o teto de rótulos tentados
+  const margem = 200;
+  const visiveis = entradas.filter((e) => tocaQuadro(e, cfg, margem));
   const limite = cfg.limite && cfg.limite > 0 ? cfg.limite : LIMITE_PADRAO;
 
   // os símbolos dos pontos também ocupam espaço: nenhum rótulo cobre o ponto de outra feição
-  for (const e of entradas) {
+  for (const e of visiveis) {
     if (e.tipo !== 'ponto') continue;
     const p = e.partes[0];
     if (!p || p.length < 2) continue;
@@ -54,7 +85,7 @@ export function posicionarRotulos(entradas: ReadonlyArray<EntradaRotulo>, cfg: C
     indice.reservar({ x: p[0] - cfg.origemX, y: p[1] - cfg.origemY, w: r, h: r, ang: 0 });
   }
 
-  const ordem = entradas
+  const ordem = visiveis
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => e.texto && cfg.zoom >= e.estilo.zoomMin)
     .sort((a, b) => b.e.estilo.prioridade - a.e.estilo.prioridade || a.i - b.i);

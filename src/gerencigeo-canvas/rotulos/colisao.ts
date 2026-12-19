@@ -37,18 +37,20 @@ function preparar(r: RetanguloOrientado): Preparado | null {
   return { cx: r.x, cy: r.y, hw, hh, c, s, minX: r.x - ex, minY: r.y - ey, maxX: r.x + ex, maxY: r.y + ey };
 }
 
-/** Os dois retângulos orientados se sobrepõem? (separação por eixos dos dois) */
+/** Projeção de a e b no eixo (ux, uy): separados se a distância entre os centros passa da soma dos raios. */
+function separadosNoEixo(a: Preparado, b: Preparado, dx: number, dy: number, ux: number, uy: number): boolean {
+  const ra = a.hw * Math.abs(a.c * ux + a.s * uy) + a.hh * Math.abs(-a.s * ux + a.c * uy);
+  const rb = b.hw * Math.abs(b.c * ux + b.s * uy) + b.hh * Math.abs(-b.s * ux + b.c * uy);
+  return Math.abs(dx * ux + dy * uy) >= ra + rb;
+}
+
+/** Os dois retângulos orientados se sobrepõem? (separação por eixos dos dois; sem alocar: roda por par de vizinhos) */
 function sobrepoem(a: Preparado, b: Preparado): boolean {
   if (a.maxX <= b.minX || b.maxX <= a.minX || a.maxY <= b.minY || b.maxY <= a.minY) return false;
   const dx = b.cx - a.cx;
   const dy = b.cy - a.cy;
-  const eixos: Array<[number, number]> = [[a.c, a.s], [-a.s, a.c], [b.c, b.s], [-b.s, b.c]];
-  for (const [ux, uy] of eixos) {
-    const ra = a.hw * Math.abs(a.c * ux + a.s * uy) + a.hh * Math.abs(-a.s * ux + a.c * uy);
-    const rb = b.hw * Math.abs(b.c * ux + b.s * uy) + b.hh * Math.abs(-b.s * ux + b.c * uy);
-    if (Math.abs(dx * ux + dy * uy) >= ra + rb) return false;
-  }
-  return true;
+  if (separadosNoEixo(a, b, dx, dy, a.c, a.s) || separadosNoEixo(a, b, dx, dy, -a.s, a.c)) return false;
+  return !(separadosNoEixo(a, b, dx, dy, b.c, b.s) || separadosNoEixo(a, b, dx, dy, -b.s, b.c));
 }
 
 export class IndiceColisao {
@@ -59,37 +61,38 @@ export class IndiceColisao {
     this.lado = Number.isFinite(ladoCelula) && ladoCelula >= 8 ? ladoCelula : 64;
   }
 
-  private chaves(p: Preparado): number[] {
+  /** Chama `fn` para cada célula coberta (sem montar lista). Retângulo absurdo: não indexa (Regra #0). Se `fn` devolve true, para. */
+  private percorrer(p: Preparado, fn: (k: number) => boolean | void): void {
     const x0 = Math.floor(p.minX / this.lado);
     const x1 = Math.floor(p.maxX / this.lado);
     const y0 = Math.floor(p.minY / this.lado);
     const y1 = Math.floor(p.maxY / this.lado);
-    const lista: number[] = [];
-    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) return lista; // retângulo absurdo: não indexa (Regra #0)
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lista.push(y * 100003 + x);
-    return lista;
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) return;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (fn(y * 100003 + x) === true) return;
   }
 
   /** Há algo ocupando este espaço? */
   public ocupado(r: RetanguloOrientado): boolean {
     const p = preparar(r);
     if (!p) return true;
-    for (const k of this.chaves(p)) {
+    let achou = false;
+    this.percorrer(p, (k) => {
       const lista = this.celulas.get(k);
-      if (lista) for (const o of lista) if (sobrepoem(p, o)) return true;
-    }
-    return false;
+      if (lista) for (const o of lista) if (sobrepoem(p, o)) return (achou = true);
+      return false;
+    });
+    return achou;
   }
 
   /** Reserva o espaço (sem checar). Retângulo inválido é ignorado. */
   public reservar(r: RetanguloOrientado): void {
     const p = preparar(r);
     if (!p) return;
-    for (const k of this.chaves(p)) {
+    this.percorrer(p, (k) => {
       const lista = this.celulas.get(k);
       if (lista) lista.push(p);
       else this.celulas.set(k, [p]);
-    }
+    });
   }
 
   /** Reserva só se estiver livre. Devolve se reservou. */
