@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado
+## 2.68.0 — 2026-12-28
+
+> No app: `npm install @thibezer/ui-components-kit@2.68.0` (ou `npm run update:kit`).
 
 ### Concordância e chanfro (minor)
 
