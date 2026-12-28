@@ -4,7 +4,9 @@
  * Responsabilidade única: ouvir o mapa durante o gesto, aplicar snap e ortogonal (Shift) e entregar o deslocamento a
  * `moverFeicoes` (uma transação, um evento `cad-feicao-movida`, patch inverso); a conta é do L2 (`deslocarGeometria`).
  * O mesmo gesto serve a `girar` e `escalar` (centro, referência, destino), `espelhar` (dois pontos do eixo; Ctrl copia)
- * e `aparar`/`estender` (cada clique num traço age nele; as demais feições visíveis são o limite).
+ * `aparar`/`estender` (cada clique num traço age nele; as demais feições visíveis são o limite) e `concordar`/`chanfrar`
+ * (um clique em cada lado do canto). `matriz`/`matriz-polar` copiam a seleção  (um clique cria; no polar, é o centro).
+ * `hachura` segue ligada: clique num polígono ou círculo aplica, Shift+clique tira.
  *
  * Esc ou botão direito cancela e devolve a tela ao que está gravado. Nunca lança.
  */
@@ -16,14 +18,19 @@ import { deslocarGeometria } from '../../gerencigeo-canvas/feature_algoritmos';
 import { restringirAngulo } from '../../gerencigeo-canvas/feature_edicao_nos';
 import { deslocamentoDoGesto } from '../../gerencigeo-canvas/blocos/gesto';
 import { transformarGeometria, type Transformacao } from '../../gerencigeo-canvas/feature_transformacoes';
-import type { PedidoTransformacao, ResultadoTransformacao } from './cad-feicoes-operacoes';
+import { copiasEmMatriz, type DefinicaoMatriz } from '../../gerencigeo-canvas/feature_matriz';
+import { tracosDeCorte } from '../../gerencigeo-canvas/feature_transformacoes';
+import { gravarMedidas, medidasPadrao, montarCampos, temMedidas, type FerramentaComMedidas } from './cad-gesto-medidas';
+import type { HachuraFeicao } from '../../gerencigeo-canvas/motor/hachura';
+import type { Canto } from '../../gerencigeo-canvas/feature_concordancia';
+import type { LadoFeicao, PedidoTransformacao, ResultadoTransformacao } from './cad-feicoes-operacoes';
 import { focoEmCampoDeTexto } from '../../core/alvo-digitavel';
 import { ListenerBag } from '../../core/listener-bag';
 import { BarraDicaGesto, textoDoPasso } from './cad-gesto-dicas';
 import { PASSO_ORTOGONAL_GRAUS, pedidoDoGesto } from './cad-gesto-transformacao';
 import type { MotivoRecusaMovimento, RecusaMovimento, ResultadoMoverFeicoes } from './cad-feicoes-tipos';
 
-export const FERRAMENTAS_DE_GESTO = ['mover', 'girar', 'escalar', 'espelhar', 'aparar', 'estender'] as const;
+export const FERRAMENTAS_DE_GESTO = ['mover', 'girar', 'escalar', 'espelhar', 'aparar', 'estender', 'concordar', 'chanfrar', 'matriz', 'matriz-polar', 'hachura'] as const;
 export type FerramentaGesto = (typeof FERRAMENTAS_DE_GESTO)[number];
 export const ehFerramentaDeGesto = (v: unknown): v is FerramentaGesto => (FERRAMENTAS_DE_GESTO as readonly unknown[]).includes(v);
 
@@ -49,6 +56,9 @@ export interface PortasGestoMover {
   mover: (refs: readonly RefFeicao[], lesteM: number, norteM: number) => ResultadoMoverFeicoes;
   transformar: (refs: readonly RefFeicao[], op: PedidoTransformacao, opcoes: { copiar?: boolean }) => ResultadoTransformacao;
   ajustar: (modo: 'aparar' | 'estender', camadaId: string, id: string, clique: LatLonPar) => ResultadoTransformacao;
+  fazerCanto: (a: LadoFeicao, b: LadoFeicao, canto: Canto) => ResultadoTransformacao;
+  matriz: (refs: readonly RefFeicao[], def: DefinicaoMatriz) => ResultadoTransformacao;
+  hachurar: (refs: readonly RefFeicao[], hachura: HachuraFeicao | null) => ResultadoTransformacao;
   /** Feição sob o ponteiro (coordenadas de tela). */
   feicaoEm: (clientX: number, clientY: number) => Feicao | null;
   /** Edição de vértices ou ferramenta de desenho em andamento: o gesto não começa. */
@@ -60,6 +70,12 @@ export interface PortasGestoMover {
 }
 
 const COR = '#e65100';
+
+const AVISO_CANTO: Record<string, string> = {
+  paralelas: 'Lados paralelos não formam canto',
+  'nao-cabe': 'A medida não cabe nesses lados',
+  'lados-nao-vizinhos': 'Na mesma feição, clique em lados vizinhos'
+};
 
 export class GestoMoverFeicoes {
   private ativoAgora = false;
@@ -73,6 +89,10 @@ export class GestoMoverFeicoes {
   private hud = new BarraDicaGesto();
   private duploCliqueAntes = false;
   private ouvintes = new ListenerBag();
+  /** `concordar`/`chanfrar`: o primeiro lado já clicado. */
+  private lado: LadoFeicao | null = null;
+  /** Raio, distâncias e grade, lembrados entre usos da ferramenta. */
+  private medidas = medidasPadrao();
 
   constructor(private p: PortasGestoMover) {}
 
@@ -84,6 +104,17 @@ export class GestoMoverFeicoes {
     return this.ativoAgora ? this.modoAtual : null;
   }
 
+  // ---- medidas ----
+
+  public definirMedidas(ferramenta: FerramentaComMedidas, valores: readonly number[]): boolean {
+    if (!gravarMedidas(this.medidas, ferramenta, valores)) return false;
+    if (this.ativoAgora && this.modoAtual === ferramenta) {
+      this.montarHud();
+      this.previaMatriz();
+    }
+    return true;
+  }
+
   // ---- início ----
 
   /** Começa o gesto sobre `refs` (padrão: a seleção). Sem nada movível, recusa e emite `cad-movimento-recusado`. */
@@ -92,7 +123,7 @@ export class GestoMoverFeicoes {
       if (this.p.ocupado()) return { ok: false, motivo: 'ocupado' };
       const mapa = this.p.obterMapa();
       if (!mapa) return { ok: false, motivo: 'sem-mapa' };
-      if (modo === 'aparar' || modo === 'estender') {
+      if (modo === 'aparar' || modo === 'estender' || modo === 'concordar' || modo === 'chanfrar' || modo === 'hachura') {
         if (this.ativoAgora) this.encerrar('substituido');
         this.mapa = mapa;
         this.alvos = [];
@@ -146,7 +177,16 @@ export class GestoMoverFeicoes {
     this.ouvintes.add<KeyboardEvent>(window, 'keydown', this.aoTecla);
     this.p.aoFerramenta?.(this.modoAtual);
     this.p.emitir('cad-mover-gesto-iniciado', { refs: this.refsAlvos(), modo: this.modoAtual });
-    if (this.p.hudPermitido?.() ?? true) this.hud.montar(map.getContainer());
+    this.lado = null;
+    this.montarHud();
+    this.previaMatriz();
+  }
+
+  private montarHud(): void {
+    if (this.mapa && (this.p.hudPermitido?.() ?? true)) {
+      this.hud.montar(this.mapa.getContainer());
+      if (temMedidas(this.modoAtual)) montarCampos(this.hud, this.medidas, this.modoAtual, () => this.previaMatriz());
+    }
     this.dica();
   }
 
@@ -172,6 +212,7 @@ export class GestoMoverFeicoes {
     this.mapa = null;
     this.ref = null;
     this.alvos = [];
+    this.lado = null;
     // devolve a tela ao gravado (depois de concluir é a posição nova; depois de cancelar, a original)
     for (const f of alvos) {
       try {
@@ -191,7 +232,7 @@ export class GestoMoverFeicoes {
 
   /** Atualiza a instrução do passo atual (evento `cad-mover-gesto-passo` para quem tem UI própria). */
   private dica(aviso = ''): void {
-    const passo = !this.ref ? 0 : this.segundo ? 2 : 1;
+    const passo = this.lado ? 1 : !this.ref ? 0 : this.segundo ? 2 : 1;
     const texto = textoDoPasso(this.modoAtual, passo, aviso);
     this.hud.mostrar(texto);
     this.p.emitir('cad-mover-gesto-passo', { modo: this.modoAtual, dica: texto });
@@ -220,8 +261,23 @@ export class GestoMoverFeicoes {
         this.ajustarNoClique(e, this.modoAtual);
         return;
       }
+      if (this.modoAtual === 'hachura') {
+        this.hachuraNoClique(e);
+        return;
+      }
+      if (this.modoAtual === 'concordar' || this.modoAtual === 'chanfrar') {
+        this.cantoNoClique(e, this.modoAtual);
+        return;
+      }
       const c = this.coordenada(e);
       if (!c) return;
+      if (this.modoAtual === 'matriz' || this.modoAtual === 'matriz-polar') {
+        const def = this.definicaoMatriz(c);
+        const r = def ? this.p.matriz(this.refsAlvos(), def) : null;
+        if (r?.ok) this.encerrar('concluido');
+        else this.dica('Confira os valores da matriz');
+        return;
+      }
       if (this.ref && this.modoAtual !== 'mover') {
         this.concluirTransformacao(c, e);
         return;
@@ -252,7 +308,56 @@ export class GestoMoverFeicoes {
     this.dica(r.ok ? '' : r.motivo === 'sem-limite' ? 'Nada cruza esse trecho' : 'Essa feição não pode ser alterada');
   }
 
-  private pedido(cursor: LatLonPar, shift: boolean): Transformacao | null {
+  private hachuraNoClique(e: L.LeafletMouseEvent): void {
+    const o = e.originalEvent;
+    const f = o && this.p.feicaoEm(o.clientX, o.clientY);
+    if (!o || !f) return;
+    const { inclinacao, espacamento, cruzada } = this.medidas;
+    const r = this.p.hachurar([{ camadaId: f.camadaId, id: f.id }], o.shiftKey ? null : { angulo: inclinacao, espacamentoMetros: espacamento, cruzada: cruzada === 1 });
+    this.dica(r.ok ? '' : 'Só polígonos e círculos livres aceitam hachura');
+  }
+
+  private cantoNoClique(e: L.LeafletMouseEvent, modo: Canto['tipo']): void {
+    const o = e.originalEvent;
+    const ll = e.latlng;
+    if (!o || !ll || !Number.isFinite(ll.lat) || !Number.isFinite(ll.lng)) return;
+    const f = this.p.feicaoEm(o.clientX, o.clientY);
+    if (!f) return;
+    const atual: LadoFeicao = { camadaId: f.camadaId, id: f.id, clique: [ll.lat, ll.lng] };
+    this.fantasma?.clearLayers();
+    if (!this.lado) {
+      this.lado = atual;
+      this.fantasma?.addLayer(L.circleMarker(atual.clique, { radius: 5, color: COR, fillOpacity: 0.6, weight: 1, interactive: false }));
+      this.dica();
+      return;
+    }
+    const { raio, d1, d2 } = this.medidas;
+    const r = this.p.fazerCanto(this.lado, atual, modo === 'concordar' ? { tipo: modo, raio } : { tipo: modo, d1, d2 });
+    this.lado = null; // a ferramenta segue ligada
+    this.dica(r.ok ? '' : AVISO_CANTO[r.motivo] ?? 'Essa feição não pode ser alterada');
+  }
+
+  private definicaoMatriz(centro: LatLonPar | null): DefinicaoMatriz | null {
+    const { linhas, colunas, dx, dy, quantidade, angulo } = this.medidas;
+    if (this.modoAtual === 'matriz') return { tipo: 'retangular', linhas, colunas, dx, dy };
+    return centro ? { tipo: 'polar', centro, quantidade, angulo } : null;
+  }
+
+  /** Contorno das cópias antes de criar (no polar, em volta do cursor). */
+  private previaMatriz(centro: LatLonPar | null = null): void {
+    if (!this.ativoAgora || (this.modoAtual !== 'matriz' && this.modoAtual !== 'matriz-polar')) return;
+    const g = this.fantasma;
+    g?.clearLayers();
+    const def = this.definicaoMatriz(centro);
+    const copias = def && copiasEmMatriz(this.alvos.map((f) => f.geometria), def);
+    for (const geometria of (copias ?? []).slice(0, 300).flat()) {
+      const estilo = { color: COR, weight: 1, dashArray: '4 4', fill: false, interactive: false };
+      if (geometria.tipo === 'Point' || geometria.tipo === 'Text') g?.addLayer(L.circleMarker(geometria.coordenada, { ...estilo, radius: 4 }));
+      else for (const traco of tracosDeCorte(geometria)) g?.addLayer(L.polyline(traco, estilo));
+    }
+  }
+
+  private pedido(cursor: LatLonPar, shift: boolean): Exclude<Transformacao, { tipo: 'mover' }> | null {
     const modo = this.modoAtual;
     return modo === 'girar' || modo === 'escalar' || modo === 'espelhar'
       ? pedidoDoGesto(modo, this.ref, this.segundo, cursor, shift)
@@ -273,7 +378,12 @@ export class GestoMoverFeicoes {
 
   private aoMover = (e: L.LeafletMouseEvent): void => {
     try {
-      if (!this.ativoAgora || !this.ref) return;
+      if (!this.ativoAgora) return;
+      if (this.modoAtual === 'matriz-polar') {
+        this.previaMatriz(this.coordenada(e));
+        return;
+      }
+      if (!this.ref) return;
       const c = this.coordenada(e);
       if (c) this.previa(c, !!e.originalEvent?.shiftKey);
     } catch { /* a prévia nunca derruba o mapa */ }

@@ -3,6 +3,7 @@
  * Coordenadas internas sempre em [lat, lon], já normalizadas.
  */
 
+import type { HachuraFeicao } from './motor/hachura';
 import type { JuncaoTraco, TerminacaoTraco, TipoLinha } from './motor/tipos-linha';
 
 export type TipoFeicao = 'Point' | 'LineString' | 'Polygon' | 'Circle' | 'Text';
@@ -71,6 +72,8 @@ export function criarLinha(partes: LatLonPar[][]): GeometriaLinha {
 }
 
 export interface EstiloFeicao {
+  /** Hachura de polígono/círculo; `null` desliga a da camada. */
+  hachura?: HachuraFeicao | null;
   corPreenchimento?: string;
   opacidadePreenchimento?: number;
   corTraco?: string;

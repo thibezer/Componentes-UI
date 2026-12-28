@@ -1,6 +1,7 @@
 import type { Feicao } from '../feature_types';
 import type { LayerStyleDef } from '../types';
 import { statusDe } from '../feature_versoes';
+import { resolverHachura, type HachuraResolvida } from './hachura';
 import { dashTipoLinha, juncaoCanvas, normalizarTipoLinha, terminacaoCanvas } from './tipos-linha';
 import { metrosPorPixel } from './geometria-px';
 
@@ -44,6 +45,8 @@ export interface EstiloVetor {
   juncao?: CanvasLineJoin;
   /** Deslocamento do tracejado em px (ausente = 0). */
   deslocamentoDash?: number;
+  /** Só em áreas. */
+  hachura?: HachuraResolvida;
   preencher: boolean;
   corPreenchimento: string;
   opacidadePreenchimento: number;
@@ -64,7 +67,9 @@ export function estiloVetorDe(f: Feicao, camada: LayerStyleDef, selecionada = fa
   const peso = selecionada ? pesoBase + 2 : pesoBase;
   const terminacao = terminacaoCanvas(e.terminacaoTraco) ?? terminacaoCanvas(camada.terminacaoLinha) ?? 'round';
   const opTraco = numeroFinito(e.opacidadeTraco) ? e.opacidadeTraco : numeroFinito(camada.opacidadeLinha) ? camada.opacidadeLinha : 1;
+  const hachura = area ? resolverHachura(e.hachura === undefined ? camada.hachura : e.hachura, cor, corSegura) : null;
   return {
+    ...(hachura ? { hachura } : {}),
     cor: selecionada ? COR_SELECAO : corContorno,
     traco: !(pesoContorno === 0 && !selecionada),
     peso,
@@ -137,7 +142,7 @@ export class InternadorEstilos {
 
   public interno(e: EstiloVetor): EstiloVetor {
     const k = `${e.cor}|${e.traco ? 1 : 0}|${e.peso}|${e.dash ?? ''}|${e.dashMetros ?? ''}|${e.pesoMetros ?? ''}|${e.setas ? `${e.setas.intervaloPx}/${e.setas.tamanhoPx}` : ''}|${e.pesoExtraPx ?? 0}|${e.opacidadeTraco ?? 1}|${e.terminacao ?? ''}|${e.juncao ?? ''}|${e.deslocamentoDash ?? 0}|` +
-      `${e.preencher ? 1 : 0}|${e.corPreenchimento}|${e.opacidadePreenchimento}`;
+      `${e.hachura ? Object.values(e.hachura).join('/') : ''}|${e.preencher ? 1 : 0}|${e.corPreenchimento}|${e.opacidadePreenchimento}`;
     const atual = this.porChave.get(k);
     if (atual) return atual;
     this.porChave.set(k, e);

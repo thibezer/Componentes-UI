@@ -367,6 +367,7 @@ export class FerramentasDesenho {
     const traco = e.corTraco ?? camada?.estilo.corPrimaria;
     if (traco) amostrado.corTraco = traco;
     if (e.corPreenchimento) amostrado.corPreenchimento = e.corPreenchimento;
+    if (e.hachura) amostrado.hachura = { ...e.hachura };
     if (e.espessuraTraco !== undefined) amostrado.espessuraTraco = e.espessuraTraco;
     if (e.opacidadePreenchimento !== undefined) amostrado.opacidadePreenchimento = e.opacidadePreenchimento;
     if (e.dashArray) amostrado.dashArray = e.dashArray;

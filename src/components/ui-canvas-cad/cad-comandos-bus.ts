@@ -19,6 +19,7 @@ export const COMANDOS_CAD = [
   'moverFeicoes', 'moverFeicoesPorMouse', 'cancelarMoverFeicoes',
   // transformar e ajustar traços
   'girarFeicoes', 'escalarFeicoes', 'espelharFeicoes', 'apararFeicao', 'estenderFeicao', 'definirFerramenta',
+  'concordarFeicoes', 'chanfrarFeicoes', 'definirRaioConcordancia', 'definirDistanciasChanfro', 'matrizFeicoes', 'hachurarFeicoes',
   // precisão
   'digitarComando', 'definirTravaAngular',
   // cotas

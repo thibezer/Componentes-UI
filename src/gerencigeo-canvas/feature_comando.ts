@@ -10,7 +10,8 @@ import type { Ferramenta } from './feature_desenho';
 import { PASSO_ORTO, PASSO_POLAR, type PassoTrava } from './feature_trava';
 
 export type ComandoDigitado =
-  | { tipo: 'ferramenta'; ferramenta: Ferramenta }
+  /** `valores`: raio de `f 5`, distâncias de `cha 2;3`, grade de `ar 2;3;10;10` ou `arp 6;360`, ou `h 45;8;1` (ângulo, espaço, cruzada). */
+  | { tipo: 'ferramenta'; ferramenta: Ferramenta; valores?: number[] }
   | { tipo: 'distancia'; valor: number }
   | { tipo: 'polar'; distancia: number; angulo: number }
   | { tipo: 'relativo'; dx: number; dy: number }
@@ -28,6 +29,9 @@ export const ATALHOS_COMANDO: Readonly<Record<string, Ferramenta>> = {
   t: 'texto', texto: 'texto', caneta: 'caneta', di: 'medir-distancia', 'medir-distancia': 'medir-distancia', aa: 'medir-area', 'medir-area': 'medir-area',
   dividir: 'dividir', of: 'offset', offset: 'offset', laco: 'selecao-laco', 'selecao-laco': 'selecao-laco', 'conta-gotas': 'conta-gotas',
   m: 'mover', mover: 'mover', ro: 'girar', girar: 'girar', sc: 'escalar', escalar: 'escalar', mi: 'espelhar', espelhar: 'espelhar',
+  f: 'concordar', concordar: 'concordar', cha: 'chanfrar', chanfrar: 'chanfrar', chanfro: 'chanfrar',
+  h: 'hachura', hachura: 'hachura',
+  ar: 'matriz', matriz: 'matriz', arp: 'matriz-polar', 'matriz-polar': 'matriz-polar',
   tr: 'aparar', aparar: 'aparar', ex: 'estender', estender: 'estender',
   dal: 'cota', cota: 'cota', dli: 'cota-linear', 'cota-linear': 'cota-linear', dan: 'cota-angular', 'cota-angular': 'cota-angular'
 };
@@ -36,6 +40,10 @@ const NUM = '([+-]?(?:\\d+(?:[.,]\\d+)?|[.,]\\d+))';
 const POLAR = new RegExp(`^@?${NUM}\\s*<\\s*${NUM}$`);
 const PAR = new RegExp(`^(@?)${NUM}(?:\\s*;\\s*|\\s+)${NUM}$`);
 const SO_NUMERO = new RegExp(`^${NUM}$`);
+
+const CANTO = new RegExp(`^(f|concordar|cha|chanfrar|chanfro)\\s+${NUM}(?:(?:\\s*;\\s*|\\s+)${NUM})?$`);
+
+const MATRIZ = /^(ar|matriz|arp|matriz-polar|h|hachura)\s+([-+\d.,;\s]+)$/;
 
 const numero = (t: string): number => Number(t.replace(',', '.'));
 
@@ -59,6 +67,24 @@ export function interpretarComando(entrada: unknown): ComandoDigitado {
   const [palavra, argumento, resto] = t.split(/\s+/);
   if ((palavra === 'orto' || palavra === 'polar') && resto === undefined) return trava(palavra, argumento) ?? invalido;
   if (Object.prototype.hasOwnProperty.call(ATALHOS_COMANDO, t)) return { tipo: 'ferramenta', ferramenta: ATALHOS_COMANDO[t] };
+
+  const canto = CANTO.exec(t);
+  if (canto) {
+    const ferramenta = ATALHOS_COMANDO[canto[1]];
+    const valores = canto.slice(2).filter((v) => v !== undefined).map(numero);
+    const sobra = ferramenta === 'concordar' && valores.length > 1;
+    return sobra || valores.some((v) => v < 0) ? invalido : { tipo: 'ferramenta', ferramenta, valores };
+  }
+
+  const matriz = MATRIZ.exec(t);
+  if (matriz) {
+    // `;` ou espaço separam; a vírgula continua sendo decimal
+    const partes = matriz[2].split(/[;\s]+/).filter(Boolean);
+    const ferramenta = ATALHOS_COMANDO[matriz[1]];
+    const maximo = ferramenta === 'matriz' ? 4 : ferramenta === 'hachura' ? 3 : 2;
+    return partes.length <= maximo && partes.every((v) => SO_NUMERO.test(v))
+      ? { tipo: 'ferramenta', ferramenta, valores: partes.map(numero) } : invalido;
+  }
 
   const polar = POLAR.exec(t);
   if (polar) {

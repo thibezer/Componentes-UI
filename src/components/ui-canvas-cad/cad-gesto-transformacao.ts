@@ -13,7 +13,7 @@ export const PASSO_ORTOGONAL_GRAUS = 45;
  */
 export function pedidoDoGesto(
   modo: 'girar' | 'escalar' | 'espelhar', ref: LatLonPar | null, segundo: LatLonPar | null, cursor: LatLonPar, shift: boolean
-): Transformacao | null {
+): Exclude<Transformacao, { tipo: 'mover' }> | null {
   if (!ref) return null;
   if (modo === 'espelhar') return { tipo: 'espelhar', a: ref, b: cursor };
   if (!segundo) return null;

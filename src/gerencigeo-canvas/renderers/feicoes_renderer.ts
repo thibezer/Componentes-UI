@@ -16,6 +16,7 @@ import { textoRotulo } from '../feature_metricas';
 import { selecaoVisual } from './selecao_visual';
 import { ICONES_FEICAO, iconeCluster, opcoesPath, iconeSvg as iconeSvgDe, iconeTexto as iconeTextoDe } from './marcadores_feicoes';
 import { COR_PADRAO, COR_SELECAO, corSegura, estiloVetorDe, raioPontoPx } from '../motor/estilo';
+import { metrosPorPixel } from '../motor/geometria-px';
 
 /*
  * Renderiza feições genéricas (Point, LineString, Polygon, Circle, Text) de uma camada.
@@ -44,6 +45,17 @@ export { ICONES_FEICAO };
 // estilo resolvido uma vez só, em `motor/estilo.ts`: o renderizador Canvas usa a mesma função
 export { corSegura, COR_SELECAO };
 
+/** Zoom do mapa onde a camada está (`undefined` fora de um mapa com vista). */
+function zoomDaCamada(layer: L.Layer): number | undefined {
+  const map = (layer as unknown as { _map?: L.Map & { _loaded?: boolean } })._map;
+  return map?._loaded ? map.getZoom() : undefined;
+}
+
+function latitudeDe(f: Feicao): number | undefined {
+  const g = f.geometria;
+  return g.tipo === 'Circle' ? g.centro[0] : g.tipo === 'Polygon' ? g.aneis[0]?.[0]?.[0] : undefined;
+}
+
 interface Entrada {
   layer: L.Layer;
   /** Muda quando o tipo de camada Leaflet precisa ser recriado. */
@@ -52,6 +64,8 @@ interface Entrada {
   feicao: Feicao;
   /** Zoom usado na última simplificação desenhada. */
   zoomDesenho: number;
+  /** Zoom em que a hachura em metros foi pintada. */
+  zoomHachura?: number;
 }
 
 interface ClusterMaterializado {
@@ -613,6 +627,10 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
       } else if (repatch === 'estilo') {
         this.restilizar(atual.layer, f, estado.layerDef, estado.interativo, selecionada);
       }
+      if (atual.zoomHachura !== zoom && atual.layer instanceof L.Path && estiloVetorDe(f, estado.layerDef.estilo).hachura?.espacamentoMetros) {
+        atual.layer.setStyle(this.estiloVetor(f, estado.layerDef, estado.interativo, selecionada, zoom));
+        atual.zoomHachura = zoom;
+      }
       // ponto com teto em metros: o raio depende do zoom
       if (atual.zoomDesenho !== zoom && f.geometria.tipo === 'Point' && f.estilo?.tamanhoIconeMaxM !== undefined && atual.layer instanceof L.CircleMarker) {
         atual.layer.setRadius(raioPontoPx(f, estado.layerDef.estilo, f.geometria.coordenada[0], zoom));
@@ -978,14 +996,17 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     }
   }
 
-  private estiloVetor(f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada = false): L.PathOptions {
-    return opcoesPath(estiloVetorDe(f, layerDef.estilo, selecionada), interativo);
+  private estiloVetor(f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada = false, zoom?: number): L.PathOptions {
+    const estilo = estiloVetorDe(f, layerDef.estilo, selecionada);
+    // hachura em metros: depende do zoom e da latitude
+    const lat = estilo.hachura?.espacamentoMetros ? latitudeDe(f) : undefined;
+    return opcoesPath(estilo, interativo, lat !== undefined && zoom ? metrosPorPixel(lat, zoom) : 0);
   }
 
   private criar(f: Feicao, layerDef: CanvasLayerDef, map: L.Map, interativo: boolean, selecionada: boolean): L.Layer {
     const pane = garantirSubPane(map, layerDef.id, this.paneDe(f));
     const g = f.geometria;
-    const estilo = this.estiloVetor(f, layerDef, interativo, selecionada);
+    const estilo = this.estiloVetor(f, layerDef, interativo, selecionada, this.estaCarregado(map) ? map.getZoom() : undefined);
 
     const curva = criarCamadaCurva(g, { ...estilo, pane });
     if (curva) return curva;
@@ -1020,7 +1041,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
 
   private remendar(layer: L.Layer, f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada: boolean, zoom?: number, rotulos = true): void {
     const g = f.geometria;
-    const estilo = this.estiloVetor(f, layerDef, interativo, selecionada);
+    const estilo = this.estiloVetor(f, layerDef, interativo, selecionada, zoom ?? zoomDaCamada(layer));
 
     if ((layer instanceof LinhaCurva || layer instanceof PoligonoCurvo) && nosDaGeometria(g)) {
       atualizarCamadaCurva(layer, g);
@@ -1056,7 +1077,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     if (layer instanceof L.Marker) {
       layer.setIcon(f.geometria.tipo === 'Text' ? this.iconeTexto(f, layerDef, selecionada) : this.iconeSvg(f, layerDef, selecionada));
     } else if (layer instanceof L.Path) {
-      layer.setStyle(this.estiloVetor(f, layerDef, interativo, selecionada));
+      layer.setStyle(this.estiloVetor(f, layerDef, interativo, selecionada, zoomDaCamada(layer)));
     }
   }
 

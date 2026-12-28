@@ -2,6 +2,7 @@ import L from 'leaflet';
 import type { Feicao } from '../feature_types';
 import type { LayerStyleDef } from '../types';
 import { COR_PADRAO, COR_SELECAO, corSegura, type EstiloVetor } from '../motor/estilo';
+import { preenchimentoDe } from './padrao_hachura';
 import { escapeHtml } from '../utils';
 
 /*
@@ -94,7 +95,8 @@ export function iconeCluster(n: number, estiloCamada: LayerStyleDef): L.DivIcon 
 }
 
 /** Opções de `L.Path` a partir do estilo resolvido pelo motor (mesma tradução nos dois renderizadores). */
-export function opcoesPath(e: EstiloVetor, interativo: boolean): L.PathOptions {
+export function opcoesPath(e: EstiloVetor, interativo: boolean, mpp = 0): L.PathOptions {
+  const fundo = preenchimentoDe(e, mpp);
   return {
     color: e.cor,
     stroke: e.traco,
@@ -103,8 +105,9 @@ export function opcoesPath(e: EstiloVetor, interativo: boolean): L.PathOptions {
     dashArray: e.dash,
     dashOffset: e.deslocamentoDash ? String(e.deslocamentoDash) : undefined,
     fill: e.preencher,
-    fillColor: e.corPreenchimento,
-    fillOpacity: e.opacidadePreenchimento,
+    // o Leaflet (Canvas) repassa o padrão ao `fillStyle`
+    fillColor: fundo.estilo as string,
+    fillOpacity: fundo.opacidade,
     lineCap: e.terminacao ?? 'round',
     lineJoin: e.juncao ?? 'round',
     interactive: interativo

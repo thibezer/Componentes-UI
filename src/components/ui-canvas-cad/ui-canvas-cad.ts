@@ -44,6 +44,9 @@ import { ehAtributoLinhaPadrao, lerLinhaPadrao, mesclarLinhaPadrao, opcaoDoAtrib
 import type { PatchCotas } from './cad-cotas';
 import type { Cota, EstiloCota } from '../../gerencigeo-canvas/cotas';
 import { executarComando, type ResultadoComando } from './cad-comando';
+import type { LadoFeicao } from './cad-feicoes-operacoes';
+import type { HachuraFeicao } from '../../gerencigeo-canvas/motor/hachura';
+import type { DefinicaoMatriz } from '../../gerencigeo-canvas/feature_matriz';
 import { LinhaComando } from './cad-linha-comando';
 import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type TextosHudCoordenadas } from './cad-hud-coordenadas';
 
@@ -834,7 +837,9 @@ export class UICanvasCAD extends SafeHTMLElement {
       definirFerramenta: (nome) => this.definirFerramenta(nome),
       desenho: () => this.feicoes.desenho,
       travaAtual: () => this.feicoes.travaAngular,
-      definirTrava: (passo) => { this.feicoes.definirTravaAngular(passo); }
+      definirTrava: (passo) => { this.feicoes.definirTravaAngular(passo); },
+      definirMedidas: (ferramenta, valores) => this.feicoes.definirMedidas(ferramenta, valores),
+      ferramentaAtiva: () => this.ferramentaAtiva
     });
     this.dispatchEvent(new CustomEvent('cad-comando', { detail: { texto, resultado }, bubbles: true, composed: true }));
     return resultado;
@@ -885,6 +890,21 @@ export class UICanvasCAD extends SafeHTMLElement {
   public apararFeicao(camadaId: string, id: string, clique: [number, number]) { return this.feicoes.ajustarTraco('aparar', camadaId, id, clique); }
   /** Prolonga a ponta da linha mais próxima de `clique` até a primeira feição à frente. */
   public estenderFeicao(camadaId: string, id: string, clique: [number, number]) { return this.feicoes.ajustarTraco('estender', camadaId, id, clique); }
+  /**
+   * Concordância (fillet) com arco de `raio` metros entre os lados clicados: duas linhas, ou dois lados vizinhos da mesma
+   * linha/polígono (`a` e `b` iguais). Raio 0 só fecha o canto.
+   */
+  public concordarFeicoes(a: LadoFeicao, b: LadoFeicao, raio: number) { return this.feicoes.fazerCanto(a, b, { tipo: 'concordar', raio }); }
+  /** Chanfro cortando `d1` metros do lado `a` e `d2` (padrão: `d1`) do lado `b`. */
+  public chanfrarFeicoes(a: LadoFeicao, b: LadoFeicao, d1: number, d2: number = d1) { return this.feicoes.fazerCanto(a, b, { tipo: 'chanfrar', d1, d2 }); }
+  /** Raio (m) usado pela ferramenta de mouse `concordar`. */
+  public definirRaioConcordancia(raio: number): boolean { return this.feicoes.definirMedidas('concordar', [raio]); }
+  /** Distâncias (m) usadas pela ferramenta de mouse `chanfrar`. */
+  public definirDistanciasChanfro(d1: number, d2: number = d1): boolean { return this.feicoes.definirMedidas('chanfrar', [d1, d2]); }
+  /** Hachura polígonos e círculos (`{ angulo, espacamentoMetros ou espacamento (px), cor, espessura, cruzada }`); `null` tira. */
+  public hachurarFeicoes(refs: Array<{ camadaId: string; id: string }>, hachura: HachuraFeicao | null) { return this.feicoes.hachurarFeicoes(refs, hachura); }
+  /** Copia as feições em grade (`retangular`) ou em volta de um centro (`polar`). */
+  public matrizFeicoes(refs: Array<{ camadaId: string; id: string }>, definicao: DefinicaoMatriz) { return this.feicoes.matrizFeicoes(refs, definicao); }
   /**
    * Move feições comuns `lesteM`/`norteM` metros (curvas e alças acompanham) numa só transação: um evento `cad-feicao-movida`
    * e um patch `inverso` que `desfazerBloco(inverso)` aplica de uma vez. Camada ou feição bloqueada e feição de bloco são

@@ -19,7 +19,7 @@ const NUCLEO_PURO = [
   'feature_types.ts', 'feature_metricas.ts', 'feature_formas.ts', 'feature_algoritmos.ts', 'dms.ts', 'feature_curvas.ts', 'feature_offset.ts', 'feature_offset_plano.ts', 'feature_offset_elipsoide.ts', 'feature_offset_curva.ts',
   'feature_edicao_ops.ts', 'feature_snap.ts', 'feature_caixa.ts', 'feature_amostra.ts', 'feature_desenho.ts', 'feature_entrada_valores.ts',
   'feature_versoes.ts', 'feature_selecao.ts', 'feature_cluster.ts', 'feature_indice.ts', 'feature_simplificacao.ts',
-  'feature_lod.ts', 'motor/tipos-linha.ts', 'motor/estilo.ts', 'motor/geometria-px.ts', 'renderers/renderizador_formas.ts',
+  'feature_lod.ts', 'motor/tipos-linha.ts', 'motor/estilo.ts', 'motor/hachura.ts', 'renderers/padrao_hachura.ts', 'motor/geometria-px.ts', 'renderers/renderizador_formas.ts',
   'feature_historico.ts', 'feature_transformacoes.ts',
   'espaco/espaco_tipos.ts', 'espaco/espaco_geografico.ts', 'espaco/espaco_plano.ts', 'espaco/espaco_matriz.ts', 'espaco/utm.ts', 'espaco/datum.ts', 'espaco/index.ts',
   'prancha/tipos.ts', 'prancha/elemento_geometria.ts', 'prancha/elemento_validacao.ts', 'prancha/elemento_criacao.ts',

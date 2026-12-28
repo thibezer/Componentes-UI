@@ -7,6 +7,8 @@ export type CanvasLayerCategory = 'base' | 'wms' | 'levantamento' | 'referencia'
 export type CanvasLayerType = 'tile' | 'wms' | 'vetorial-linhas' | 'vetorial-pontos' | 'vetorial-poligonos' | 'grid' | string;
 
 export interface LayerStyleDef {
+  /** Hachura padrão das áreas da camada. */
+  hachura?: import('./motor/hachura').HachuraFeicao | null;
   corPrimaria?: string;
   corSecundaria?: string;
   espessuraLinha?: number;

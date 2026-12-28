@@ -123,7 +123,7 @@ const NOME: Record<Ferramenta, string> = {
   ponto: 'Ponto', linha: 'Linha', poligono: 'Polígono', retangulo: 'Retângulo', elipse: 'Elipse',
   'poligono-regular': 'Polígono regular (hexágono)', estrela: 'Estrela', circulo: 'Círculo',
   texto: 'Texto', caneta: 'Caneta (Bézier)', 'medir-distancia': 'Medir distância', 'medir-area': 'Medir área',
-  dividir: 'Dividir polígono', offset: 'Offset', 'selecao-laco': 'Seleção por laço', 'conta-gotas': 'Conta-gotas', girar: 'Girar', escalar: 'Escalar', espelhar: 'Espelhar', aparar: 'Aparar', estender: 'Estender',
+  dividir: 'Dividir polígono', offset: 'Offset', 'selecao-laco': 'Seleção por laço', 'conta-gotas': 'Conta-gotas', girar: 'Girar', escalar: 'Escalar', espelhar: 'Espelhar', aparar: 'Aparar', estender: 'Estender', concordar: 'Concordância', chanfrar: 'Chanfro', matriz: 'Matriz', 'matriz-polar': 'Matriz polar', hachura: 'Hachura',
   mover: 'Mover', cota: 'Cota alinhada', 'cota-linear': 'Cota linear', 'cota-angular': 'Cota angular'
 };
 
@@ -140,6 +140,8 @@ const DICA: Record<Ferramenta, string> = {
   girar: 'Clique no centro, na referência e no destino · Shift trava em 45°', escalar: 'Clique no centro, na referência e no destino',
   espelhar: 'Clique em dois pontos do eixo · Ctrl no segundo mantém o original',
   aparar: 'Clique no trecho a apagar · Esc encerra', estender: 'Clique perto da ponta a prolongar · Esc encerra',
+  concordar: 'Clique nos dois lados do canto · Esc encerra', chanfrar: 'Clique nos dois lados do canto · Esc encerra',
+  matriz: 'Ajuste a grade e clique no mapa para criar', 'matriz-polar': 'Ajuste a quantidade e clique no centro', hachura: 'Clique num polígono ou círculo · Shift tira',
   cota: 'Clique em dois pontos e depois na posição da cota', 'cota-linear': 'Clique em dois pontos e depois na posição da cota',
   'cota-angular': 'Clique no vértice, nos dois lados e na posição do arco'
 };

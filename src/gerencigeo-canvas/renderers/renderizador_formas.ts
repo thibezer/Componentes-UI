@@ -1,4 +1,5 @@
 import type { CamadaDesenho, ItemDesenho, ListaDesenho, PontoMundo, Vista } from '../motor/tipos';
+import { preenchimentoDe } from './padrao_hachura';
 import type { EstiloVetor } from '../motor/estilo';
 import { metrosPorPixel } from '../motor/geometria-px';
 
@@ -405,10 +406,11 @@ export class PintorCanvas2D implements RenderizadorFormas {
     }
     // polígonos, círculos, linhas e pontos: o estilo do grupo é definido uma vez; cada forma é um caminho próprio com
     // preenchimento (se o estilo preenche e o tipo é área) e traço
-    const preencher = lote.tipo === 'area' && e.preencher && e.opacidadePreenchimento > 0;
+    const preencher = lote.tipo === 'area' && e.preencher && (e.opacidadePreenchimento > 0 || !!e.hachura);
     const tracar = e.traco && e.peso > 0;
     if (!preencher && !tracar) return null;
-    if (preencher) ctx.fillStyle = e.corPreenchimento;
+    const fundo = preencher ? preenchimentoDe(e, mpp, o) : null;
+    if (fundo) ctx.fillStyle = fundo.estilo;
     if (tracar) {
       ctx.strokeStyle = e.cor;
       ctx.lineWidth = e.pesoMetros && mpp > 0 ? Math.max(0.5, e.pesoMetros / mpp) + (e.pesoExtraPx ?? 0) : e.peso;
@@ -418,7 +420,7 @@ export class PintorCanvas2D implements RenderizadorFormas {
       ctx.lineJoin = e.juncao ?? 'round';
     }
     if (inicio) est.chamadas += 3;
-    const alfaPreenchimento = e.opacidadePreenchimento;
+    const alfaPreenchimento = fundo?.opacidade ?? e.opacidadePreenchimento;
     const alfaTraco = e.opacidadeTraco ?? 1;
     return (it) => {
       ctx.beginPath();

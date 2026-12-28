@@ -1,6 +1,11 @@
 import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import type { Feicao } from '../../gerencigeo-canvas/feature_types';
 import type { PedidoTransformacao, ResultadoTransformacao } from './cad-feicoes-operacoes';
+import type { LadoFeicao } from './cad-feicoes-operacoes';
+import type { HachuraFeicao } from '../../gerencigeo-canvas/motor/hachura';
+import type { DefinicaoMatriz } from '../../gerencigeo-canvas/feature_matriz';
+import type { Canto } from '../../gerencigeo-canvas/feature_concordancia';
+import type { FerramentaComMedidas } from './cad-gesto-medidas';
 import { normalizarCoordenada } from '../../gerencigeo-canvas/feature_adapters';
 import { RegraVersoes } from '../../gerencigeo-canvas/feature_versoes';
 import { CursoresRemotos, type UsuarioRemoto } from '../../gerencigeo-canvas/feature_cursores';
@@ -283,6 +288,9 @@ export class GerenciadorFeicoes {
       mover: (refs, leste, norte) => this.operacoes.moverFeicoes(refs, leste, norte),
       transformar: (refs, op, opcoes) => this.operacoes.transformarFeicoes(refs, op, opcoes),
       ajustar: (modo, camadaId, id, clique) => this.ajustarTraco(modo, camadaId, id, clique),
+      fazerCanto: (a, b, canto) => this.operacoes.fazerCanto(a, b, canto),
+      matriz: (refs, def) => this.operacoes.matrizFeicoes(refs, def),
+      hachurar: (refs, h) => this.operacoes.hachurarFeicoes(refs, h),
       feicaoEm: (x, y) => this.consulta.feicaoSob(x, y)?.feicao ?? null,
       hudPermitido: () => (this.huds.desenho ?? 'padrao') === 'padrao',
       ocupado: () => this.edicao.editando || this.ferramentas.ativo || this.gesto.ativo,
@@ -881,6 +889,21 @@ export class GerenciadorFeicoes {
     const limites = this.repositorio.todas().filter((f) => this.desenhada(f));
     return this.operacoes.ajustarTraco(modo, camadaId, id, clique, limites);
   }
+
+  public fazerCanto(a: LadoFeicao, b: LadoFeicao, canto: Canto): ResultadoTransformacao {
+    return this.operacoes.fazerCanto(a, b, canto);
+  }
+
+  public matrizFeicoes(refs: RefFeicao[], def: DefinicaoMatriz): ResultadoTransformacao {
+    return this.operacoes.matrizFeicoes(refs, def);
+  }
+
+  public hachurarFeicoes(refs: RefFeicao[], hachura: HachuraFeicao | null): ResultadoTransformacao {
+    return this.operacoes.hachurarFeicoes(refs, hachura);
+  }
+
+  /** Medidas usadas pelas ferramentas `concordar`, `chanfrar`, `matriz` e `matriz-polar`. */
+  public definirMedidas(ferramenta: FerramentaComMedidas, valores: readonly number[]): boolean { return this.mover.definirMedidas(ferramenta, valores); }
 
   /** Move as feições `lesteM`/`norteM` metros numa só transação. Ver `OperacoesFeicoes.moverFeicoes`. */
   public moverFeicoes(refs: RefFeicao[], lesteM: number, norteM: number): ResultadoMoverFeicoes {

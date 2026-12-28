@@ -82,6 +82,38 @@ Os limites de aparar/estender são as demais feições visíveis. Evento `cad-fe
 `cad-mover-gesto-passo` `{ modo, dica }`; `definirHuds({ desenho: 'nenhum' })` (ou UI própria) oculta a barra do kit. Camada ou feição bloqueada e feição de bloco são recusadas
 (`cad-movimento-recusado`). Aparar uma curva a transforma em vértices; linhas multiparte e polígonos com furo não são aparados.
 
+## Concordância e chanfro
+
+| Ferramenta | Cliques | API |
+|---|---|---|
+| `concordar` | um em cada lado do canto; segue ligada | `concordarFeicoes(a, b, raio)` |
+| `chanfrar` | idem | `chanfrarFeicoes(a, b, d1, d2 = d1)` |
+
+`a` e `b` são `{ camadaId, id, clique }`. O clique diz qual lado e qual pedaço fica. Valem entre duas linhas simples (que
+são aparadas ou prolongadas na ponta, e o arco/chanfro vira uma feição nova na camada de `a`) ou entre dois lados vizinhos
+da mesma linha ou polígono sem furo (o vértice é substituído). Medida zero só fecha o canto. O arco é gravado como curva
+Bézier (`geometria.curva`, com os vértices amostrados para métricas e DXF) e as curvas que a feição já tinha são mantidas,
+então dá para arredondar vários cantos seguidos; os dois lados do canto precisam ser retos (`lado-curvo`). Medidas em metros: campo na instrução da tela,
+`definirRaioConcordancia(r)`, `definirDistanciasChanfro(d1, d2)` ou linha de comando (`f 5`, `cha 2;3`; com a ferramenta
+ligada, um número solto). Evento `cad-feicao-transformada` (`operacao`: `concordar` ou `chanfrar`). Recusas: `paralelas`,
+`nao-cabe`, `lados-nao-vizinhos`, além das de movimento.
+
+## Matriz
+
+`matrizFeicoes(refs, definicao)` copia numa só transação: `{ tipo: 'retangular', linhas, colunas, dx, dy }` (metros para
+leste e norte) ou `{ tipo: 'polar', centro, quantidade, angulo = 360, girar = true }` (`quantidade` conta o original).
+Ferramentas `matriz` (ajuste os campos e clique no mapa) e `matriz-polar` (clique no centro), sobre a seleção, com prévia;
+comandos `ar linhas;colunas;x;y` e `arp itens;ângulo`. Máximo de 2.000 cópias. `operacao: 'matriz'`.
+
+## Hachura
+
+`hachurarFeicoes(refs, { angulo = 45, espacamentoMetros, espacamento = 8, cor, espessura = 1, cruzada })` vale para polígonos
+e círculos;
+`null` tira (inclusive a da camada). Também `estilo.hachura` na feição e na camada. Com `espacamentoMetros` o espaçamento
+acompanha o zoom (entre 3 e 1024 px na tela); sem ele, `espacamento` é fixo em px. `espessura` é sempre em px. Ferramenta
+`hachura` (em metros; Shift+clique tira) e comando `h ângulo;metros;cruzada`. Precisa do Canvas 2D
+(padrão do kit, `preferCanvas`); o DXF não exporta hachura. `operacao: 'hachura'`.
+
 ## Ferramenta `mover` (feições comuns pelo mouse)
 
 Move a **seleção** (uma ou várias feições, de uma ou várias camadas desbloqueadas). Gesto igual ao dos blocos:

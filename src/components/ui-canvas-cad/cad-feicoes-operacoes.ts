@@ -17,6 +17,9 @@ import {
   type LoteFeicoes, type MotivoRecusaMovimento, type RecusaMovimento, type ResultadoLote, type ResultadoMoverFeicoes
 } from './cad-feicoes-tipos';
 
+import { fazerCanto, type Canto, type MotivoCanto } from '../../gerencigeo-canvas/feature_concordancia';
+import type { HachuraFeicao } from '../../gerencigeo-canvas/motor/hachura';
+import { copiasEmMatriz, type DefinicaoMatriz } from '../../gerencigeo-canvas/feature_matriz';
 import { apararTraco, estenderTraco, tracosDeCorte, transformarGeometria, type Transformacao } from '../../gerencigeo-canvas/feature_transformacoes';
 
 /** `Transformacao` com o `centro` opcional (padrão: o meio do envelope das feições). */
@@ -27,7 +30,10 @@ export type PedidoTransformacao =
 
 export type ResultadoTransformacao =
   | { ok: true; refs: RefFeicao[]; inverso: { camadas: Record<string, { adicionar: Feicao[]; remover: string[] }> } }
-  | { ok: false; motivo: MotivoRecusaMovimento | 'sem-feicoes' | 'parametro-invalido' | 'geometria-invalida' | 'sem-limite' };
+  | { ok: false; motivo: MotivoRecusaMovimento | 'sem-feicoes' | 'parametro-invalido' | 'geometria-invalida' | 'sem-limite' | MotivoCanto };
+
+/** Lado escolhido para concordar/chanfrar: a feição e o ponto clicado nela. */
+export type LadoFeicao = RefFeicao & { clique: LatLonPar };
 
 type MudancaFeicao = { camadaId: string; antiga?: Feicao; nova: Feicao };
 
@@ -318,6 +324,68 @@ export class OperacoesFeicoes {
     }
   }
 
+  /**
+   * Concorda ou chanfra o canto entre os lados clicados (duas linhas, ou dois lados vizinhos da mesma linha/polígono),
+   * numa só transação (`cad-feicao-transformada`). O arco/chanfro entre duas linhas nasce na camada da primeira.
+   */
+  public fazerCanto(a: LadoFeicao, b: LadoFeicao, canto: Canto): ResultadoTransformacao {
+    try {
+      if (!a || !b || !canto) return { ok: false, motivo: 'parametro-invalido' };
+      const mesma = a.camadaId === b.camadaId && a.id === b.id;
+      const { moviveis, recusadas } = this.classificarMovimento(mesma ? [a] : [a, b]);
+      this.emitirRecusasMovimento(recusadas);
+      const fa = moviveis.find((f) => f.camadaId === a.camadaId && f.id === a.id);
+      const fb = moviveis.find((f) => f.camadaId === b.camadaId && f.id === b.id);
+      if (!fa || !fb) return { ok: false, motivo: recusadas[0]?.motivo ?? 'sem-feicoes' };
+      const r = fazerCanto(fa.geometria, a.clique, mesma ? null : fb.geometria, b.clique, canto);
+      if (!r.ok) return { ok: false, motivo: r.motivo };
+      const mudancas: MudancaFeicao[] = [{ camadaId: a.camadaId, antiga: fa, nova: { ...fa, geometria: r.a } }];
+      if (r.b) mudancas.push({ camadaId: b.camadaId, antiga: fb, nova: { ...fb, geometria: r.b } });
+      if (r.ligacao) mudancas.push({ camadaId: a.camadaId, nova: clonarFeicao(fa, this.p.idLivre(a.camadaId, `${a.id}-canto`), r.ligacao) });
+      return this.gravar(canto.tipo, mudancas);
+    } catch (erro) {
+      console.error('[ui-canvas-cad] falha ao concordar/chanfrar', erro);
+      return { ok: false, motivo: 'geometria-invalida' };
+    }
+  }
+
+  /** Copia as feições em grade ou em volta de um centro, numa só transação (`operacao: 'matriz'`). */
+  public matrizFeicoes(refs: readonly RefFeicao[], def: DefinicaoMatriz): ResultadoTransformacao {
+    try {
+      const { moviveis, recusadas } = this.classificarMovimento(refs);
+      this.emitirRecusasMovimento(recusadas);
+      if (moviveis.length === 0) return { ok: false, motivo: recusadas[0]?.motivo ?? 'sem-feicoes' };
+      const copias = copiasEmMatriz(moviveis.map((f) => f.geometria), def);
+      if (!copias) return { ok: false, motivo: 'parametro-invalido' };
+      const mudancas: MudancaFeicao[] = copias.flatMap((posicao, i) => posicao.map((g, j) => {
+        const f = moviveis[j];
+        return { camadaId: f.camadaId, nova: clonarFeicao(f, this.p.idLivre(f.camadaId, `${f.id}-m${i + 1}`), g) };
+      }));
+      return this.gravar('matriz', mudancas);
+    } catch (erro) {
+      console.error('[ui-canvas-cad] falha ao criar a matriz', erro);
+      return { ok: false, motivo: 'geometria-invalida' };
+    }
+  }
+
+  /** Aplica (ou, com `null`, tira) a hachura dos polígonos e círculos de `refs`; as demais feições ficam como estão. */
+  public hachurarFeicoes(refs: readonly RefFeicao[], hachura: HachuraFeicao | null): ResultadoTransformacao {
+    try {
+      if (hachura !== null && (typeof hachura !== 'object' || Array.isArray(hachura))) return { ok: false, motivo: 'parametro-invalido' };
+      const { moviveis, recusadas } = this.classificarMovimento(refs);
+      this.emitirRecusasMovimento(recusadas);
+      if (moviveis.length === 0) return { ok: false, motivo: recusadas[0]?.motivo ?? 'sem-feicoes' };
+      const areas = moviveis.filter((f) => f.geometria.tipo === 'Polygon' || f.geometria.tipo === 'Circle');
+      if (!areas.length) return { ok: false, motivo: 'geometria-invalida' };
+      return this.gravar('hachura', areas.map((f) => ({
+        camadaId: f.camadaId, antiga: f, nova: { ...f, estilo: { ...f.estilo, hachura: hachura && { ...hachura } } }
+      })));
+    } catch (erro) {
+      console.error('[ui-canvas-cad] falha ao hachurar', erro);
+      return { ok: false, motivo: 'geometria-invalida' };
+    }
+  }
+
   private gravar(operacao: string, mudancas: MudancaFeicao[]): ResultadoTransformacao {
     const feitas: MudancaFeicao[] = [];
     this.p.transacao(() => {
@@ -326,6 +394,17 @@ export class OperacoesFeicoes {
         const r = this.p.aplicarLote(camadaId, { adicionar: daCamada.map((m) => m.nova) });
         const negadas = new Set(r.recusadas);
         feitas.push(...daCamada.filter((m) => !negadas.has(m.nova.id)));
+      }
+      // tudo ou nada: uma geometria recusada no meio deixaria a operação pela metade
+      if (feitas.length < mudancas.length) {
+        for (const camadaId of new Set(feitas.map((m) => m.camadaId))) {
+          const daCamada = feitas.filter((m) => m.camadaId === camadaId);
+          this.p.aplicarLote(camadaId, {
+            adicionar: daCamada.flatMap((m) => (m.antiga ? [m.antiga] : [])),
+            remover: daCamada.filter((m) => !m.antiga).map((m) => m.nova.id)
+          });
+        }
+        feitas.length = 0;
       }
     });
     if (feitas.length === 0) return { ok: false, motivo: 'geometria-invalida' };

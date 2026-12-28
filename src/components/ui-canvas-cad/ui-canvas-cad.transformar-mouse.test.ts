@@ -25,6 +25,9 @@ function montar() {
     mover: () => ({ ok: false, motivo: 'sem-deslocamento', recusadas: [] }),
     transformar: (_r, op, o) => { pedidos.push({ op, copiar: o.copiar }); return { ok: true, refs: [], inverso: { camadas: {} } }; },
     ajustar: (...a) => { ajustes.push(a); return { ok: false, motivo: 'sem-limite' }; },
+    fazerCanto: (...a) => { ajustes.push(a); return { ok: false, motivo: 'paralelas' }; },
+    matriz: (...a) => { ajustes.push(a); return { ok: true, refs: [], inverso: { camadas: {} } }; },
+    hachurar: () => ({ ok: true, refs: [], inverso: { camadas: {} } }),
     feicaoEm: () => f,
     ocupado: () => false
   });
@@ -80,5 +83,32 @@ describe('gesto de transformar', () => {
     expect(g.modo).toBe('aparar');
     g.cancelar();
     expect(g.modo).toBeNull();
+  });
+});
+
+describe('gesto de concordar e chanfrar', () => {
+  it('junta os dois cliques com as medidas e segue ligada', () => {
+    const { g, clicar, ajustes } = montar();
+    expect(g.definirMedidas('chanfrar', [2, 3])).toBe(true);
+    expect(g.definirMedidas('concordar', [-1])).toBe(false);
+    g.iniciar(undefined, 'chanfrar');
+    clicar(0, 0);
+    expect(ajustes).toHaveLength(0);
+    clicar(0, 0.001);
+    expect((ajustes[0] as unknown[])[2]).toEqual({ tipo: 'chanfrar', d1: 2, d2: 3 });
+    expect(g.modo).toBe('chanfrar');
+    g.destruir();
+  });
+});
+
+describe('gesto de matriz', () => {
+  it('cria a grade no clique, com as medidas, e encerra', () => {
+    const { g, clicar, ajustes } = montar();
+    expect(g.definirMedidas('matriz', [3, 4, 10, -5])).toBe(true);
+    expect(g.definirMedidas('matriz', [1.5])).toBe(false);
+    g.iniciar(undefined, 'matriz');
+    clicar(0, 0);
+    expect((ajustes[0] as unknown[])[1]).toEqual({ tipo: 'retangular', linhas: 3, colunas: 4, dx: 10, dy: -5 });
+    expect(g.ativo).toBe(false);
   });
 });

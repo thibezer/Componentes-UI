@@ -69,3 +69,76 @@ describe('<ui-canvas-cad> transformar e ajustar', () => {
     el.remove();
   });
 });
+
+describe('<ui-canvas-cad> concordância e chanfro', () => {
+  const a = { camadaId: 'c', id: 'a', clique: [-23, -50.998] as LatLonPar };
+  const b = { camadaId: 'c', id: 'corte', clique: [-22.9995, -50.995] as LatLonPar };
+
+  it('chanfra duas linhas, cria a ligação e desfaz tudo de uma vez', async () => {
+    const el = await montar();
+    const r = el.chanfrarFeicoes(a, b, 10);
+    expect(r.ok).toBe(true);
+    expect(el.obterFeicoes('c')).toHaveLength(3);
+    expect(coords(el, 'a')[1][1]).toBeLessThan(-50.995);
+    if (r.ok) el.desfazerBloco(r.inverso);
+    expect(el.obterFeicoes('c')).toHaveLength(2);
+    expect(coords(el, 'a')).toEqual([[-23, -51], [-23, -50.99]]);
+    el.remove();
+  });
+
+  it('linha de comando define a medida e liga a ferramenta', async () => {
+    const el = await montar();
+    expect(el.digitarComando('f 8').ok).toBe(true);
+    expect(el.ferramentaAtiva).toBe('concordar');
+    expect(el.digitarComando('12').ok).toBe(true);
+    expect(el.digitarComando('cha 2;3').ok).toBe(true);
+    expect(el.ferramentaAtiva).toBe('chanfrar');
+    expect(el.digitarComando('f -1').ok).toBe(false);
+    expect(el.concordarFeicoes(a, null as never, 5).ok).toBe(false);
+    expect(el.concordarFeicoes(a, b, 1e9).ok).toBe(false);
+    expect(coords(el, 'a')).toEqual([[-23, -51], [-23, -50.99]]);
+    el.remove();
+  });
+});
+
+describe('<ui-canvas-cad> matriz', () => {
+  it('copia em grade, desfaz de uma vez e aceita linha de comando', async () => {
+    const el = await montar();
+    const refs = [{ camadaId: 'c', id: 'a' }];
+    const r = el.matrizFeicoes(refs, { tipo: 'retangular', linhas: 2, colunas: 3, dx: 1500, dy: 100 });
+    expect(r.ok).toBe(true);
+    expect(el.obterFeicoes('c')).toHaveLength(7);
+    if (r.ok) el.desfazerBloco(r.inverso);
+    expect(el.obterFeicoes('c')).toHaveLength(2);
+    expect(el.matrizFeicoes(refs, null as never).ok).toBe(false);
+    el.selecionarFeicao('c', 'a');
+    expect(el.digitarComando('ar 2;2;5;5').ok).toBe(true);
+    expect(el.ferramentaAtiva).toBe('matriz');
+    expect(el.digitarComando('arp 8').ok).toBe(true);
+    expect(el.ferramentaAtiva).toBe('matriz-polar');
+    expect(el.digitarComando('ar 0').ok).toBe(false);
+    el.remove();
+  });
+});
+
+describe('<ui-canvas-cad> hachura', () => {
+  it('aplica só nas áreas, tira com null e desfaz', async () => {
+    const el = await montar();
+    el.adicionarFeicao('c', { id: 'q', geometria: { tipo: 'Polygon', aneis: [[[-23, -51], [-23, -50.999], [-22.999, -50.999]]] } });
+    const estilo = () => el.obterFeicoes('c').find((f) => f.id === 'q')!.estilo;
+    const refs = [{ camadaId: 'c', id: 'q' }, { camadaId: 'c', id: 'a' }];
+    const r = el.hachurarFeicoes(refs, { angulo: 30, espacamento: 10 });
+    expect(r.ok && r.refs).toHaveLength(1);
+    expect(estilo()?.hachura).toEqual({ angulo: 30, espacamento: 10 });
+    expect(el.hachurarFeicoes(refs, null).ok).toBe(true);
+    expect(estilo()?.hachura).toBeNull();
+    if (r.ok) el.desfazerBloco(r.inverso);
+    expect(estilo()?.hachura).toBeUndefined();
+    expect(el.hachurarFeicoes([{ camadaId: 'c', id: 'a' }], {}).ok).toBe(false);
+    expect(el.hachurarFeicoes(refs, 'x' as never).ok).toBe(false);
+    expect(el.hachurarFeicoes(refs, [] as never).ok).toBe(false);
+    expect(el.digitarComando('h 60;12;1').ok).toBe(true);
+    expect(el.ferramentaAtiva).toBe('hachura');
+    el.remove();
+  });
+});

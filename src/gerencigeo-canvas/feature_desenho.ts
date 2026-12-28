@@ -15,7 +15,7 @@ import {
 
 export const FERRAMENTAS = [
   'ponto', 'linha', 'poligono', 'retangulo', 'elipse', 'poligono-regular', 'estrela', 'circulo', 'texto', 'caneta',
-  'medir-distancia', 'medir-area', 'dividir', 'offset', 'selecao-laco', 'conta-gotas', 'mover', 'girar', 'escalar', 'espelhar', 'aparar', 'estender',
+  'medir-distancia', 'medir-area', 'dividir', 'offset', 'selecao-laco', 'conta-gotas', 'mover', 'girar', 'escalar', 'espelhar', 'aparar', 'estender', 'concordar', 'chanfrar', 'matriz', 'matriz-polar', 'hachura',
   'cota', 'cota-linear', 'cota-angular'
 ] as const;
 

@@ -2,6 +2,18 @@
 
 ## Não publicado
 
+### Concordância e chanfro (minor)
+
+- **`<ui-canvas-cad>`:** novos `concordarFeicoes(a, b, raio)` e `chanfrarFeicoes(a, b, d1, d2?)`, entre duas linhas ou dois lados vizinhos da mesma linha/polígono, com um patch `inverso`.
+- **Ferramentas de mouse** `concordar` e `chanfrar` (barra e linha de comando: `f 5`, `cha 2;3`), com campo de raio/distâncias na instrução da tela; `definirRaioConcordancia` e `definirDistanciasChanfro`.
+- O arco é uma curva Bézier editável; as curvas já existentes na feição são mantidas.
+- **Núcleo puro:** `fazerCanto`.
+
+### Matriz e hachura (minor)
+
+- **Matriz:** `matrizFeicoes(refs, definicao)`, grade ou polar; ferramentas `matriz`/`matriz-polar` com prévia (comandos `ar 2;3;10;10`, `arp 6;360`). Núcleo puro `copiasEmMatriz`.
+- **Hachura:** `estilo.hachura` na feição e na camada (`angulo`, `espacamentoMetros` que acompanha o zoom ou `espacamento` em px, `espessura`, `cor`, `cruzada`), `hachurarFeicoes(refs, hachura | null)` e a ferramenta `hachura` (comando `h 45;2;0`, em metros).
+
 ### Girar, espelhar, escalar, aparar e estender (minor)
 
 - **`<ui-canvas-cad>`:** novos `girarFeicoes`, `escalarFeicoes`, `espelharFeicoes`, `apararFeicao` e `estenderFeicao`, com o evento `cad-feicao-transformada` (patch `inverso` para `desfazerBloco`).

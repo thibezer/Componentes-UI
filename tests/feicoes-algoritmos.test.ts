@@ -298,8 +298,8 @@ describe('unidades e DMS', () => {
 });
 
 describe('SessaoDesenho', () => {
-  it('há exatamente 25 ferramentas e ehFerramenta valida', () => {
-    expect(FERRAMENTAS).toHaveLength(25);
+  it('há exatamente 30 ferramentas e ehFerramenta valida', () => {
+    expect(FERRAMENTAS).toHaveLength(30);
     expect(ehFerramenta('linha')).toBe(true);
     expect(ehFerramenta('x')).toBe(false);
     expect(ehFerramenta(null)).toBe(false);
@@ -422,10 +422,10 @@ describe('feicaoNoPonto (conta-gotas)', () => {
 });
 
 describe('barra de ferramentas (atributo)', () => {
-  it('sem atributo não mostra nada; "todas" mostra as 25; lista respeita a ordem canônica e ignora nomes inválidos', () => {
+  it('sem atributo não mostra nada; "todas" mostra as 30; lista respeita a ordem canônica e ignora nomes inválidos', () => {
     expect(interpretarFerramentas(null)).toEqual([]);
     expect(interpretarFerramentas('')).toEqual([]);
-    expect(interpretarFerramentas('todas')).toHaveLength(25);
+    expect(interpretarFerramentas('todas')).toHaveLength(30);
     expect(interpretarFerramentas('poligono, linha  xyz')).toEqual(['linha', 'poligono']);
   });
 });

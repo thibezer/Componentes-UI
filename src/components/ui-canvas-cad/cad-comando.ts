@@ -6,6 +6,7 @@
 import { interpretarComando } from '../../gerencigeo-canvas/feature_comando';
 import { PASSO_ORTO, PASSO_POLAR, rotuloTrava, type PassoTrava } from '../../gerencigeo-canvas/feature_trava';
 import type { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
+import type { FerramentaComMedidas } from './cad-gesto-medidas';
 import { ESPACO_GEOGRAFICO } from '../../gerencigeo-canvas/espaco';
 import type { LatLonPar } from '../../gerencigeo-canvas/feature_types';
 
@@ -21,6 +22,9 @@ export interface PortasComando {
   desenho: () => ControleDesenho | null;
   travaAtual: () => PassoTrava;
   definirTrava: (passo: PassoTrava) => void;
+  definirMedidas: (ferramenta: FerramentaComMedidas, valores: readonly number[]) => boolean;
+  /** Ferramenta ligada agora (para um número solto virar raio ou distância do chanfro). */
+  ferramentaAtiva?: () => string | null;
 }
 
 const feito = (mensagem = ''): ResultadoComando => ({ ok: true, mensagem });
@@ -29,7 +33,14 @@ const recusa = (mensagem: string): ResultadoComando => ({ ok: false, mensagem })
 export function executarComando(texto: unknown, p: PortasComando): ResultadoComando {
   const c = interpretarComando(texto);
   if (c.tipo === 'invalido') return recusa(`Comando desconhecido: ${c.texto}`);
-  if (c.tipo === 'ferramenta') return p.definirFerramenta(c.ferramenta).ok ? feito() : recusa('Não foi possível ligar a ferramenta');
+  if (c.tipo === 'ferramenta') {
+    if (c.valores && !p.definirMedidas(c.ferramenta as FerramentaComMedidas, c.valores)) return recusa('Medida inválida');
+    return p.definirFerramenta(c.ferramenta).ok ? feito() : recusa('Não foi possível ligar a ferramenta');
+  }
+  const ativa = p.ferramentaAtiva?.();
+  if (c.tipo === 'distancia' && (ativa === 'concordar' || ativa === 'chanfrar')) {
+    return p.definirMedidas(ativa, [c.valor]) ? feito() : recusa('Medida inválida');
+  }
   if (c.tipo === 'sair') {
     p.definirFerramenta(null);
     return feito();

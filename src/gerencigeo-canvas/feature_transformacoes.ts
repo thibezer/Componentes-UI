@@ -10,6 +10,8 @@ import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 
 export type Transformacao =
   | { tipo: 'girar'; centro: LatLonPar; graus: number }
+  /** Desloca `dx` para leste e `dy` para norte, medidos no plano local de `centro`. */
+  | { tipo: 'mover'; centro: LatLonPar; dx: number; dy: number }
   | { tipo: 'escalar'; centro: LatLonPar; fator: number }
   /** Espelha em relação à reta que passa por `a` e `b`. */
   | { tipo: 'espelhar'; a: LatLonPar; b: LatLonPar };
@@ -28,6 +30,10 @@ export function transformarGeometria(g: GeometriaFeicao, op: Transformacao, espa
     const r = (op.graus * Math.PI) / 180;
     const [c, s] = [Math.cos(r), Math.sin(r)];
     em = (x, y) => [x * c - y * s, x * s + y * c];
+  } else if (op.tipo === 'mover') {
+    const { dx, dy } = op;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+    em = (x, y) => [x + dx, y + dy];
   } else if (op.tipo === 'escalar') {
     if (!(op.fator > 0) || !Number.isFinite(op.fator)) return null;
     em = (x, y) => [x * op.fator, y * op.fator];
