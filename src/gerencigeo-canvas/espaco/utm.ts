@@ -3,6 +3,8 @@
  * Usada pelo modo plano cartográfico do offset e pelos utilitários de coordenadas.
  */
 
+import { ELIPSOIDE_GRS80, type Elipsoide } from './datum';
+
 export interface CoordenadaUTM {
   este: number;
   norte: number;
@@ -10,11 +12,7 @@ export interface CoordenadaUTM {
   hemisferio: 'N' | 'S';
 }
 
-const GRS80_A = 6378137.0;
-const GRS80_F = 1 / 298.257222101;
 const UTM_K0 = 0.9996;
-const GRS80_E2 = GRS80_F * (2 - GRS80_F);
-const GRS80_EP2 = GRS80_E2 / (1 - GRS80_E2);
 
 /** Fuso UTM natural (1 a 60) para uma longitude em graus decimais. */
 export function fusoUtmNatural(lon: number): number {
@@ -24,7 +22,10 @@ export function fusoUtmNatural(lon: number): number {
 /**
  * Converte latitude e longitude (graus decimais SIRGAS 2000 / WGS-84) para UTM sem arredondamento prematuro.
  */
-export function latLonParaUtmExato(lat: number, lon: number, fusoForcado?: number): CoordenadaUTM | null {
+export function latLonParaUtmExato(lat: number, lon: number, fusoForcado?: number, elipsoide: Elipsoide = ELIPSOIDE_GRS80): CoordenadaUTM | null {
+  const GRS80_A = elipsoide.a;
+  const GRS80_E2 = elipsoide.f * (2 - elipsoide.f);
+  const GRS80_EP2 = GRS80_E2 / (1 - GRS80_E2);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 84 || Math.abs(lon) > 180) {
     return null;
   }
@@ -88,8 +89,12 @@ export function utmParaLatLon(
   este: number,
   norte: number,
   fuso: number,
-  hemisferio: 'N' | 'S' = 'S'
+  hemisferio: 'N' | 'S' = 'S',
+  elipsoide: Elipsoide = ELIPSOIDE_GRS80
 ): [number, number] | null {
+  const GRS80_A = elipsoide.a;
+  const GRS80_E2 = elipsoide.f * (2 - elipsoide.f);
+  const GRS80_EP2 = GRS80_E2 / (1 - GRS80_E2);
   if (!Number.isFinite(este) || !Number.isFinite(norte) || !Number.isInteger(fuso) || fuso < 1 || fuso > 60) {
     return null;
   }

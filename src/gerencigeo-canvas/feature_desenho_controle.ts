@@ -9,6 +9,7 @@ import {
 import { htmlMarcadorSnap, type ResultadoSnap, type TipoSnap } from './feature_snap';
 import { CSS_POSICAO_HUD, acoplarHud, chamarSeguro, type HudAcoplado, type OpcaoHud } from './feature_hud';
 import { criarCamadaCurva } from './curva_leaflet';
+import { PASSO_POLAR, aplicarTrava, passoDaTecla, rotuloTrava, type PassoTrava } from './feature_trava';
 
 /*
  * Camada visual das ferramentas de desenho: traduz mouse e teclado em chamadas à `SessaoDesenho`,
@@ -60,6 +61,10 @@ export interface DependenciasDesenho {
   map: L.Map;
   buscarSnap: (coord: LatLonPar, referencia?: LatLonPar) => ResultadoSnap | null;
   snapAtivo: () => boolean;
+  /** Passo da trava de direção (orto/polar) em graus; `null` ou ausente = livre. */
+  travaAngular?: () => PassoTrava;
+  /** F8/F10 com a ferramenta ativa. */
+  aoTravaAngular?: (passo: PassoTrava) => void;
   /** Geometria pronta de uma ferramenta de criação/divisão (`texto` vem do campo de entrada). */
   aoGeometria: (ferramenta: Ferramenta, geometria: GeometriaFeicao) => void;
   aoMedir: (info: InfoMedicao) => void;
@@ -106,18 +111,20 @@ export interface EstadoDesenho {
   sequencial: boolean;
   /** Já há pontos suficientes para concluir. */
   podeConcluir: boolean;
+  /** Trava de direção ligada ("Orto", "Polar 45°") ou vazio. */
+  trava: string;
 }
 
 const ESTADO_DESENHO_INATIVO: EstadoDesenho = Object.freeze({
-  ativo: false, ferramenta: null, nome: '', dica: '', nos: 0, medida: '', sequencial: false, podeConcluir: false
+  ativo: false, ferramenta: null, nome: '', dica: '', nos: 0, medida: '', sequencial: false, podeConcluir: false, trava: ''
 });
 
 const NOME: Record<Ferramenta, string> = {
   ponto: 'Ponto', linha: 'Linha', poligono: 'Polígono', retangulo: 'Retângulo', elipse: 'Elipse',
   'poligono-regular': 'Polígono regular (hexágono)', estrela: 'Estrela', circulo: 'Círculo',
   texto: 'Texto', caneta: 'Caneta (Bézier)', 'medir-distancia': 'Medir distância', 'medir-area': 'Medir área',
-  dividir: 'Dividir polígono', offset: 'Offset', 'selecao-laco': 'Seleção por laço', 'conta-gotas': 'Conta-gotas',
-  mover: 'Mover'
+  dividir: 'Dividir polígono', offset: 'Offset', 'selecao-laco': 'Seleção por laço', 'conta-gotas': 'Conta-gotas', girar: 'Girar', escalar: 'Escalar', espelhar: 'Espelhar', aparar: 'Aparar', estender: 'Estender',
+  mover: 'Mover', cota: 'Cota alinhada', 'cota-linear': 'Cota linear', 'cota-angular': 'Cota angular'
 };
 
 const DICA: Record<Ferramenta, string> = {
@@ -129,7 +136,12 @@ const DICA: Record<Ferramenta, string> = {
   'medir-area': 'Clique nos vértices · Enter conclui', dividir: 'Desenhe a linha de corte · Enter aplica', offset: 'Clique no objeto e depois do lado do offset',
   'selecao-laco': 'Desenhe o laço · Enter ou 1º ponto fecha e seleciona',
   'conta-gotas': 'Clique numa feição para copiar o estilo',
-  mover: 'Clique na referência e depois no destino · Shift trava a direção · Esc cancela'
+  mover: 'Clique na referência e depois no destino · Shift trava a direção · Esc cancela',
+  girar: 'Clique no centro, na referência e no destino · Shift trava em 45°', escalar: 'Clique no centro, na referência e no destino',
+  espelhar: 'Clique em dois pontos do eixo · Ctrl no segundo mantém o original',
+  aparar: 'Clique no trecho a apagar · Esc encerra', estender: 'Clique perto da ponta a prolongar · Esc encerra',
+  cota: 'Clique em dois pontos e depois na posição da cota', 'cota-linear': 'Clique em dois pontos e depois na posição da cota',
+  'cota-angular': 'Clique no vértice, nos dois lados e na posição do arco'
 };
 
 export class ControleDesenho {
@@ -259,7 +271,7 @@ export class ControleDesenho {
     const bruta: LatLonPar = [e.latlng.lat, e.latlng.lng];
     if (!this.dep.snapAtivo()) {
       this.esconderSnap();
-      return bruta;
+      return this.travar(bruta, e);
     }
     const s = this.dep.buscarSnap(bruta, this.sessao?.ancoraEntrada ?? undefined);
     if (s) {
@@ -267,7 +279,16 @@ export class ControleDesenho {
       return s.coordenada;
     }
     this.esconderSnap();
-    return bruta;
+    return this.travar(bruta, e);
+  }
+
+  /** Orto/polar (ou Shift) no ponto livre, só onde a ferramenta mede ângulo; o snap tem prioridade. */
+  private travar(bruta: LatLonPar, e: L.LeafletMouseEvent): LatLonPar {
+    const s = this.sessao;
+    if (!s || this.arrastando) return bruta;
+    const passo = this.dep.travaAngular?.() ?? (e.originalEvent?.shiftKey ? PASSO_POLAR : null);
+    if (passo === null || !s.camposEntrada().some((c) => c.id === 'angulo')) return bruta;
+    return aplicarTrava(s.ancoraEntrada, bruta, passo);
   }
 
   private repetido(e: L.LeafletMouseEvent): boolean {
@@ -396,6 +417,12 @@ export class ControleDesenho {
       else if (this.painelEntrada || s.temValores) this.cancelarEntrada();
       else if (s.nos > 0) this.reiniciar();
       else this.desativar();
+      e.preventDefault();
+      return;
+    }
+    const trava = passoDaTecla(e.key, this.dep.travaAngular?.() ?? null);
+    if (trava !== undefined && this.dep.aoTravaAngular) {
+      this.dep.aoTravaAngular(trava);
       e.preventDefault();
       return;
     }
@@ -801,7 +828,8 @@ export class ControleDesenho {
       nos: s.nos,
       medida: this.medidaAtual,
       sequencial: s.ehSequencial,
-      podeConcluir: s.podeConcluir
+      podeConcluir: s.podeConcluir,
+      trava: rotuloTrava(this.dep.travaAngular?.() ?? null)
     };
   }
 
@@ -843,7 +871,7 @@ export class ControleDesenho {
     const aviso = campo('aviso');
     aviso.style.color = '#fbbf24';
     aviso.setAttribute('role', 'status');
-    hud.append(titulo, campo('nos'), campo('medida'), dica, aviso);
+    hud.append(titulo, campo('trava'), campo('nos'), campo('medida'), dica, aviso);
     if (s.ehSequencial) hud.append(botao('Concluir', () => this.concluir(), true));
     hud.append(botao('Sair', () => this.desativar()));
     L.DomEvent.disableClickPropagation(hud);
@@ -854,6 +882,8 @@ export class ControleDesenho {
   private atualizarHud(previa: GeometriaFeicao | null): void {
     const s = this.sessao;
     if (!s || (!this.hud && !this.dep.aoEstado)) return;
+    const trava = this.hud?.querySelector('[data-campo="trava"]');
+    if (trava) trava.textContent = rotuloTrava(this.dep.travaAngular?.() ?? null);
     const nos = this.hud?.querySelector('[data-campo="nos"]');
     const medida = this.hud?.querySelector('[data-campo="medida"]');
     if (nos) nos.textContent = s.nos > 0 ? `Nós: ${s.nos}` : '';
@@ -873,11 +903,18 @@ export class ControleDesenho {
     if (this.dep.aoEstado) chamarSeguro(this.dep.aoEstado, this.estado);
   }
 
-  /** Para os testes: simula um clique na coordenada, sem passar pelo mapa. */
-  public clicarEm(coord: LatLonPar): void {
+  /** Coloca um ponto na coordenada, sem passar pelo mapa (sem snap nem trava). `false` = recusado. */
+  public clicarEm(coord: LatLonPar): boolean {
     const s = this.sessao;
-    if (!s) return;
-    this.aplicarResultado(s.clicar(coord));
+    if (!s) return false;
+    const r = s.clicar(coord);
+    this.aplicarResultado(r);
+    return !r.aviso;
+  }
+
+  /** Redesenha a barra depois de ligar ou desligar a trava. */
+  public atualizarTrava(): void {
+    this.atualizar();
   }
 
   private aplicarResultado(r: ResultadoClique): void {

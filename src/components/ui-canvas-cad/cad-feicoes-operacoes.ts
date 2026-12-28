@@ -14,8 +14,32 @@ import {
 import { lerMarcasDeBloco, semMarcasDeBloco } from '../../gerencigeo-canvas/blocos/marcas';
 import {
   TIPO_CAMADA_FEICOES,
-  type LoteFeicoes, type RecusaMovimento, type ResultadoLote, type ResultadoMoverFeicoes
+  type LoteFeicoes, type MotivoRecusaMovimento, type RecusaMovimento, type ResultadoLote, type ResultadoMoverFeicoes
 } from './cad-feicoes-tipos';
+
+import { apararTraco, estenderTraco, tracosDeCorte, transformarGeometria, type Transformacao } from '../../gerencigeo-canvas/feature_transformacoes';
+
+/** `Transformacao` com o `centro` opcional (padrão: o meio do envelope das feições). */
+export type PedidoTransformacao =
+  | { tipo: 'girar'; graus: number; centro?: LatLonPar }
+  | { tipo: 'escalar'; fator: number; centro?: LatLonPar }
+  | { tipo: 'espelhar'; a: LatLonPar; b: LatLonPar };
+
+export type ResultadoTransformacao =
+  | { ok: true; refs: RefFeicao[]; inverso: { camadas: Record<string, { adicionar: Feicao[]; remover: string[] }> } }
+  | { ok: false; motivo: MotivoRecusaMovimento | 'sem-feicoes' | 'parametro-invalido' | 'geometria-invalida' | 'sem-limite' };
+
+type MudancaFeicao = { camadaId: string; antiga?: Feicao; nova: Feicao };
+
+function centroDe(feicoes: readonly Feicao[]): LatLonPar {
+  const pts = feicoes.flatMap((f): LatLonPar[] => {
+    const g = f.geometria;
+    return g.tipo === 'Circle' ? [g.centro] : g.tipo === 'Point' || g.tipo === 'Text' ? [g.coordenada] : tracosDeCorte(g).flat();
+  });
+  const meio = (i: 0 | 1) => (pts.reduce((m, p) => Math.min(m, p[i]), Infinity) + pts.reduce((m, p) => Math.max(m, p[i]), -Infinity)) / 2;
+  return [meio(0), meio(1)];
+}
+
 
 export interface PortasOperacoes {
   /** Várias gravações numa só transação (um só `aposDados`). */
@@ -245,6 +269,79 @@ export class OperacoesFeicoes {
       console.error('[ui-canvas-cad] falha ao mover feições', erro);
       return { ok: false, motivo: 'geometria-invalida', recusadas: [] };
     }
+  }
+
+  /**
+   * Gira, espelha ou escala as feições numa só transação (`cad-feicao-transformada`, com o patch `inverso` de
+   * `desfazerBloco`). Sem `centro`, usa o meio do envelope delas. Com `copiar`, os originais ficam. Nunca lança.
+   */
+  public transformarFeicoes(refs: readonly RefFeicao[], op: PedidoTransformacao, opcoes: { copiar?: boolean } = {}): ResultadoTransformacao {
+    try {
+      const { moviveis, recusadas } = this.classificarMovimento(refs);
+      this.emitirRecusasMovimento(recusadas);
+      if (moviveis.length === 0) return { ok: false, motivo: recusadas[0]?.motivo ?? 'sem-feicoes' };
+      const completa = op?.tipo !== 'espelhar' && !op?.centro ? { ...op, centro: centroDe(moviveis) } : op;
+      const novas: Array<{ f: Feicao; g: GeometriaFeicao }> = [];
+      for (const f of moviveis) {
+        const g = transformarGeometria(f.geometria, completa as Transformacao);
+        if (!g) return { ok: false, motivo: 'parametro-invalido' };
+        novas.push({ f, g });
+      }
+      const mudancas: MudancaFeicao[] = novas.map(({ f, g }) => opcoes.copiar
+        ? { camadaId: f.camadaId, nova: clonarFeicao(f, this.p.idLivre(f.camadaId, `${f.id}-copia`), g) }
+        : { camadaId: f.camadaId, antiga: f, nova: { ...f, geometria: g } });
+      return this.gravar(op.tipo, mudancas);
+    } catch (erro) {
+      console.error('[ui-canvas-cad] falha ao transformar feições', erro);
+      return { ok: false, motivo: 'geometria-invalida' };
+    }
+  }
+
+  /** Apaga o trecho clicado (`aparar`) ou prolonga a ponta até o limite (`estender`); os limites são as feições visíveis. */
+  public ajustarTraco(modo: 'aparar' | 'estender', camadaId: string, id: string, clique: LatLonPar, limites: readonly Feicao[]): ResultadoTransformacao {
+    try {
+      const { moviveis, recusadas } = this.classificarMovimento([{ camadaId, id }]);
+      this.emitirRecusasMovimento(recusadas);
+      const f = moviveis[0];
+      if (!f) return { ok: false, motivo: recusadas[0]?.motivo ?? 'sem-feicoes' };
+      const cortes = limites.filter((l) => !(l.camadaId === camadaId && l.id === id)).flatMap((l) => tracosDeCorte(l.geometria));
+      const estendida = modo === 'estender' ? estenderTraco(f.geometria, cortes, clique) : null;
+      const geometrias = modo === 'aparar' ? apararTraco(f.geometria, cortes, clique) : estendida && [estendida];
+      if (!geometrias?.length) return { ok: false, motivo: 'sem-limite' };
+      const [primeira, ...resto] = geometrias;
+      const mudancas: MudancaFeicao[] = [{ camadaId, antiga: f, nova: { ...f, geometria: primeira } }];
+      resto.forEach((g, i) => mudancas.push({ camadaId, nova: clonarFeicao(f, this.p.idLivre(camadaId, `${id}-parte${i + 2}`), g) }));
+      return this.gravar(modo, mudancas);
+    } catch (erro) {
+      console.error('[ui-canvas-cad] falha ao aparar/estender', erro);
+      return { ok: false, motivo: 'geometria-invalida' };
+    }
+  }
+
+  private gravar(operacao: string, mudancas: MudancaFeicao[]): ResultadoTransformacao {
+    const feitas: MudancaFeicao[] = [];
+    this.p.transacao(() => {
+      for (const camadaId of new Set(mudancas.map((m) => m.camadaId))) {
+        const daCamada = mudancas.filter((m) => m.camadaId === camadaId);
+        const r = this.p.aplicarLote(camadaId, { adicionar: daCamada.map((m) => m.nova) });
+        const negadas = new Set(r.recusadas);
+        feitas.push(...daCamada.filter((m) => !negadas.has(m.nova.id)));
+      }
+    });
+    if (feitas.length === 0) return { ok: false, motivo: 'geometria-invalida' };
+    const inverso: { camadas: Record<string, { adicionar: Feicao[]; remover: string[] }> } = { camadas: {} };
+    for (const m of feitas) {
+      const c = (inverso.camadas[m.camadaId] ??= { adicionar: [], remover: [] });
+      if (m.antiga) c.adicionar.push(m.antiga);
+      else c.remover.push(m.nova.id);
+    }
+    const refs = feitas.map((m) => ({ camadaId: m.camadaId, id: m.nova.id }));
+    this.p.emitir('cad-feicao-transformada', {
+      operacao, refs,
+      feicoes: refs.map((r) => this.p.buscar(r.camadaId, r.id)).filter((f): f is Feicao => !!f),
+      inverso
+    });
+    return { ok: true, refs, inverso };
   }
 
   /** Copia a feição deslocada (em metros para leste/norte). */

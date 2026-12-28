@@ -4,3 +4,4 @@ export { ESPACO_GEOGRAFICO } from './espaco_geografico';
 export { ESPACO_PLANO, MM_POR_UNIDADE, areaComSinal, deMm, ehUnidadePrancha, paraMm, type UnidadePrancha } from './espaco_plano';
 export * from './espaco_matriz';
 export * from './utm';
+export * from './datum';

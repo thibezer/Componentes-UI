@@ -3,6 +3,8 @@
  * Gesto igual ao dos blocos (`cad-bloco-gesto.ts`): clique no ponto de referência, depois clique no destino, com prévia ao vivo.
  * Responsabilidade única: ouvir o mapa durante o gesto, aplicar snap e ortogonal (Shift) e entregar o deslocamento a
  * `moverFeicoes` (uma transação, um evento `cad-feicao-movida`, patch inverso); a conta é do L2 (`deslocarGeometria`).
+ * O mesmo gesto serve a `girar` e `escalar` (centro, referência, destino), `espelhar` (dois pontos do eixo; Ctrl copia)
+ * e `aparar`/`estender` (cada clique num traço age nele; as demais feições visíveis são o limite).
  *
  * Esc ou botão direito cancela e devolve a tela ao que está gravado. Nunca lança.
  */
@@ -13,9 +15,17 @@ import type { ResultadoSnap } from '../../gerencigeo-canvas/feature_snap';
 import { deslocarGeometria } from '../../gerencigeo-canvas/feature_algoritmos';
 import { restringirAngulo } from '../../gerencigeo-canvas/feature_edicao_nos';
 import { deslocamentoDoGesto } from '../../gerencigeo-canvas/blocos/gesto';
+import { transformarGeometria, type Transformacao } from '../../gerencigeo-canvas/feature_transformacoes';
+import type { PedidoTransformacao, ResultadoTransformacao } from './cad-feicoes-operacoes';
 import { focoEmCampoDeTexto } from '../../core/alvo-digitavel';
 import { ListenerBag } from '../../core/listener-bag';
+import { BarraDicaGesto, textoDoPasso } from './cad-gesto-dicas';
+import { PASSO_ORTOGONAL_GRAUS, pedidoDoGesto } from './cad-gesto-transformacao';
 import type { MotivoRecusaMovimento, RecusaMovimento, ResultadoMoverFeicoes } from './cad-feicoes-tipos';
+
+export const FERRAMENTAS_DE_GESTO = ['mover', 'girar', 'escalar', 'espelhar', 'aparar', 'estender'] as const;
+export type FerramentaGesto = (typeof FERRAMENTAS_DE_GESTO)[number];
+export const ehFerramentaDeGesto = (v: unknown): v is FerramentaGesto => (FERRAMENTAS_DE_GESTO as readonly unknown[]).includes(v);
 
 export type MotivoFimMover = 'concluido' | 'cancelado' | 'substituido' | 'desconectado' | 'erro';
 
@@ -37,22 +47,30 @@ export interface PortasGestoMover {
   /** Mostra a feição com a geometria provisória (nada é gravado). */
   previsualizar: (f: Feicao) => void;
   mover: (refs: readonly RefFeicao[], lesteM: number, norteM: number) => ResultadoMoverFeicoes;
+  transformar: (refs: readonly RefFeicao[], op: PedidoTransformacao, opcoes: { copiar?: boolean }) => ResultadoTransformacao;
+  ajustar: (modo: 'aparar' | 'estender', camadaId: string, id: string, clique: LatLonPar) => ResultadoTransformacao;
+  /** Feição sob o ponteiro (coordenadas de tela). */
+  feicaoEm: (clientX: number, clientY: number) => Feicao | null;
   /** Edição de vértices ou ferramenta de desenho em andamento: o gesto não começa. */
   ocupado: () => boolean;
-  /** A ferramenta ligou (`'mover'`) ou desligou (`null`): evento `cad-ferramenta` e botão da barra. */
-  aoFerramenta?: (ferramenta: 'mover' | null) => void;
+  /** `false` com `definirHuds({ desenho })` diferente do padrão: o app mostra a própria instrução. */
+  hudPermitido?: () => boolean;
+  /** A ferramenta ligou ou desligou (`null`): evento `cad-ferramenta` e botão da barra. */
+  aoFerramenta?: (ferramenta: FerramentaGesto | null) => void;
 }
 
 const COR = '#e65100';
-/** Shift trava a direção em múltiplos de 45° (0°, 45°, 90°...), como na edição de vértices. */
-const PASSO_ORTOGONAL_GRAUS = 45;
 
 export class GestoMoverFeicoes {
   private ativoAgora = false;
   private mapa: L.Map | null = null;
   private alvos: Feicao[] = [];
   private ref: LatLonPar | null = null;
+  /** `girar`/`escalar`: o segundo clique (a referência em torno do centro `ref`). */
+  private segundo: LatLonPar | null = null;
+  private modoAtual: FerramentaGesto = 'mover';
   private fantasma: L.LayerGroup | null = null;
+  private hud = new BarraDicaGesto();
   private duploCliqueAntes = false;
   private ouvintes = new ListenerBag();
 
@@ -62,14 +80,26 @@ export class GestoMoverFeicoes {
     return this.ativoAgora;
   }
 
+  public get modo(): FerramentaGesto | null {
+    return this.ativoAgora ? this.modoAtual : null;
+  }
+
   // ---- início ----
 
   /** Começa o gesto sobre `refs` (padrão: a seleção). Sem nada movível, recusa e emite `cad-movimento-recusado`. */
-  public iniciar(refs?: readonly RefFeicao[]): ResultadoGestoMover {
+  public iniciar(refs?: readonly RefFeicao[], modo: FerramentaGesto = 'mover'): ResultadoGestoMover {
     try {
       if (this.p.ocupado()) return { ok: false, motivo: 'ocupado' };
       const mapa = this.p.obterMapa();
       if (!mapa) return { ok: false, motivo: 'sem-mapa' };
+      if (modo === 'aparar' || modo === 'estender') {
+        if (this.ativoAgora) this.encerrar('substituido');
+        this.mapa = mapa;
+        this.alvos = [];
+        this.modoAtual = modo;
+        this.ligar();
+        return { ok: true };
+      }
       const alvo = Array.isArray(refs) ? refs : this.p.selecionadas().map((f) => ({ camadaId: f.camadaId, id: f.id }));
       if (alvo.length === 0) return { ok: false, motivo: 'sem-selecao' };
       const { moviveis, recusadas } = this.p.classificar(alvo);
@@ -80,6 +110,7 @@ export class GestoMoverFeicoes {
       if (this.ativoAgora) this.encerrar('substituido');
       this.mapa = mapa;
       this.alvos = moviveis;
+      this.modoAtual = modo;
       this.ligar();
       return { ok: true };
     } catch {
@@ -104,6 +135,7 @@ export class GestoMoverFeicoes {
     const map = this.mapa as L.Map;
     this.ativoAgora = true;
     this.ref = null;
+    this.segundo = null;
     this.fantasma = L.layerGroup().addTo(map);
     map.getContainer().style.cursor = 'crosshair';
     this.duploCliqueAntes = !!map.doubleClickZoom?.enabled?.();
@@ -112,8 +144,10 @@ export class GestoMoverFeicoes {
     map.on('mousemove', this.aoMover);
     map.on('contextmenu', this.aoBotaoDireito);
     this.ouvintes.add<KeyboardEvent>(window, 'keydown', this.aoTecla);
-    this.p.aoFerramenta?.('mover');
-    this.p.emitir('cad-mover-gesto-iniciado', { refs: this.refsAlvos() });
+    this.p.aoFerramenta?.(this.modoAtual);
+    this.p.emitir('cad-mover-gesto-iniciado', { refs: this.refsAlvos(), modo: this.modoAtual });
+    if (this.p.hudPermitido?.() ?? true) this.hud.montar(map.getContainer());
+    this.dica();
   }
 
   private encerrar(motivo: MotivoFimMover): void {
@@ -133,6 +167,7 @@ export class GestoMoverFeicoes {
       } catch { /* mapa já destruído */ }
     }
     try { this.fantasma?.remove(); } catch { /* idem */ }
+    this.hud.remover();
     this.fantasma = null;
     this.mapa = null;
     this.ref = null;
@@ -145,11 +180,21 @@ export class GestoMoverFeicoes {
       } catch { /* a tela se corrige no próximo desenho */ }
     }
     this.p.aoFerramenta?.(null);
-    this.p.emitir('cad-mover-gesto-encerrado', { refs, motivo });
+    this.p.emitir('cad-mover-gesto-encerrado', { refs, motivo, modo: this.modoAtual });
   }
 
   private refsAlvos(): RefFeicao[] {
     return this.alvos.map((f) => ({ camadaId: f.camadaId, id: f.id }));
+  }
+
+  // ---- instrução na tela ----
+
+  /** Atualiza a instrução do passo atual (evento `cad-mover-gesto-passo` para quem tem UI própria). */
+  private dica(aviso = ''): void {
+    const passo = !this.ref ? 0 : this.segundo ? 2 : 1;
+    const texto = textoDoPasso(this.modoAtual, passo, aviso);
+    this.hud.mostrar(texto);
+    this.p.emitir('cad-mover-gesto-passo', { modo: this.modoAtual, dica: texto });
   }
 
   // ---- eventos do mapa ----
@@ -171,11 +216,20 @@ export class GestoMoverFeicoes {
     try {
       if (!this.ativoAgora) return;
       if (e.originalEvent?.button !== undefined && e.originalEvent.button !== 0) return;
+      if (this.modoAtual === 'aparar' || this.modoAtual === 'estender') {
+        this.ajustarNoClique(e, this.modoAtual);
+        return;
+      }
       const c = this.coordenada(e);
       if (!c) return;
+      if (this.ref && this.modoAtual !== 'mover') {
+        this.concluirTransformacao(c, e);
+        return;
+      }
       if (!this.ref) {
         this.ref = c;
         this.desenharFantasma(c);
+        this.dica();
         return;
       }
       const d = deslocamentoDoGesto(this.ref, c);
@@ -188,11 +242,40 @@ export class GestoMoverFeicoes {
     }
   };
 
+  private ajustarNoClique(e: L.LeafletMouseEvent, modo: 'aparar' | 'estender'): void {
+    const o = e.originalEvent;
+    const ll = e.latlng;
+    if (!o || !ll || !Number.isFinite(ll.lat) || !Number.isFinite(ll.lng)) return;
+    const f = this.p.feicaoEm(o.clientX, o.clientY);
+    if (!f) return;
+    const r = this.p.ajustar(modo, f.camadaId, f.id, [ll.lat, ll.lng]); // a ferramenta segue ligada
+    this.dica(r.ok ? '' : r.motivo === 'sem-limite' ? 'Nada cruza esse trecho' : 'Essa feição não pode ser alterada');
+  }
+
+  private pedido(cursor: LatLonPar, shift: boolean): Transformacao | null {
+    const modo = this.modoAtual;
+    return modo === 'girar' || modo === 'escalar' || modo === 'espelhar'
+      ? pedidoDoGesto(modo, this.ref, this.segundo, cursor, shift)
+      : null;
+  }
+
+  private concluirTransformacao(c: LatLonPar, e: L.LeafletMouseEvent): void {
+    if (this.modoAtual !== 'espelhar' && !this.segundo) {
+      this.segundo = c;
+      this.dica();
+      return;
+    }
+    const op = this.pedido(c, !!e.originalEvent?.shiftKey);
+    if (!op || !this.alvos[0] || !transformarGeometria(this.alvos[0].geometria, op)) return; // ponto degenerado: espera outro clique
+    const r = this.p.transformar(this.refsAlvos(), op, { copiar: this.modoAtual === 'espelhar' && !!e.originalEvent?.ctrlKey });
+    this.encerrar(r.ok ? 'concluido' : 'erro');
+  }
+
   private aoMover = (e: L.LeafletMouseEvent): void => {
     try {
       if (!this.ativoAgora || !this.ref) return;
       const c = this.coordenada(e);
-      if (c) this.previa(c);
+      if (c) this.previa(c, !!e.originalEvent?.shiftKey);
     } catch { /* a prévia nunca derruba o mapa */ }
   };
 
@@ -213,9 +296,18 @@ export class GestoMoverFeicoes {
 
   // ---- prévia ----
 
-  private previa(atual: LatLonPar): void {
+  private previa(atual: LatLonPar, shift = false): void {
     const ref = this.ref;
     if (!ref) return;
+    if (this.modoAtual !== 'mover') {
+      const op = this.pedido(atual, shift);
+      for (const f of op ? this.alvos : []) {
+        const geometria = transformarGeometria(f.geometria, op as Transformacao);
+        if (geometria) this.p.previsualizar({ ...f, geometria });
+      }
+      this.desenharFantasma(atual);
+      return;
+    }
     const d = deslocamentoDoGesto(ref, atual);
     if (!d) return;
     for (const f of this.alvos) {

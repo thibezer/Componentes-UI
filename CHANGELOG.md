@@ -1,5 +1,23 @@
 # Changelog
 
+## Não publicado
+
+### Girar, espelhar, escalar, aparar e estender (minor)
+
+- **`<ui-canvas-cad>`:** novos `girarFeicoes`, `escalarFeicoes`, `espelharFeicoes`, `apararFeicao` e `estenderFeicao`, com o evento `cad-feicao-transformada` (patch `inverso` para `desfazerBloco`).
+- **Ferramentas de mouse:** `definirFerramenta('girar' | 'escalar' | 'espelhar' | 'aparar' | 'estender')`, também na barra de ferramentas.
+- **Instrução na tela** a cada passo dessas ferramentas e do `mover` (evento `cad-mover-gesto-passo`; some com `definirHuds({ desenho: 'nenhum' })`).
+- **Trava de direção** no desenho: orto (F8) e polar (F10), Shift trava em 45° enquanto pressionado; `definirTravaAngular(passo)`, evento `cad-trava-angular`. O snap tem prioridade.
+- **Linha de comando** (atributo `linha-comando` ou `digitarComando(texto)`, evento `cad-comando`): atalhos de ferramentas, `x;y`, `@dx;dy`, `dist<ang`, distância direta, `orto`, `polar 30`.
+- **Cotas** no padrão CAD: alinhada, horizontal/vertical e angular (ferramentas `cota`, `cota-linear`, `cota-angular`; comandos `dal`, `dli`, `dan`), com estilo configurável (`definirEstiloCota`), API `definirCotas`/`obterCotas` e evento `cad-cotas-alteradas`. A cota é associativa (acompanha os vértices da feição) e se desfaz com `desfazerCotas(inverso)`.
+- **Núcleo puro:** `transformarGeometria`, `apararTraco`, `estenderTraco` e `tracosDeCorte`.
+
+### Importar e exportar DXF (minor)
+
+- **`<ui-canvas-cad>`:** novos métodos `importarDxf(texto, { sistema })` (camadas `dxf:<nome>`) e `exportarDxf(opcoes)` (DXF R12, padrão UTM SIRGAS 2000).
+- Também `importarDxfAsync`, UTM em SAD69 (`datum`), aviso de DWG e de coordenadas fora do sistema, camadas desligadas e altura (Z).
+- **Núcleo puro:** `importarDxf`, `exportarDxf`, `decodificarDxf`, `aciParaHex` e `hexParaAci` no entrypoint `./canvas`. Detalhes e limitações em `docs/dxf.md`. DWG não é suportado.
+
 ## 2.67.0 — 2026-12-15
 
 > No app: `npm install @thibezer/ui-components-kit@2.67.0` (ou `npm run update:kit`).

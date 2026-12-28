@@ -66,6 +66,22 @@ parametrizado para cada uma (`tests/feicoes-ferramentas-lacunas.test.ts`).
      remover a original. Sem seleção envolvida, `dividir` continua ativa para o próximo corte.
 4. As demais ferramentas não mexem na seleção (criar uma feição não a seleciona).
 
+## Transformar, aparar e estender
+
+| Ferramenta | Cliques | API |
+|---|---|---|
+| `girar` | centro, referência, destino (Shift: passos de 45°) | `girarFeicoes(refs, graus, centro?)` |
+| `escalar` | centro, referência, destino | `escalarFeicoes(refs, fator, centro?)` |
+| `espelhar` | dois pontos do eixo (Ctrl no segundo: copia) | `espelharFeicoes(refs, a, b, { copiar })` |
+| `aparar` | no trecho a apagar; segue ligada | `apararFeicao(camadaId, id, clique)` |
+| `estender` | perto da ponta a prolongar; segue ligada | `estenderFeicao(camadaId, id, clique)` |
+
+Os limites de aparar/estender são as demais feições visíveis. Evento `cad-feicao-transformada`:
+`{ operacao, refs, feicoes, inverso }`; `desfazerBloco(inverso)` desfaz. O gesto usa os eventos
+`cad-mover-gesto-iniciado`/`-encerrado`, agora com `modo`. Cada passo mostra a instrução na tela e emite
+`cad-mover-gesto-passo` `{ modo, dica }`; `definirHuds({ desenho: 'nenhum' })` (ou UI própria) oculta a barra do kit. Camada ou feição bloqueada e feição de bloco são recusadas
+(`cad-movimento-recusado`). Aparar uma curva a transforma em vértices; linhas multiparte e polígonos com furo não são aparados.
+
 ## Ferramenta `mover` (feições comuns pelo mouse)
 
 Move a **seleção** (uma ou várias feições, de uma ou várias camadas desbloqueadas). Gesto igual ao dos blocos:
@@ -196,3 +212,63 @@ As operações puras estão em `feature_edicao_nos.ts` (`definirTipoDoNo`, `mold
 
 **Atalhos com vários canvases:** com mais de um `<ui-canvas-cad>` na página, **S** (snap) e **Enter** (editar) valem só no
 canvas sob o mouse ou com foco; com um único canvas valem em qualquer lugar da página, como antes.
+
+## Trava de direção e linha de comando
+
+**Trava** (linha, polígono, caneta, medições, divisão, laço, polígono regular e estrela): F8 = orto (90°), F10 = polar (45°),
+Shift = 45° enquanto pressionado. `definirTravaAngular(30)` usa outro passo; `null` desliga. O snap tem prioridade.
+Evento `cad-trava-angular` `{ passo }`; `cad-desenho-estado` traz o rótulo em `trava`.
+
+**Linha de comando**: atributo `linha-comando` mostra a caixa; `digitarComando(texto)` funciona com ou sem ela e devolve
+`{ ok, mensagem }` (evento `cad-comando` `{ texto, resultado }`). Vírgula ou ponto decimal; pares separados por `;` ou espaço.
+
+| Digite | Efeito |
+|---|---|
+| `l`, `pl`, `r`, `c`, `m`, `ro`, `sc`, `mi`, `tr`, `ex`... | liga a ferramenta (nomes completos também) |
+| `-51,5;-23` | ponto em longitude;latitude |
+| `@10;5` | 10 m a leste e 5 m a norte do último ponto |
+| `20<45` | 20 m a 45° (0° = leste, anti-horário) |
+| `20` | 20 m na direção do cursor (ou raio do círculo) |
+| `orto`, `polar 30`, `orto off` | trava |
+| Enter vazio, `u`, `esc` | concluir, desfazer ponto, sair |
+
+Coordenadas digitadas valem para as ferramentas de desenho; nas de transformação (mover, girar...) a marcação é pelo mouse.
+
+## Cotas
+
+Padrão CAD. Ferramentas `cota` (alinhada), `cota-linear` (horizontal/vertical conforme o lado) e `cota-angular`
+(comandos `dal`, `dli`, `dan`). Dois pontos (ou vértice e dois lados) e o clique da posição; botão direito desfaz, Esc sai.
+Clique numa cota para selecionar; Delete apaga.
+
+```ts
+canvas.definirEstiloCota({ distancia: 24, alturaTexto: 14, afastamentoTexto: 4 });
+canvas.adicionarCota({ tipo: 'alinhada', pontos: [p1, p2], posicao });   // angular: [vértice, p1, p2]
+canvas.addEventListener('cad-cotas-alteradas', e => salvar(e.detail.cotas));
+canvas.definirCotas(salvas);                                             // ao abrir o projeto
+```
+
+| Estilo | Significado (AutoCAD) | Padrão px / m |
+|---|---|---|
+| `unidade` | `'px'` tamanho fixo na tela; `'m'` acompanha o zoom | `'px'` |
+| `distancia` | do objeto à linha de cota; `null` = onde clicar (DIMDLI) | `null` |
+| `folgaChamada` | vão entre o ponto e a linha de chamada (DIMEXO) | 4 / 0,3 |
+| `sobraChamada` | quanto a chamada passa da linha (DIMEXE) | 6 / 0,5 |
+| `tamanhoSeta`, `tipoSeta` | `'seta'`, `'traco'`, `'ponto'`, `'nenhuma'` (DIMASZ) | 9 / 0,8 |
+| `alturaTexto` | (DIMTXT) | 12 / 1 |
+| `afastamentoTexto` | do texto à linha (DIMGAP) | 3 / 0,25 |
+| `posicaoTexto` | `'acima'` ou `'centro'` | `'acima'` |
+| `casas`, `casasAngulo`, `separadorDecimal`, `prefixo`, `sufixo` | texto da medida | 2, 1, `,`, `''`, `' m'` |
+| `fatorEscala` | multiplica a medida (DIMLFAC) | 1 |
+| `cor`, `corTexto`, `espessura` | aparência | amarelo, 1 px |
+
+Cada cota aceita `estilo` próprio e `texto` (`<>` = a medida). Métodos: `obterCotas`, `removerCota`, `selecionarCota`,
+`obterEstiloCota`; evento `cad-cota-selecionada`.
+
+**Associativa:** um ponto marcado exatamente num vértice (ou centro de círculo) fica ligado a ele (`vinculos`): mover,
+girar, escalar ou editar a feição atualiza a cota (`acao: 'acompanhou'`). Sem a feição, a cota fica onde estava.
+`vinculos: []` cria uma cota solta.
+
+**Desfazer:** desfazer a mudança na feição traz a cota junto. Para criar/apagar cota, o evento traz `inverso`:
+`desfazerCotas(inverso)` desfaz e devolve o patch que refaz (mesmo padrão de `desfazerBloco`).
+
+Limites atuais: ponto médio e interseção não são associados; a exportação DXF ainda não leva as cotas.

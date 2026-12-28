@@ -6,6 +6,8 @@ import type {
 import { GerenciGeoMapaController } from '../../gerencigeo-canvas/mapa_controller';
 import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import { ListenerBag } from '../../core/listener-bag';
+import { exportarDxfDoCanvas, importarDxfNoCanvas, importarDxfNoCanvasAsync, type HospedeiroDxf, type OpcoesExportarDxfCad, type OpcoesImportarDxfCad, type ResultadoImportacaoDxfCad } from './cad-dxf';
+import type { ResultadoExportacaoDxf } from '../../gerencigeo-canvas/dxf';
 import { assinarComandosCad, ehComandoCad } from './cad-comandos-bus';
 import { RegraVersoes } from '../../gerencigeo-canvas/feature_versoes';
 import { lerModoPopups, liberarPopups, type ModoPopups } from '../../gerencigeo-canvas/popup_gate';
@@ -39,6 +41,10 @@ import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento, ehAtributoDegrade } from '../../core/degrade';
 import { EstilosExternosShadow, type EstilosExternos } from './cad-estilos-externos';
 import { ehAtributoLinhaPadrao, lerLinhaPadrao, mesclarLinhaPadrao, opcaoDoAtributo } from './cad-linha-padrao';
+import type { PatchCotas } from './cad-cotas';
+import type { Cota, EstiloCota } from '../../gerencigeo-canvas/cotas';
+import { executarComando, type ResultadoComando } from './cad-comando';
+import { LinhaComando } from './cad-linha-comando';
 import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type TextosHudCoordenadas } from './cad-hud-coordenadas';
 
 /**
@@ -54,8 +60,9 @@ import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type 
  * @cssprop --ui-cad-hud-coordenadas-topo - Distância ao topo (padrão `auto`).
  */
 export class UICanvasCAD extends SafeHTMLElement {
+  private linhaComando = new LinhaComando((texto) => this.digitarComando(texto));
   static get observedAttributes() {
-    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'modo-offset', 'altitude-offset', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef',
+    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'modo-offset', 'altitude-offset', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef', 'linha-comando',
       // linha padrão (`cad-linha-padrao.ts`); literais para o manifesto e os tipos React/Vue enxergarem
       'linha-cor', 'linha-espessura', 'linha-tipo', 'linha-escala', 'linha-tracejado', 'linha-deslocamento', 'linha-opacidade', 'linha-terminacao', 'linha-juncao',
       ...ATRIBUTOS_DEGRADE];
@@ -282,6 +289,7 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
 
   public destroy(): void {
+    this.linhaComando.remover();
     if (this.initTimeout) {
       window.clearTimeout(this.initTimeout);
       this.initTimeout = undefined;
@@ -328,6 +336,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       aplicarDegradeNoElemento(this, this.layersPanel);
       return;
     }
+    if (name === 'linha-comando') this.sincronizarLinhaComando();
     if (name === 'sem-atalho-snap') {
       this.feicoes?.definirAtalhoSnap(newVal === null);
       return;
@@ -436,6 +445,13 @@ export class UICanvasCAD extends SafeHTMLElement {
     });
     this.aplicarQualidadeAoMapa();
     this.conectarHudZoom();
+    this.sincronizarLinhaComando();
+    this.feicoes.cotas.redesenhar();
+  }
+
+  private sincronizarLinhaComando(): void {
+    if (this.hasAttribute('linha-comando') && this.controller.getMap()) this.linhaComando.montar(this.controller.getMap()!.getContainer());
+    else this.linhaComando.remover();
   }
 
   private obterContextoEventos(): ContextoEventosCanvas {
@@ -703,6 +719,29 @@ export class UICanvasCAD extends SafeHTMLElement {
   public clearOverlays(manterBanco: boolean = false): void { this.colecoesDados.clearOverlays(manterBanco); }
   public getMarkers(): L.Marker[] { return this.colecoesDados.getMarkers(); }
   public getVizinhosMarkers(): L.Marker[] { return this.colecoesDados.getVizinhosMarkers(); }
+  private hospedeiroDxf(): HospedeiroDxf {
+    return {
+      adicionar: (camadaId, lote, opcoes) => this.feicoes.aplicarLote(camadaId, lote, opcoes),
+      ocultar: (camadaId) => this.controller?.layerManager.setLayerVisibility(camadaId, false),
+      todas: () => this.feicoes.todasAsFeicoes(),
+      selecionadas: () => this.feicoes.obterFeicoesSelecionadas()
+    };
+  }
+  /**
+   * Lê um DXF ASCII e acrescenta as feições em uma camada por camada do desenho (`dxf:<nome>`). `opcoes.sistema` diz como
+   * ler o X/Y (`utm`, `geografico` ou `local`). Nunca lança: veja `erro` e `ignoradas` no retorno. DWG não é suportado.
+   */
+  public importarDxf(conteudo: string | ArrayBuffer | Uint8Array, opcoes: OpcoesImportarDxfCad): ResultadoImportacaoDxfCad {
+    return importarDxfNoCanvas(this.hospedeiroDxf(), conteudo, opcoes);
+  }
+  /** `importarDxf` sem travar a tela em desenhos grandes. */
+  public importarDxfAsync(conteudo: string | ArrayBuffer | Uint8Array, opcoes: OpcoesImportarDxfCad): Promise<ResultadoImportacaoDxfCad> {
+    return importarDxfNoCanvasAsync(this.hospedeiroDxf(), conteudo, opcoes);
+  }
+  /** Gera um DXF R12 com as feições visíveis (todas, `camadas` ou `somenteSelecao`). Padrão: UTM no fuso do desenho. */
+  public exportarDxf(opcoes?: OpcoesExportarDxfCad): ResultadoExportacaoDxf {
+    return exportarDxfDoCanvas(this.hospedeiroDxf(), opcoes);
+  }
   /** Cria (se preciso) a camada de feições e a preenche. Nenhuma camada de feições existe até esta chamada. */
   public definirFeicoes(camadaId: string, feicoes: unknown[], opcoes?: OpcoesCamadaFeicoes): ResultadoFeicoes {
     return this.feicoes.definirFeicoes(camadaId, feicoes, opcoes);
@@ -785,6 +824,35 @@ export class UICanvasCAD extends SafeHTMLElement {
   public confirmarValoresDesenho(): boolean { return this.feicoes.confirmarValoresDesenho(); }
   /** Solta os valores digitados; a figura em andamento continua. */
   public cancelarValoresDesenho(): void { this.feicoes.cancelarValoresDesenho(); }
+  // ---- precisão: trava de direção e linha de comando ----
+  /** Passo da trava orto/polar em graus (`null` = livre). F8/F10 alternam com uma ferramenta ligada. */
+  public get travaAngular(): number | null { return this.feicoes.travaAngular; }
+  public definirTravaAngular(passo: number | null): number | null { return this.feicoes.definirTravaAngular(passo); }
+  /** Executa um comando digitado (`l`, `@10;5`, `20<45`, `orto`...), com ou sem o atributo `linha-comando`. */
+  public digitarComando(texto: string): ResultadoComando {
+    const resultado = executarComando(texto, {
+      definirFerramenta: (nome) => this.definirFerramenta(nome),
+      desenho: () => this.feicoes.desenho,
+      travaAtual: () => this.feicoes.travaAngular,
+      definirTrava: (passo) => { this.feicoes.definirTravaAngular(passo); }
+    });
+    this.dispatchEvent(new CustomEvent('cad-comando', { detail: { texto, resultado }, bubbles: true, composed: true }));
+    return resultado;
+  }
+
+  // ---- cotas (ferramentas `cota`, `cota-linear`, `cota-angular`) ----
+  public obterCotas(): Cota[] { return this.feicoes.cotas.obter(); }
+  /** Substitui todas as cotas; devolve quantas eram válidas. */
+  public definirCotas(cotas: Cota[]): number { return this.feicoes.cotas.definir(cotas); }
+  public adicionarCota(cota: Omit<Cota, 'id'> & { id?: string }): Cota | null { return this.feicoes.cotas.adicionar(cota); }
+  public removerCota(id: string): boolean { return this.feicoes.cotas.remover(id); }
+  /** Desfaz (ou refaz) uma mudança de cota com o `inverso` de `cad-cotas-alteradas`; devolve o patch oposto. */
+  public desfazerCotas(patch: PatchCotas): PatchCotas | null { return this.feicoes.cotas.aplicarPatch(patch); }
+  public selecionarCota(id: string | null): void { this.feicoes.cotas.selecionar(id); }
+  /** Estilo geral das cotas (o DIMSTYLE): distância do objeto, texto, setas, casas decimais... */
+  public definirEstiloCota(estilo: Partial<EstiloCota>): EstiloCota { return this.feicoes.cotas.definirEstilo(estilo); }
+  public obterEstiloCota(): EstiloCota { return this.feicoes.cotas.obterEstilo(); }
+
   /** Desliga a tecla S do snap para quem já trata a tecla; o botão e `definirSnap` seguem funcionando. */
   public definirAtalhoSnap(ligado: boolean): void { this.feicoes.definirAtalhoSnap(ligado); }
   public gerarBuffer(camadaId: string, id: string, metros: number, opcoes?: { camadaDestino?: string; id?: string }): Feicao | null { return this.feicoes.gerarBuffer(camadaId, id, metros, opcoes); }
@@ -807,6 +875,16 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
   public duplicarFeicao(camadaId: string, id: string, deslocamento?: { lesteM?: number; norteM?: number }, opcoes?: { id?: string }): Feicao | null { return this.feicoes.duplicarFeicao(camadaId, id, deslocamento, opcoes); }
   public juntarFeicoes(camadaId: string, ids: string[], opcoes?: { toleranciaM?: number; id?: string }): Feicao | null { return this.feicoes.juntarFeicoes(camadaId, ids, opcoes); }
+  /** Gira as feições em torno de `centro` (padrão: meio delas); `graus` positivo é anti-horário. */
+  public girarFeicoes(refs: Array<{ camadaId: string; id: string }>, graus: number, centro?: [number, number]) { return this.feicoes.transformarFeicoes(refs, { tipo: 'girar', graus, centro }); }
+  /** Escala as feições pelo `fator` (> 0) a partir de `centro` (padrão: meio delas). */
+  public escalarFeicoes(refs: Array<{ camadaId: string; id: string }>, fator: number, centro?: [number, number]) { return this.feicoes.transformarFeicoes(refs, { tipo: 'escalar', fator, centro }); }
+  /** Espelha em relação à reta `a`–`b`; com `copiar`, os originais ficam. */
+  public espelharFeicoes(refs: Array<{ camadaId: string; id: string }>, a: [number, number], b: [number, number], opcoes?: { copiar?: boolean }) { return this.feicoes.transformarFeicoes(refs, { tipo: 'espelhar', a, b }, opcoes); }
+  /** Apaga o trecho da linha (ou polígono) que passa por `clique`, entre os cruzamentos com as demais feições visíveis. */
+  public apararFeicao(camadaId: string, id: string, clique: [number, number]) { return this.feicoes.ajustarTraco('aparar', camadaId, id, clique); }
+  /** Prolonga a ponta da linha mais próxima de `clique` até a primeira feição à frente. */
+  public estenderFeicao(camadaId: string, id: string, clique: [number, number]) { return this.feicoes.ajustarTraco('estender', camadaId, id, clique); }
   /**
    * Move feições comuns `lesteM`/`norteM` metros (curvas e alças acompanham) numa só transação: um evento `cad-feicao-movida`
    * e um patch `inverso` que `desfazerBloco(inverso)` aplica de uma vez. Camada ou feição bloqueada e feição de bloco são

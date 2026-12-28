@@ -18,6 +18,7 @@ import type { LadoOffset, ModoOffsetCalculo, OpcoesCalculoOffset } from '../../g
 import { ehFerramenta, type Ferramenta } from '../../gerencigeo-canvas/feature_desenho';
 import { feicaoNoPonto } from '../../gerencigeo-canvas/feature_amostra';
 import type { buscarSnap } from '../../gerencigeo-canvas/feature_snap';
+import { normalizarPasso, type PassoTrava } from '../../gerencigeo-canvas/feature_trava';
 import { TIPO_CAMADA_FEICOES, type ResultadoFerramenta } from './cad-feicoes-tipos';
 
 /** Opções de linha que o conta-gotas copia junto com cor, espessura e tracejado. */
@@ -68,6 +69,7 @@ export class FerramentasDesenho {
   private camadaDesenho: string | null = null;
   private estiloDesenho: EstiloFeicao = {};
   private sequenciaId = 0;
+  private trava: PassoTrava = null;
 
   constructor(private p: PortasDesenho) {}
 
@@ -152,6 +154,8 @@ export class FerramentasDesenho {
         map,
         buscarSnap: (coord, referencia) => this.p.buscarSnapEm(coord, referencia),
         snapAtivo: () => this.p.snapAtivo(),
+        travaAngular: () => this.trava,
+        aoTravaAngular: (passo) => this.definirTravaAngular(passo),
         aoGeometria: (f, g) => this.concluirFerramenta(f, g),
         aoMedir: (info) => this.p.emitir('cad-medicao', info),
         aoAmostrar: (coord) => this.amostrarEstilo(coord),
@@ -220,6 +224,21 @@ export class FerramentasDesenho {
     const px = map.latLngToContainerPoint(coord);
     const candidatas = this.p.candidatasEm(coord, 8).filter((f) => aceitaOffset(f.geometria) && this.p.podeDeslocar(f));
     return feicaoNoPonto({ x: px.x, y: px.y }, candidatas, (p) => map.latLngToContainerPoint(p));
+  }
+
+  /** Passo da trava de direção em graus (`null` = livre). Vale até ser desligada, para qualquer ferramenta. */
+  public get travaAngular(): PassoTrava {
+    return this.trava;
+  }
+
+  public definirTravaAngular(passo: unknown): PassoTrava {
+    const novo = normalizarPasso(passo);
+    if (novo !== this.trava) {
+      this.trava = novo;
+      this.desenho?.atualizarTrava();
+      this.p.emitir('cad-trava-angular', { passo: novo });
+    }
+    return novo;
   }
 
   public limparMedicao(): void {

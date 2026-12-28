@@ -100,12 +100,15 @@ const PUROS_SEM_DOM = [
     'gerencigeo-canvas/espaco',
     // booleanas de polígonos (Pathfinder), genéricas: docs/canvas-prancha.md, Fase 5
     'gerencigeo-canvas/booleanas',
+    // importação/exportação DXF
+    'gerencigeo-canvas/dxf',
     'gerencigeo-canvas/prancha',
     // blocos paramétricos (definição, avaliação, reconciliação): docs/blocos-compostos.md
     'gerencigeo-canvas/blocos',
     // rede de corredores (cruzamentos e esquinas de corredores unidos): docs/rede-corredores.md
     'gerencigeo-canvas/rede-corredores',
     'gerencigeo-canvas/feature_types.ts',
+    'gerencigeo-canvas/feature_transformacoes.ts', 'gerencigeo-canvas/feature_trava.ts', 'gerencigeo-canvas/feature_comando.ts', 'gerencigeo-canvas/cotas/tipos.ts', 'gerencigeo-canvas/cotas/geometria.ts', 'gerencigeo-canvas/cotas/associacao.ts',
     'gerencigeo-canvas/feature_metricas.ts',
     'gerencigeo-canvas/feature_formas.ts',
     'gerencigeo-canvas/feature_algoritmos.ts',

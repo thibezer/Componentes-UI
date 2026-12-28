@@ -58,3 +58,8 @@ export type { EstadoCaixaSelecao } from './canvas_selecao_box';
 export * from './mapa_controller';
 export * from './feature_types';
 export * from './feature_adapters';
+export * from './dxf';
+export * from './feature_transformacoes';
+export * from './feature_trava';
+export * from './feature_comando';
+export * from './cotas';

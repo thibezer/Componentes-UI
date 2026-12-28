@@ -1,5 +1,6 @@
 import type { CanvasLayerManager } from '../../gerencigeo-canvas/layer_manager';
 import type { Feicao } from '../../gerencigeo-canvas/feature_types';
+import type { PedidoTransformacao, ResultadoTransformacao } from './cad-feicoes-operacoes';
 import { normalizarCoordenada } from '../../gerencigeo-canvas/feature_adapters';
 import { RegraVersoes } from '../../gerencigeo-canvas/feature_versoes';
 import { CursoresRemotos, type UsuarioRemoto } from '../../gerencigeo-canvas/feature_cursores';
@@ -26,7 +27,9 @@ import { RepositorioFeicoes } from './cad-feicoes-dados';
 import { GerenciadorBlocos, type OpcoesInserirBloco, type OpcoesEditarBloco, type PatchBloco, type ResultadoOperacaoBloco, type BlocoDaTela } from './cad-blocos';
 import { GestoBloco, type OpcoesGestoInserir, type ResultadoGestoBloco } from './cad-bloco-gesto';
 import type { TipoGestoBloco } from '../../gerencigeo-canvas/blocos';
-import { GestoMoverFeicoes, type ResultadoGestoMover } from './cad-mover-gesto';
+import { CotasCad } from './cad-cotas';
+import { ehFerramentaDeCota } from './cad-cota-gesto';
+import { GestoMoverFeicoes, ehFerramentaDeGesto, type FerramentaGesto, type ResultadoGestoMover } from './cad-mover-gesto';
 import { EdicaoFeicoes } from './cad-feicoes-edicao';
 import { ConsultaEspacialFeicoes } from './cad-feicoes-consulta';
 import { PonteiroFeicoes } from './cad-feicoes-ponteiro';
@@ -108,6 +111,7 @@ export class GerenciadorFeicoes {
   private regiao: SelecaoPorRegiao;
   private snap: ControleSnap;
   private ferramentas: FerramentasDesenho;
+  public readonly cotas: CotasCad;
   private versoes: VersoesFeicoes;
   private camera: CameraFeicoes;
   private repositorio: RepositorioFeicoes;
@@ -141,7 +145,7 @@ export class GerenciadorFeicoes {
     this.ponteiro = new PonteiroFeicoes({
       emitir: (evento, detalhe, cancelavel) => this.contexto.emitir(evento, detalhe, cancelavel),
       feicaoSob: (x, y) => this.consulta.feicaoSob(x, y),
-      interacaoAtiva: () => this.ferramentas.ativo || this.edicao.editando || this.gesto.ativo || this.mover.ativo,
+      interacaoAtiva: () => this.ferramentas.ativo || this.edicao.editando || this.gesto.ativo || this.mover.ativo || !!this.cotas?.modo,
       popupNoDuploClique: () => this.modoPopups() !== 'desligado',
       botaoDireitoDaFerramenta: () => {
         if (!this.ferramentas.ativo) return false;
@@ -155,7 +159,7 @@ export class GerenciadorFeicoes {
       obterLayerManager: () => this.contexto.obterLayerManager(),
       lista: (c) => this.lista(c),
       desenhada: (f) => this.desenhada(f),
-      desativarFerramenta: () => { this.gesto.cancelar(); this.mover.cancelar(); this.ferramentas.desativarFerramenta(); },
+      desativarFerramenta: () => { this.gesto.cancelar(); this.mover.cancelar(); this.cotas?.cancelar(); this.ferramentas.desativarFerramenta(); },
       selecionar: (refs) => this.selecao.selecionar(refs),
       adicionar: (refs) => this.selecao.adicionar(refs),
       subtrair: (refs) => this.selecao.subtrair(refs),
@@ -169,7 +173,7 @@ export class GerenciadorFeicoes {
       ehMembroDeBloco: (f) => this.blocos.ehMembro(f),
       previsualizarBloco: (mestre) => this.previsualizarBloco(mestre),
       substituir: (c, f) => this.substituir(c, f),
-      desativarFerramenta: () => { this.mover.cancelar(); this.ferramentas.desativarFerramenta(); },
+      desativarFerramenta: () => { this.mover.cancelar(); this.cotas?.cancelar(); this.ferramentas.desativarFerramenta(); },
       aplicarMargensHud: () => this.aplicarMargensHud(),
       hudEdicao: () => this.huds.edicao,
       alcasEdicao: () => this.visuais.alcasEdicao,
@@ -208,7 +212,7 @@ export class GerenciadorFeicoes {
       adicionarFeicao: (c, b) => this.adicionarFeicao(c, b),
       buscarSnapEm: (coord, referencia) => this.buscarSnapEm(coord, undefined, referencia),
       snapAtivo: () => this.snap.ativo,
-      prepararDesenho: () => { this.gesto.cancelar(); this.mover.cancelar(); this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
+      prepararDesenho: () => { this.gesto.cancelar(); this.mover.cancelar(); this.cotas?.cancelar(); this.edicao.parar(); this.popup.fechar(); this.aplicarMargensHud(); },
       hudsDesenho: () => this.huds,
       rotuloOffset: () => this.visuais.rotuloOffset,
       normalizarCoordenada: (b) => normalizarCoordenada(b, this.opcoesNormalizacao()),
@@ -277,7 +281,24 @@ export class GerenciadorFeicoes {
       snapAtivo: () => this.snap.ativo,
       previsualizar: (f) => this.previsualizarFeicao(f),
       mover: (refs, leste, norte) => this.operacoes.moverFeicoes(refs, leste, norte),
+      transformar: (refs, op, opcoes) => this.operacoes.transformarFeicoes(refs, op, opcoes),
+      ajustar: (modo, camadaId, id, clique) => this.ajustarTraco(modo, camadaId, id, clique),
+      feicaoEm: (x, y) => this.consulta.feicaoSob(x, y)?.feicao ?? null,
+      hudPermitido: () => (this.huds.desenho ?? 'padrao') === 'padrao',
       ocupado: () => this.edicao.editando || this.ferramentas.ativo || this.gesto.ativo,
+      aoFerramenta: (f) => {
+        this.contexto.emitir('cad-ferramenta', { ferramenta: f });
+        this.contexto.aoFerramenta?.(f);
+      }
+    });
+    this.cotas = new CotasCad({
+      obterMapa: () => this.contexto.obterMapa(),
+      emitir: (evento, detalhe) => this.contexto.emitir(evento, detalhe),
+      buscarSnap: (coord, referencia) => (this.snap.ativo ? this.buscarSnapEm(coord, undefined, referencia)?.coordenada ?? null : null),
+      hudPermitido: () => (this.huds.desenho ?? 'padrao') === 'padrao',
+      feicoes: () => this.repositorio.todas(),
+      buscarFeicao: (c, i) => this.buscar(c, i),
+      atalhosValem: () => this.atalhosValem(),
       aoFerramenta: (f) => {
         this.contexto.emitir('cad-ferramenta', { ferramenta: f });
         this.contexto.aoFerramenta?.(f);
@@ -330,6 +351,7 @@ export class GerenciadorFeicoes {
 
   /** Depois de qualquer mudança nos dados: descarta seleção órfã e atualiza/fecha o popup aberto. */
   private aposDados(): void {
+    this.cotas?.sincronizar();
     this.selecao.reconciliar();
     this.alcaEscala.atualizar(this.selecao.obter());
     if (this.edicao.editando) {
@@ -385,6 +407,11 @@ export class GerenciadorFeicoes {
     return this.repositorio.aplicarLote(camadaId, lote, opcoes);
   }
 
+  /** Todas as feições de todas as camadas de feições. */
+  public todasAsFeicoes(): Feicao[] {
+    return this.repositorio.todas();
+  }
+
   public obterFeicoes(camadaId: string): Feicao[] {
     return this.lista(camadaId).map((f) => ({ ...f }));
   }
@@ -396,7 +423,7 @@ export class GerenciadorFeicoes {
       return 'cad-feicao-atualizada';
     }
     if (acao === 'feicao-clique') {
-      if (this.ferramentas.ativo || this.gesto.ativo || this.mover.ativo) return null; // com uma ferramenta (ou gesto) ativa, o clique é dela
+      if (this.ferramentas.ativo || this.gesto.ativo || this.mover.ativo || this.cotas.modo) return null; // com uma ferramenta (ou gesto) ativa, o clique é dela
       const ref = { camadaId: detalhe.camadaId, id: detalhe.feicao.id };
       if (detalhe.subtrativo) this.selecao.subtrair([ref]);
       else if (detalhe.aditivo) this.selecao.adicionar([ref]);
@@ -422,7 +449,7 @@ export class GerenciadorFeicoes {
 
   /** Esc ou clique no vazio: durante a edição só encerra a edição; fora dela, limpa a seleção. */
   public aoPedirLimpeza(): void {
-    if (this.ferramentas.ativo || this.gesto.ativo || this.mover.ativo) return; // Esc é tratado pela própria ferramenta
+    if (this.ferramentas.ativo || this.gesto.ativo || this.mover.ativo || this.cotas.modo) return; // Esc é tratado pela própria ferramenta
     if (this.edicao.editando) this.edicao.cancelar();
     else this.selecao.limpar();
   }
@@ -641,6 +668,7 @@ export class GerenciadorFeicoes {
   public destruir(): void {
     this.gesto.destruir();
     this.mover.destruir();
+    this.cotas.destruir();
     this.alcaEscala.destruir();
     // o controle guarda o mapa; depois de reconectar o componente o mapa é outro
     this.ferramentas.destruir();
@@ -758,7 +786,7 @@ export class GerenciadorFeicoes {
   }
 
   public get ferramentaAtiva(): Ferramenta | null {
-    return this.mover.ativo || this.gesto.modo === 'mover' ? 'mover' : this.ferramentas.ferramentaAtiva;
+    return this.gesto.modo === 'mover' ? 'mover' : this.cotas.modo ?? this.mover.modo ?? this.ferramentas.ferramentaAtiva;
   }
 
   /** Camada que recebe o que for desenhado. Não existe camada padrão: o consumidor escolhe. */
@@ -780,22 +808,33 @@ export class GerenciadorFeicoes {
   }
 
   public alternarFerramenta(nome: string): ResultadoFerramenta {
-    if (nome === 'mover' && this.ferramentaAtiva === 'mover') {
+    const externa = ehFerramentaDeGesto(nome) || ehFerramentaDeCota(nome);
+    if (externa && this.ferramentaAtiva === nome) {
       this.desativarFerramenta();
       return { ok: true };
     }
-    return nome === 'mover' ? this.ativarFerramenta(nome) : this.ferramentas.alternarFerramenta(nome);
+    return externa ? this.ativarFerramenta(nome) : this.ferramentas.alternarFerramenta(nome);
   }
 
   public ativarFerramenta(nome: string, opcoes: { fechar?: boolean; iniciarEm?: LatLonPar } = {}): ResultadoFerramenta {
-    if (nome !== 'mover') return this.ferramentas.ativarFerramenta(nome, opcoes);
-    const r = this.moverFeicoesPorMouse();
+    if (ehFerramentaDeCota(nome)) {
+      this.desativarFerramenta();
+      this.gesto.cancelar();
+      this.edicao.parar();
+      this.popup.fechar();
+      this.aplicarMargensHud();
+      return this.cotas.iniciar(nome) ? { ok: true } : { ok: false, motivo: 'sem-mapa' };
+    }
+    this.cotas.cancelar();
+    if (!ehFerramentaDeGesto(nome)) return this.ferramentas.ativarFerramenta(nome, opcoes);
+    const r = nome === 'mover' ? this.moverFeicoesPorMouse() : this.iniciarGestoFeicoes(nome);
     return r.ok ? { ok: true } : { ok: false, motivo: r.motivo };
   }
 
   public desativarFerramenta(): void {
     if (this.gesto.modo === 'mover') this.gesto.cancelar(); // "mover" ligado com um bloco selecionado
     this.mover.cancelar();
+    this.cotas.cancelar();
     this.ferramentas.desativarFerramenta();
   }
 
@@ -809,6 +848,7 @@ export class GerenciadorFeicoes {
     // como ao ligar qualquer ferramenta: encerra a anterior, a edição de vértices e o popup
     this.ferramentas.desativarFerramenta();
     this.mover.cancelar();
+    this.cotas.cancelar();
     this.gesto.cancelar();
     if (!Array.isArray(refs) && this.grupoSelecionado()) {
       const r = this.gesto.iniciarGesto('mover');
@@ -819,6 +859,27 @@ export class GerenciadorFeicoes {
     this.popup.fechar();
     this.aplicarMargensHud();
     return this.mover.iniciar(refs);
+  }
+
+  /** Ferramenta de gesto (`girar`, `escalar`, `espelhar`, `aparar`, `estender`), encerrando a anterior. */
+  public iniciarGestoFeicoes(modo: FerramentaGesto, refs?: RefFeicao[]): ResultadoGestoMover {
+    this.ferramentas.desativarFerramenta();
+    this.cotas.cancelar();
+    this.mover.cancelar();
+    this.gesto.cancelar();
+    this.edicao.parar();
+    this.popup.fechar();
+    this.aplicarMargensHud();
+    return this.mover.iniciar(refs, modo);
+  }
+
+  public transformarFeicoes(refs: RefFeicao[], op: PedidoTransformacao, opcoes?: { copiar?: boolean }): ResultadoTransformacao {
+    return this.operacoes.transformarFeicoes(refs, op, opcoes);
+  }
+
+  public ajustarTraco(modo: 'aparar' | 'estender', camadaId: string, id: string, clique: LatLonPar): ResultadoTransformacao {
+    const limites = this.repositorio.todas().filter((f) => this.desenhada(f));
+    return this.operacoes.ajustarTraco(modo, camadaId, id, clique, limites);
   }
 
   /** Move as feições `lesteM`/`norteM` metros numa só transação. Ver `OperacoesFeicoes.moverFeicoes`. */
@@ -847,6 +908,14 @@ export class GerenciadorFeicoes {
 
   public desfazerVerticeDesenho(): boolean {
     return this.ferramentas.desfazerVerticeDesenho();
+  }
+
+  public get travaAngular(): number | null {
+    return this.ferramentas.travaAngular;
+  }
+
+  public definirTravaAngular(passo: unknown): number | null {
+    return this.ferramentas.definirTravaAngular(passo);
   }
 
   public camposEntradaDesenho(): CampoEntrada[] {

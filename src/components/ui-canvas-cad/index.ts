@@ -1,4 +1,5 @@
 export * from './ui-canvas-cad';
+export type { OpcoesImportarDxfCad, OpcoesExportarDxfCad, ResultadoImportacaoDxfCad } from './cad-dxf';
 export * from './cad-painel-camadas';
 export * from './cad-eventos-canvas';
 export * from './cad-tamanho-observer';

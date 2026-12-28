@@ -17,6 +17,12 @@ export const COMANDOS_CAD = [
   'moverControleBloco',
   // mover feições comuns
   'moverFeicoes', 'moverFeicoesPorMouse', 'cancelarMoverFeicoes',
+  // transformar e ajustar traços
+  'girarFeicoes', 'escalarFeicoes', 'espelharFeicoes', 'apararFeicao', 'estenderFeicao', 'definirFerramenta',
+  // precisão
+  'digitarComando', 'definirTravaAngular',
+  // cotas
+  'definirCotas', 'adicionarCota', 'removerCota', 'selecionarCota', 'definirEstiloCota', 'desfazerCotas',
   // seleção
   'selecionarFeicoes', 'limparSelecaoFeicoes'
 ] as const;
