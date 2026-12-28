@@ -1,4 +1,4 @@
-name: CI/CD Build, Test & Deploy
+name: CI Build & Test
 
 on:
   push:
@@ -11,18 +11,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: 'pages'
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  validate-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -42,27 +37,3 @@ jobs:
 
       - name: Build Library & Assets
         run: npm run build
-
-      - name: Prepare Public Directory for Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          mkdir -p public_site
-          cp -r dist public_site/
-          cp index.html public_site/
-          cp pagina_testes.ts public_site/ 2>/dev/null || true
-          cp -r src public_site/ 2>/dev/null || true
-
-      - name: Setup Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-
-      - name: Upload Artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: 'public_site'
-
-      - name: Deploy to GitHub Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        id: deployment
-        uses: actions/deploy-pages@v4
