@@ -27,6 +27,7 @@ export * from './components/ui-linha';
 // 4. Camada 3: Contêineres, Overlays e Feedback
 export * from './components/ui-card';
 export * from './components/ui-modal';
+export * from './components/ui-paineis';
 export * from './components/ui-drawer';
 export * from './components/ui-alerta';
 export * from './components/ui-tooltip';
@@ -123,6 +124,7 @@ import type { UICalendario } from './components/ui-calendario';
 import type { UILinha } from './components/ui-linha';
 import type { UICard } from './components/ui-card';
 import type { UIModal, UIDialog } from './components/ui-modal';
+import type { UIPaineis } from './components/ui-paineis';
 import type { UIDrawer, UISheet, UIPainelLateral, UIGaveta } from './components/ui-drawer';
 import type { UIAlerta, UIToast } from './components/ui-alerta';
 import type { UITooltip, UIPopover } from './components/ui-tooltip';
@@ -168,6 +170,7 @@ declare global {
     'ui-linha': UILinha;
     'ui-card': UICard;
     'ui-modal': UIModal;
+    'ui-paineis': UIPaineis;
     'ui-dialog': UIDialog;
     'ui-drawer': UIDrawer;
     'ui-sheet': UISheet;

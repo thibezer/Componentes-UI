@@ -25,6 +25,7 @@ import './components/ui-linha';
 // 2. Overlays e Feedback
 import './components/ui-card';
 import './components/ui-modal';
+import './components/ui-paineis';
 import './components/ui-drawer';
 import './components/ui-alerta';
 import './components/ui-tooltip';

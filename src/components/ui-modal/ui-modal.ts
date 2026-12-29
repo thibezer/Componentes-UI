@@ -1,4 +1,5 @@
-import estilos from './ui-modal.css?inline';
+import estilosBase from './ui-modal.css?inline';
+import estilosAjuste from './modal-ajuste.css?inline';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ListenerBag } from '../../core/listener-bag';
 import { gerarIdUnico } from '../../core/acessibilidade';
@@ -6,7 +7,10 @@ import { montarShadowModal } from './modal-template';
 import { empilharModal, desempilharModal, ehModalDoTopo } from './modal-pilha';
 import { contemFoco, elementoAtivoProfundo, focarConteudoInicial, prenderTab } from './modal-foco';
 import { iniciarArrasto, resetarPosicao } from './modal-arrastar';
+import { ControleAjuste, lerAjuste, type AjusteModal } from './modal-ajuste';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
+
+const estilos = `${estilosBase}\n${estilosAjuste}`;
 
 /**
  * Janela de diálogo sobreposta (`<ui-modal>`) com pilha de modais, armadilha de foco,
@@ -22,7 +26,12 @@ import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade'
  * @attr {boolean} bottom-sheet - Exibe o modal ancorado na base da tela como folha inferior.
  * @attr {boolean} bloquear-fechamento - Impede fechamento por clique no fundo, botão fechar ou tecla `Escape`.
  * @attr {boolean} nao-modal - Modo janela flutuante arrastável, sem fundo escuro, sem `inert` e sem trava de rolagem.
+ * @attr {'topo'|'fixo'|'animado'|'crescer'} ajuste - Opcional. Como o painel reage a conteúdo que muda de tamanho (ex.: abas),
+ * sempre com o topo ancorado: `topo` (cresce só para baixo), `fixo` (altura `--ui-modal-altura`, o corpo rola),
+ * `animado` (desliza a altura) ou `crescer` (nunca encolhe enquanto aberto). Sem o atributo, o modal segue centralizado.
+ * Para já abrir no tamanho da maior aba, use `<ui-paineis>` no conteúdo junto com `ajuste="topo"`.
  *
+ * @prop {string|null} ajuste - Modo de ajuste de altura (`null` = padrão).
  * @prop {boolean} aberto - Estado aberto/fechado do modal.
  * @prop {string} titulo - Título exibido no cabeçalho.
  * @prop {boolean} bloquearFechamento - Bloqueia o fechamento interativo do modal.
@@ -49,6 +58,8 @@ import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade'
  * @cssprop --ui-modal-backdrop-fundo - Cor de fundo do backdrop escurecido.
  * @cssprop --ui-modal-largura-max - Largura máxima do painel (padrão `560px`).
  * @cssprop --ui-modal-altura-max - Altura máxima do painel (padrão `85vh`).
+ * @cssprop --ui-modal-topo - Distância do topo quando há `ajuste` (padrão `8vh`).
+ * @cssprop --ui-modal-altura - Altura do painel com `ajuste="fixo"` (padrão `440px`).
  * @cssprop --ui-z-modal - Índice z do diálogo (padrão `1000`).
  */
 export class UIModal extends SafeHTMLElement {
@@ -64,6 +75,7 @@ export class UIModal extends SafeHTMLElement {
       'bottom-sheet',
       'bloquear-fechamento',
       'nao-modal',
+      'ajuste',
       ...ATRIBUTOS_DEGRADE
     ];
   }
@@ -77,6 +89,7 @@ export class UIModal extends SafeHTMLElement {
   private footerSlots: HTMLSlotElement[];
   private cancelarArrasto: (() => void) | null = null;
   private ouvintes = new ListenerBag();
+  private controleAjuste: ControleAjuste;
   private _elementoGatilho: HTMLElement | null = null;
   private _tituloId: string;
   private _timerFoco: ReturnType<typeof setTimeout> | null = null;
@@ -96,6 +109,8 @@ export class UIModal extends SafeHTMLElement {
     this.headerElement = shadow.querySelector('.ui-modal__header')!;
     this.footerElement = shadow.querySelector('.ui-modal__footer');
     this.footerSlots = Array.from(shadow.querySelectorAll('slot[name="rodape"], slot[name="footer"]'));
+
+    this.controleAjuste = new ControleAjuste(this.dialogElement);
 
     this.tituloElement.id = this._tituloId;
     this.dialogElement.setAttribute('aria-labelledby', this._tituloId);
@@ -117,6 +132,7 @@ export class UIModal extends SafeHTMLElement {
   disconnectedCallback() {
     this.ouvintes.cleanup();
     this.limparTimerFoco();
+    this.controleAjuste.parar();
     this.cancelarArrasto?.();
     this.cancelarArrasto = null;
 
@@ -182,6 +198,15 @@ export class UIModal extends SafeHTMLElement {
 
   set bottomSheet(val: boolean) {
     this.toggleAttribute('bottom-sheet', Boolean(val));
+  }
+
+  get ajuste(): AjusteModal | null {
+    return lerAjuste(this.getAttribute('ajuste'));
+  }
+
+  set ajuste(val: AjusteModal | null) {
+    if (val) this.setAttribute('ajuste', val);
+    else this.removeAttribute('ajuste');
   }
 
   public abrir() {
@@ -289,6 +314,8 @@ export class UIModal extends SafeHTMLElement {
       if (isAberto) this.aoAbrir();
       else this.aoFechar();
     }
+
+    this.controleAjuste.aplicar(this.ajuste, this._estaAberto);
   }
 
   private handleBackdropClick = (e: MouseEvent) => {

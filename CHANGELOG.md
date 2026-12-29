@@ -1,5 +1,13 @@
 # Changelog
 
+## Não publicado
+
+### Modal que não desorienta quando o conteúdo muda de tamanho (minor, tudo opcional)
+
+- **`<ui-modal ajuste="…">`:** topo ancorado em `topo`, `fixo` (`--ui-modal-altura`), `animado` ou `crescer`. Sem o atributo, nada muda.
+- **`<ui-paineis ativo="…">`** (novo): painéis de abas empilhados, sempre no tamanho do maior.
+- **`<ui-modal>`:** a trava de Tab ignora controles dentro de áreas `inert`.
+
 ## 2.68.0 — 2026-12-28
 
 > No app: `npm install @thibezer/ui-components-kit@2.68.0` (ou `npm run update:kit`).

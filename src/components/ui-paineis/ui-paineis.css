@@ -1,0 +1,17 @@
+:host {
+  display: grid;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* Todos ocupam a mesma célula: o tamanho é sempre o do maior painel */
+::slotted(*) {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+::slotted(:not([data-painel-ativo])) {
+  visibility: hidden !important;
+}

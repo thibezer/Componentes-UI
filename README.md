@@ -148,6 +148,30 @@ Configurações simples passadas diretamente nas tags:
 
 ---
 
+### 🪟 Modal com abas sem pular (opcional)
+
+Sem `ajuste`, o `<ui-modal>` continua centralizado. Com ele, o topo fica ancorado e a aplicação escolhe o comportamento:
+
+| Uso | Efeito |
+|---|---|
+| `ajuste="animado"` (recomendado) | a altura desliza de um conteúdo para outro |
+| `ajuste="topo"` | cresce e encolhe só para baixo |
+| `ajuste="fixo"` | altura fixa (`--ui-modal-altura`), o corpo rola |
+| `ajuste="crescer"` | nunca encolhe enquanto aberto |
+| `ajuste="topo"` + `<ui-paineis>` | já abre no tamanho da maior aba; nada se move |
+
+```html
+<ui-modal titulo="Configuração do Documento" ajuste="topo">
+  <nav><!-- botões das abas, da aplicação --></nav>
+  <ui-paineis ativo="geral">
+    <div data-painel="geral">…</div>
+    <div data-painel="cor">…</div>
+  </ui-paineis>
+</ui-modal>
+```
+
+---
+
 ### 📏 Ajuste de Altura e Dimensionamento Inteligente (Zero Atrito)
 
 Os campos de texto (`<ui-campo-texto>`), listas flutuantes/selects (`<ui-lista-flutuante>`, `<ui-select>`), botões (`<ui-botao>`) e o controle segmentado (`<ui-segmented>`) leem **a mesma variável**, `--ui-campo-altura`, e por isso têm sempre a mesma altura lado a lado. Há 5 formas de ajustá-la:

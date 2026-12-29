@@ -29,7 +29,7 @@ export function contemFoco(alvo: Node, ativo: Node | null): boolean {
 }
 
 export function ehFocavel(el: HTMLElement): boolean {
-  return !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true';
+  return !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true' && !el.closest('[inert]');
 }
 
 /** Focáveis do conteúdo projetado (corpo e rodapé), na ordem dos slots. */

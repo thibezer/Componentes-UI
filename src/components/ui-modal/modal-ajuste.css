@@ -1,0 +1,32 @@
+/* ====================================================
+   Atributo `ajuste`: topo ancorado (o cabeçalho não se move quando a altura muda).
+   O bottom sheet e a janela arrastada usam !important em ui-modal.css e continuam valendo.
+   ==================================================== */
+.ui-modal__dialog[data-ajuste] {
+  --_ui-modal-limite: min(var(--ui-modal-altura-max, 85vh), calc(100vh - var(--ui-modal-topo, 8vh) - 8px));
+  top: var(--ui-modal-topo, 8vh);
+  max-height: var(--_ui-modal-limite);
+  transform: translate(-50%, 0) scale(0.95);
+}
+
+:host([aberto]) .ui-modal__dialog[data-ajuste],
+:host([open]) .ui-modal__dialog[data-ajuste] {
+  transform: translate(-50%, 0) scale(1);
+}
+
+@starting-style {
+  :host([aberto]) .ui-modal__dialog[data-ajuste],
+  :host([open]) .ui-modal__dialog[data-ajuste] {
+    transform: translate(-50%, 0) scale(0.94);
+  }
+}
+
+/* Tamanho fixo: cabeçalho e rodapé parados, só o corpo rola */
+.ui-modal__dialog[data-ajuste='fixo'] {
+  height: var(--ui-modal-altura, 440px);
+}
+
+/* Evita a barra de rolagem piscar enquanto a altura desliza */
+.ui-modal__dialog[data-animando] .ui-modal__body {
+  overflow: hidden;
+}
