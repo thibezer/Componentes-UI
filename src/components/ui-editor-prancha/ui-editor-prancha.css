@@ -23,12 +23,12 @@
   gap: var(--ui-espaco-sm);
   box-sizing: border-box;
 }
-.barra { display: flex; flex-wrap: nowrap; gap: var(--ui-espaco-xs, 4px); align-items: center; min-width: 0; }
+.barra { grid-row: 1; display: flex; flex-wrap: nowrap; gap: var(--ui-espaco-xs, 4px); align-items: center; min-width: 0; }
 .botoes-formas { display: flex; flex-wrap: wrap; gap: var(--ui-espaco-xs, 4px); min-width: 0; flex: 1 1 auto; }
 .formas-menu { position: relative; display: none; flex: 0 0 auto; }
 .btn-lateral { display: none; margin-inline-start: auto; flex: 0 0 auto; }
-.acoes { display: flex; flex-wrap: nowrap; gap: var(--ui-espaco-xs); align-items: center; justify-content: flex-end; flex: 0 0 auto; }
-.area { position: relative; display: flex; gap: var(--ui-espaco-sm); align-items: stretch; min-height: 0; min-width: 0; }
+.acoes { grid-row: 3; display: flex; flex-wrap: nowrap; gap: var(--ui-espaco-xs); align-items: center; justify-content: flex-end; flex: 0 0 auto; }
+.area { grid-row: 2; position: relative; display: flex; gap: var(--ui-espaco-sm); align-items: stretch; min-height: 0; min-width: 0; }
 .area > ui-paleta-ferramentas { flex: 0 0 auto; }
 .area > ui-canvas-prancha { flex: 1 1 auto; min-width: 0; height: auto; }
 .lateral { flex: 0 0 var(--ui-editor-prancha-lateral); display: flex; flex-direction: column; gap: var(--ui-espaco-sm); min-width: 0; }
@@ -115,3 +115,13 @@ button.primario { background: var(--ui-cor-primaria); color: var(--ui-cor-texto-
   .area { flex-direction: column; }
   .area > ui-paleta-ferramentas { align-self: flex-start; }
 }
+
+/* mostrar e ocultar pelo app (atributos `sem-*`) */
+.barra[hidden] { display: none; }
+:host([sem-barra]) .botoes-formas, :host([sem-barra]) .formas-menu { display: none !important; }
+:host([sem-paleta]) #paleta,
+:host([sem-camadas]) #camadas,
+:host([sem-propriedades]) #propriedades,
+:host([sem-acoes]) .acoes,
+:host([sem-camadas][sem-propriedades]) .lateral,
+:host([sem-camadas][sem-propriedades]) .btn-lateral { display: none !important; }

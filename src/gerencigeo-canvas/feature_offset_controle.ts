@@ -11,6 +11,7 @@ import {
   CSS_BARRA_HUD, CSS_CAMPO_HUD, CSS_POSICAO_HUD, HUD_COR, acoplarHud, campoComUnidadeHud, chamarSeguro, cssBotaoHud, ligarHoverHud,
   segmentadoHud, separadorHud, type HudAcoplado, type OpcaoHud
 } from './feature_hud';
+import { corCad } from './cores_cad';
 
 /*
  * Ferramenta Offset (estilo OFFSET do CAD), camada visual: escolher o objeto, ver o fantasma acompanhar o cursor e clicar
@@ -22,9 +23,7 @@ import {
 export const ID_HUD_OFFSET = 'cm-offset-hud';
 export const CLASSE_OFFSET_ATIVO = 'cad-ferramenta-ativa';
 const PANE = 'cad-desenho';
-const COR = '#22d3ee';
 /** Cor da prévia (fantasma): laranja, para não se confundir com o objeto escolhido (ciano) sobre mapa ou satélite. */
-const COR_PREVIA = '#f59e0b';
 const AVISO_MS = 2500;
 const DISTANCIA_PADRAO_M = 10;
 
@@ -423,7 +422,7 @@ export class ControleOffset {
       if (prev) {
         // contorno claro por baixo + traço laranja grosso por cima: a prévia lê bem sobre mapa claro, escuro e satélite
         this.contorno = this.desenhar(prev.geometria, { weight: 7, opacity: 0.55, color: '#ffffff', fillOpacity: 0, dashArray: undefined });
-        this.fantasma = this.desenhar(prev.geometria, { weight: 3, opacity: 1, dashArray: '8 5', color: COR_PREVIA, fillColor: COR_PREVIA, fillOpacity: 0.18 });
+        this.fantasma = this.desenhar(prev.geometria, { weight: 3, opacity: 1, dashArray: '8 5', color: corCad(this.map, 'offset-previa'), fillColor: corCad(this.map, 'offset-previa'), fillOpacity: 0.18 });
         grupo.addLayer(this.contorno);
         grupo.addLayer(this.fantasma);
         const coord = cursor ?? this.pontoDoRotulo(prev.geometria);
@@ -451,7 +450,7 @@ export class ControleOffset {
   }
 
   private desenhar(g: GeometriaFeicao, extra: Partial<L.PathOptions>): L.Layer {
-    const estilo: L.PathOptions = { pane: PANE, color: COR, fillColor: COR, fillOpacity: 0.08, interactive: false, ...extra };
+    const estilo: L.PathOptions = { pane: PANE, color: corCad(this.map, 'offset'), fillColor: corCad(this.map, 'offset'), fillOpacity: 0.08, interactive: false, ...extra };
     const curva = criarCamadaCurva(g, estilo);
     if (curva) return curva;
     if (g.tipo === 'Polygon') return L.polygon(g.aneis, estilo);

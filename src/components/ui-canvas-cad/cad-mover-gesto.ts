@@ -29,6 +29,7 @@ import { ListenerBag } from '../../core/listener-bag';
 import { BarraDicaGesto, textoDoPasso } from './cad-gesto-dicas';
 import { PASSO_ORTOGONAL_GRAUS, pedidoDoGesto } from './cad-gesto-transformacao';
 import type { MotivoRecusaMovimento, RecusaMovimento, ResultadoMoverFeicoes } from './cad-feicoes-tipos';
+import { corCad } from '../../gerencigeo-canvas/cores_cad';
 
 export const FERRAMENTAS_DE_GESTO = ['mover', 'girar', 'escalar', 'espelhar', 'aparar', 'estender', 'concordar', 'chanfrar', 'matriz', 'matriz-polar', 'hachura'] as const;
 export type FerramentaGesto = (typeof FERRAMENTAS_DE_GESTO)[number];
@@ -68,8 +69,6 @@ export interface PortasGestoMover {
   /** A ferramenta ligou ou desligou (`null`): evento `cad-ferramenta` e botão da barra. */
   aoFerramenta?: (ferramenta: FerramentaGesto | null) => void;
 }
-
-const COR = '#e65100';
 
 const AVISO_CANTO: Record<string, string> = {
   paralelas: 'Lados paralelos não formam canto',
@@ -327,7 +326,7 @@ export class GestoMoverFeicoes {
     this.fantasma?.clearLayers();
     if (!this.lado) {
       this.lado = atual;
-      this.fantasma?.addLayer(L.circleMarker(atual.clique, { radius: 5, color: COR, fillOpacity: 0.6, weight: 1, interactive: false }));
+      this.fantasma?.addLayer(L.circleMarker(atual.clique, { radius: 5, color: corCad(this.mapa, 'mover'), fillOpacity: 0.6, weight: 1, interactive: false }));
       this.dica();
       return;
     }
@@ -351,7 +350,7 @@ export class GestoMoverFeicoes {
     const def = this.definicaoMatriz(centro);
     const copias = def && copiasEmMatriz(this.alvos.map((f) => f.geometria), def);
     for (const geometria of (copias ?? []).slice(0, 300).flat()) {
-      const estilo = { color: COR, weight: 1, dashArray: '4 4', fill: false, interactive: false };
+      const estilo = { color: corCad(this.mapa, 'mover'), weight: 1, dashArray: '4 4', fill: false, interactive: false };
       if (geometria.tipo === 'Point' || geometria.tipo === 'Text') g?.addLayer(L.circleMarker(geometria.coordenada, { ...estilo, radius: 4 }));
       else for (const traco of tracosDeCorte(geometria)) g?.addLayer(L.polyline(traco, estilo));
     }
@@ -432,8 +431,8 @@ export class GestoMoverFeicoes {
     const ref = this.ref;
     if (!g || !ref) return;
     g.clearLayers();
-    g.addLayer(L.polyline([ref, cursor], { color: COR, weight: 1.5, dashArray: '4 4', interactive: false }));
-    g.addLayer(L.circleMarker(ref, { radius: 4, color: COR, fillColor: COR, fillOpacity: 0.8, weight: 1, interactive: false }));
-    g.addLayer(L.circleMarker(cursor, { radius: 5, color: COR, fillColor: COR, fillOpacity: 0.4, weight: 1, interactive: false }));
+    g.addLayer(L.polyline([ref, cursor], { color: corCad(this.mapa, 'mover'), weight: 1.5, dashArray: '4 4', interactive: false }));
+    g.addLayer(L.circleMarker(ref, { radius: 4, color: corCad(this.mapa, 'mover'), fillColor: corCad(this.mapa, 'mover'), fillOpacity: 0.8, weight: 1, interactive: false }));
+    g.addLayer(L.circleMarker(cursor, { radius: 5, color: corCad(this.mapa, 'mover'), fillColor: corCad(this.mapa, 'mover'), fillOpacity: 0.4, weight: 1, interactive: false }));
   }
 }

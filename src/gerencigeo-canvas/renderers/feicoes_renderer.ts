@@ -17,6 +17,7 @@ import { selecaoVisual } from './selecao_visual';
 import { ICONES_FEICAO, iconeCluster, opcoesPath, iconeSvg as iconeSvgDe, iconeTexto as iconeTextoDe } from './marcadores_feicoes';
 import { COR_PADRAO, COR_SELECAO, corSegura, estiloVetorDe, raioPontoPx } from '../motor/estilo';
 import { metrosPorPixel } from '../motor/geometria-px';
+import { corCad } from '../cores_cad';
 
 /*
  * Renderiza feições genéricas (Point, LineString, Polygon, Circle, Text) de uma camada.
@@ -291,6 +292,9 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     return estado;
   }
 
+  /** Mapa de cada camada, para ler do CSS as cores de desenho. */
+  private mapas = new WeakMap<CanvasLayerDef, L.Map>();
+
   private sincronizar(
     layerDef: CanvasLayerDef,
     group: Grupo,
@@ -298,6 +302,7 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
     context: CanvasRenderContext,
     reestilizarTudo: boolean
   ): void {
+    this.mapas.set(layerDef, map);
     const estado = this.obterEstado(group, layerDef, map, context);
     const lista = this.feicoesDe(layerDef);
 
@@ -997,7 +1002,8 @@ export class FeicoesLayerRenderer implements ILayerRenderer {
   }
 
   private estiloVetor(f: Feicao, layerDef: CanvasLayerDef, interativo: boolean, selecionada = false, zoom?: number): L.PathOptions {
-    const estilo = estiloVetorDe(f, layerDef.estilo, selecionada);
+    const cor = selecionada ? corCad(this.mapas.get(layerDef), 'selecao') : undefined;
+    const estilo = estiloVetorDe(f, layerDef.estilo, selecionada, cor);
     // hachura em metros: depende do zoom e da latitude
     const lat = estilo.hachura?.espacamentoMetros ? latitudeDe(f) : undefined;
     return opcoesPath(estilo, interativo, lat !== undefined && zoom ? metrosPorPixel(lat, zoom) : 0);

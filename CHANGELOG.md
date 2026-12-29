@@ -8,6 +8,42 @@
 - **`<ui-paineis ativo="…">`** (novo): painéis de abas empilhados, sempre no tamanho do maior.
 - **`<ui-modal>`:** a trava de Tab ignora controles dentro de áreas `inert`.
 
+## 2.71.0 — 2026-12-28
+
+> No app: `npm install @thibezer/ui-components-kit@2.71.0` (ou `npm run update:kit`).
+
+### Editor de prancha e barra de desenho (minor)
+
+- **`<ui-editor-prancha>`:** atributos `sem-paleta`, `sem-camadas`, `sem-propriedades`, `sem-barra` e `sem-acoes`; `::part()` `paleta`, `camadas`, `propriedades`, `cancelar` e `concluir`.
+- **`ferramentas="selecao retangulo texto"`** (editor e prancha): limita a paleta, os atalhos de teclado e o duplo clique. A API (`definirFerramenta`) continua livre.
+- **`<ui-canvas-cad>`:** propriedade `rotulosFerramentas` (texto e ícone SVG por botão da barra de desenho).
+- **Atenção:** a barra de desenho agora segue a ordem escrita em `ferramentas`, inclusive o `editar`. Quem escrevia fora da ordem antiga vai ver os botões em outra posição; `todas` não muda.
+- **Correção:** o painel de camadas abre ao lado da barra de desenho, não mais por baixo dela.
+
+## 2.70.0 — 2026-12-28
+
+### Cores e tema do `<ui-canvas-cad>` (minor)
+
+- **O tema claro agora vale no CAD:** painéis, barras, coordenadas, barras de edição e popups seguem os tokens `--ui-cor-*`. Sem os tokens carregados, a aparência é a de antes. Com os tokens no tema escuro, o fundo e os painéis passam do esverdeado para o cinza do tema.
+- **Variáveis da interface:** `--ui-cad-texto`, `--ui-cad-superficie`, `--ui-cad-borda` e `--ui-cad-destaque`.
+- **Variáveis do que é desenhado no mapa:** `--ui-cad-selecao`, `--ui-cad-snap`, `--ui-cad-vertice`, `--ui-cad-desenho`, `--ui-cad-offset`, `--ui-cad-offset-previa`, `--ui-cad-mover`, `--ui-cad-selecao-janela`, `--ui-cad-selecao-cruzamento` e `--ui-cad-selecao-subtrair` (as três últimas também com `-fundo`). Os padrões são as cores de antes.
+
+## 2.69.0 — 2026-12-28
+
+### Mostrar e ocultar no `<ui-canvas-cad>` (minor)
+
+- **`::part()` novos:** `barra-rapida`, `botao-camadas`, `botao-enquadrar`, `botao-snap`, `botao-limpar-selecao`, `barra-desenho`, `botao-ferramenta` (e `botao-ferramenta-<nome>`), `botao-editar`, `hud-coordenadas`, `hud-fuso`, `hud-utm`, `hud-geo`, `hud-zoom` e `aviso`. Ex.: `ui-canvas-cad::part(hud-geo) { display: none; }`.
+- **`sem-escala` e `sem-creditos`:** escondem a barra de escala e os créditos do mapa. Os créditos continuam visíveis por padrão (os provedores exigem atribuição).
+- **`centro="lat,lon"` e `zoom`:** vista inicial do mapa; mudar depois move o mapa. Valor inválido mantém a vista atual.
+
+## 2.68.1 — 2026-12-28
+
+### Correções nos canvas (patch)
+
+- **`<ui-canvas-cad>`:** `sem-barra-rapida` deixou de esconder também a barra de desenho (atributo `ferramentas`).
+- **`<ui-canvas-cad>`:** a pré-carga de imagens do `fitBounds` usa a camada `satelite` (URL e subdomínios dela) e não faz requisição quando ela está oculta ou não existe (`sem-camadas-padrao`). Antes ia sempre ao Google.
+- **`UIBus`:** trocar `data-tema`, `data-theme` ou a classe do `<html>` direto também emite `tema:alterado`; a `<ui-canvas-prancha>` repinta com as cores novas.
+
 ## 2.68.0 — 2026-12-28
 
 > No app: `npm install @thibezer/ui-components-kit@2.68.0` (ou `npm run update:kit`).

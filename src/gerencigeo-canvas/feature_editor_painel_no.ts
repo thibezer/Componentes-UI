@@ -202,7 +202,7 @@ export class PainelNo {
     for (const [t, b] of this.botoesTipo) {
       const ativo = t === tipo;
       b.style.background = ativo ? COR_TIPO_ATIVO : 'transparent';
-      b.style.color = ativo ? '#0b0b0d' : HUD_COR.suave;
+      b.style.color = ativo ? 'var(--ui-cor-texto-sobre-primaria,#0b0b0d)' : HUD_COR.suave;
       b.style.fontWeight = ativo ? '600' : '400';
       b.setAttribute('aria-pressed', String(ativo));
     }

@@ -1,5 +1,6 @@
 import { ehUnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
 import type { ControladorPrancha } from './prancha-controlador';
+import { lerFerramentasPermitidas } from './prancha-paleta';
 import { ehFerramentaPrancha } from './tipos';
 
 /*
@@ -10,7 +11,7 @@ import { ehFerramentaPrancha } from './tipos';
 /** Atributos observados (literais, para o manifesto e os tipos React/Vue). */
 export const ATRIBUTOS_PRANCHA = [
   'largura', 'altura', 'unidade', 'grade', 'mostrar-grade', 'sem-reguas', 'sem-snap', 'sem-guias-inteligentes', 'ferramenta',
-  'rotulo', 'somente-leitura', 'passo-teclado', 'margens', 'teclado', 'ajustar-ao-abrir'
+  'rotulo', 'somente-leitura', 'passo-teclado', 'margens', 'teclado', 'ajustar-ao-abrir', 'ferramentas'
 ] as const;
 
 /** `margens="e d s i"` (mm): 4 números (esquerda direita superior inferior) ou 1 (as quatro). Inválido = sem margens. */
@@ -63,6 +64,12 @@ export function aplicarAtributoPrancha(c: ControladorPrancha, nome: string, valo
     case 'ferramenta':
       c.definirFerramenta(valor && ehFerramentaPrancha(valor) ? valor : 'selecao');
       break;
+    case 'ferramentas': {
+      c.ferramentasPermitidas = lerFerramentasPermitidas(valor);
+      const primeira = c.ferramentasPermitidas?.values().next().value;
+      if (primeira && !c.permiteFerramenta(c.ferramenta)) c.definirFerramenta(primeira);
+      break;
+    }
     case 'somente-leitura':
       c.somenteLeitura = valor !== null && valor !== 'false';
       break;

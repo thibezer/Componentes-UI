@@ -7,6 +7,7 @@ import type L from 'leaflet';
 import type { EventoMapaCad, LatLngEvento } from './tipos';
 import type { PontoPixel } from './cad-evento-coordenadas';
 import { liberarContainerLeaflet } from './cad-leaflet-adaptador';
+import { aplicarVista } from './cad-vista';
 
 export interface ContextoInicializadorCAD {
   host: UICanvasCAD;
@@ -28,6 +29,7 @@ export function inicializarCAD(ctx: ContextoInicializadorCAD): void {
   if (!ctx.controller.getMap()) liberarContainerLeaflet(ctx.mapContainer);
 
   ctx.controller.init(ctx.mapContainer, ctx.shadow);
+  aplicarVista(ctx.controller.getMap(), ctx.host);
   ctx.toolbarPainel.vincularEventos();
   ctx.renderLayersUI();
 

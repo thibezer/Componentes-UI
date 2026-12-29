@@ -18,6 +18,7 @@ import type { DeltaFeicoes } from './feicoes_renderer';
 import type { EstatisticasFeicoes, IRenderizadorFeicoes } from './renderizador_feicoes_tipos';
 import { perfilDe, type PerfilQualidade } from '../qualidade';
 import { criarMedidor, estiloRotuloDe, pintarRotulos, posicionarRotulos, textoParaRotulo, type EntradaRotulo } from '../rotulos';
+import { corCad } from '../cores_cad';
 
 /*
  * Renderizador de feições em Canvas 2D (`renderizador="canvas"`). Três camadas, de baixo para cima:
@@ -157,6 +158,7 @@ function sobreposicaoDe(map: L.Map): Sobreposicao {
     const camadas: CamadaDesenho[] = [];
     for (const e of [...sob.estados].sort((a, b) => a.layerDef.zIndex - b.layerDef.zIndex)) {
       if (!e.vivo || !e.layerDef.visivel) continue;
+      e.motor.corSelecao = corCad(e.map, 'selecao');
       const c = e.motor.listaSobreposicao(e.layerDef.id, vista);
       if (c && c.itens.length > 0) camadas.push(c);
     }

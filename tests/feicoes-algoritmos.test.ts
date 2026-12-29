@@ -422,10 +422,10 @@ describe('feicaoNoPonto (conta-gotas)', () => {
 });
 
 describe('barra de ferramentas (atributo)', () => {
-  it('sem atributo não mostra nada; "todas" mostra as 30; lista respeita a ordem canônica e ignora nomes inválidos', () => {
+  it('sem atributo não mostra nada; "todas" mostra as 30; lista respeita a ordem escrita e ignora nomes inválidos', () => {
     expect(interpretarFerramentas(null)).toEqual([]);
     expect(interpretarFerramentas('')).toEqual([]);
     expect(interpretarFerramentas('todas')).toHaveLength(30);
-    expect(interpretarFerramentas('poligono, linha  xyz')).toEqual(['linha', 'poligono']);
+    expect(interpretarFerramentas('poligono, linha  xyz')).toEqual(['poligono', 'linha']);
   });
 });

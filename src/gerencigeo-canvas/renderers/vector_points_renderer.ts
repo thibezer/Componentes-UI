@@ -167,10 +167,10 @@ export class VectorPointsLayerRenderer implements ILayerRenderer {
           const acoesHtml = renderPopupAcoesHtml(acoes, p.id);
 
           marker.bindPopup(`
-            <div style="font-family:var(--ui-fonte-base, sans-serif); color:rgba(255, 255, 255, 0.9); line-height:1.3;">
-              <div style="font-weight:700; font-size:13px; margin-bottom:4px; color:#ffffff;">${escapeHtml(p.nome_vertice || String(p.id))}</div>
-              <div style="font-size:11px; color:rgba(255, 255, 255, 0.65);">${escapeHtml(popupRole)} · ${escapeHtml(p.tipo_ponto || p.tipo || 'Vértice')}</div>
-              <div style="font-size:11px; color:rgba(255, 255, 255, 0.45); font-family:var(--ui-fonte-codigo, monospace); margin-top:4px;">Lat ${Number(lat).toFixed(6)} &nbsp; Lon ${Number(lon).toFixed(6)}</div>
+            <div style="font-family:var(--ui-fonte-base, sans-serif); color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 90%, transparent); line-height:1.3;">
+              <div style="font-weight:700; font-size:13px; margin-bottom:4px; color:var(--ui-cad-texto,var(--ui-cor-texto,#ffffff));">${escapeHtml(p.nome_vertice || String(p.id))}</div>
+              <div style="font-size:11px; color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 65%, transparent);">${escapeHtml(popupRole)} · ${escapeHtml(p.tipo_ponto || p.tipo || 'Vértice')}</div>
+              <div style="font-size:11px; color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 45%, transparent); font-family:var(--ui-fonte-codigo, monospace); margin-top:4px;">Lat ${Number(lat).toFixed(6)} &nbsp; Lon ${Number(lon).toFixed(6)}</div>
               ${acoesHtml}
             </div>
           `, {

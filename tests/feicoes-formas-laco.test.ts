@@ -90,7 +90,7 @@ describe('formas de dois cliques', () => {
 
   it('o atributo `ferramentas` aceita os nomes novos, na ordem canônica', () => {
     expect(interpretarFerramentas('laco')).toEqual([]);
-    expect(interpretarFerramentas('selecao-laco estrela elipse poligono')).toEqual(['poligono', 'elipse', 'estrela', 'selecao-laco']);
+    expect(interpretarFerramentas('selecao-laco estrela elipse poligono')).toEqual(['selecao-laco', 'estrela', 'elipse', 'poligono']);
     expect(interpretarFerramentas('todas')).toContain('poligono-regular');
   });
 });

@@ -3,6 +3,10 @@ import type { ILayerRenderer } from '../layer_renderer_factory';
 import type { CanvasLayerDef, CanvasRenderContext } from '../types';
 import { ZOOM_MAXIMO_MAPA } from '../zoom_opcoes';
 
+/** Satélite de fábrica, usado quando a camada de tiles não traz `dados.url`/`dados.subdomains`. */
+export const URL_TILES_PADRAO = 'https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}';
+export const SUBDOMINIOS_TILES_PADRAO: readonly string[] = ['mt0', 'mt1', 'mt2', 'mt3'];
+
 export class TileLayerRenderer implements ILayerRenderer {
   public render(layerDef: CanvasLayerDef, _map: L.Map, context: CanvasRenderContext): L.Layer | null {
     let keepBuffer = 16;
@@ -11,8 +15,8 @@ export class TileLayerRenderer implements ILayerRenderer {
     } catch {
       // Regra #0: contexto sem perfil usa o padrão
     }
-    const url = layerDef.dados?.url || 'https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}';
-    const subdomains = layerDef.dados?.subdomains || ['mt0', 'mt1', 'mt2', 'mt3'];
+    const url = layerDef.dados?.url || URL_TILES_PADRAO;
+    const subdomains = layerDef.dados?.subdomains || [...SUBDOMINIOS_TILES_PADRAO];
     const attribution = layerDef.dados?.attribution || 'Google Satélite';
 
     const maxZoom = typeof layerDef.maxZoom === 'number' && Number.isFinite(layerDef.maxZoom)

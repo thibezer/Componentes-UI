@@ -454,12 +454,12 @@ export function buscarSnap(
   return null;
 }
 
-const SVG_ATTRS = 'width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"';
+const SVG_ATTRS = 'width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="var(--ui-cad-snap,#22d3ee)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"';
 
 const ICONES_SNAP: Record<TipoSnap, string> = {
   vertice: `<svg ${SVG_ATTRS}><rect x="3" y="3" width="12" height="12" rx="1"/></svg>`,
   intersecao: `<svg ${SVG_ATTRS}><path d="M3 3l12 12M15 3L3 15"/></svg>`,
-  centro: `<svg ${SVG_ATTRS}><circle cx="9" cy="9" r="6"/><circle cx="9" cy="9" r="1.5" fill="#22d3ee" stroke="none"/></svg>`,
+  centro: `<svg ${SVG_ATTRS}><circle cx="9" cy="9" r="6"/><circle cx="9" cy="9" r="1.5" fill="var(--ui-cad-snap,#22d3ee)" stroke="none"/></svg>`,
   centroGeometrico: `<svg ${SVG_ATTRS}><rect x="2.5" y="2.5" width="13" height="13" rx="1"/><rect x="6.5" y="6.5" width="5" height="5" rx="0.5"/></svg>`,
   quadrante: `<svg ${SVG_ATTRS}><polygon points="9,2 16,9 9,16 2,9"/></svg>`,
   perpendicular: `<svg ${SVG_ATTRS}><path d="M9 3v11M3 14h12M9 10h4v4"/></svg>`,

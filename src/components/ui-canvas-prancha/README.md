@@ -85,6 +85,12 @@ definidas, o painel de camadas lista os elementos direto, sem a pseudo-camada "S
 Só pintar (tela e PDF), sem o componente: `@thibezer/ui-components-kit/prancha/nucleo` (`planejar`, `desenharPlano`,
 `envelopeVisual`, `ajustarElementosACaixa`, `normalizarParaOrigem`, `ajustarAparenciaEmLote`, `diagnosticarContexto`...).
 
+### Mostrar e ocultar no editor
+
+- `sem-paleta`, `sem-camadas`, `sem-propriedades`, `sem-barra`, `sem-acoes` (com `sem-acoes`, use `concluir()`/`cancelar()`).
+- `ferramentas="selecao retangulo texto"` limita a paleta, os atalhos e o duplo clique (a API continua livre).
+- `::part(paleta | camadas | propriedades | cancelar | concluir)`.
+
 ## Personalização
 
 `::part(base | viewport | canvas | sobreposicao | regua | regua-horizontal | regua-vertical | canto-reguas | status)` e as

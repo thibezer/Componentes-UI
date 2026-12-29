@@ -32,8 +32,12 @@ class UIBusManager {
   private provedorToast: ProvedorToast | null = null;
   private listeners: Map<string, Set<UIEmitterCallback<any>>> = new Map();
 
+  /** Último tema avisado: evita `tema:alterado` em dobro entre `definirTema` e o observador da raiz. */
+  private ultimoTema: 'claro' | 'escuro' = 'escuro';
+
   constructor() {
     this.observarTemaDoSistema();
+    this.observarTemaDaRaiz();
   }
 
   /**
@@ -323,7 +327,7 @@ class UIBusManager {
     }
 
     const temaEmVigor = this.obterTema();
-    this.emit('tema:alterado', { tema: temaEmVigor });
+    this.avisarTema(temaEmVigor);
     return temaEmVigor;
   }
 
@@ -333,9 +337,24 @@ class UIBusManager {
     this._observandoSistema = true;
     window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => {
       if (!temaForcado(document.documentElement)) {
-        this.emit('tema:alterado', { tema: this.obterTema() });
+        this.avisarTema(this.obterTema());
       }
     });
+  }
+
+  private avisarTema(tema: 'claro' | 'escuro'): void {
+    this.ultimoTema = tema;
+    this.emit('tema:alterado', { tema });
+  }
+
+  /** O app pode trocar `data-tema`, `data-theme` ou a classe do `<html>` sem passar por `definirTema`. */
+  private observarTemaDaRaiz(): void {
+    if (typeof document === 'undefined' || !document.documentElement || typeof MutationObserver !== 'function') return;
+    this.ultimoTema = this.obterTema();
+    new MutationObserver(() => {
+      const tema = this.obterTema();
+      if (tema !== this.ultimoTema) this.avisarTema(tema);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema', 'data-theme', 'class'] });
   }
 
   private _observandoSistema = false;

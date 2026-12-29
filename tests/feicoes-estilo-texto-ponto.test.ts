@@ -93,7 +93,7 @@ describe('texto: selo (fundo e borda)', () => {
     const { g, html, camada } = novo();
     g.definirFeicoes('c', [texto({ corFundo: '#000' })]);
     g.selecionarFeicoes([{ camadaId: 'c', id: 't' }]);
-    expect(html()).toContain('border:1px solid #38bdf8');
+    expect(html()).toContain('border:1px solid var(--ui-cad-selecao,#38bdf8)');
     expect(((camada() as L.Marker).options.icon as L.DivIcon).options.className).toContain('cad-feicao-selecionada');
   });
 

@@ -3,6 +3,7 @@ import { ListenerBag } from '../../core/listener-bag';
 import { ITENS_PREDEFINICOES, type GrupoPredefinicao } from '../../gerencigeo-canvas/prancha/elemento_predefinicoes';
 import type { CamadaPrancha, ElementoGrafico } from '../../gerencigeo-canvas/prancha/tipos';
 import { ligarPaineisPrancha, type CamadasLigavel, type PaletaLigavel, type PropriedadesLigavel } from '../ui-canvas-prancha/prancha-paineis';
+import { filtrarPaleta, lerFerramentasPermitidas } from '../ui-canvas-prancha/prancha-paleta';
 import { instalarIsolamentoDeTeclas, instalarTecladoModal, lerModoTeclado, type ModoTecladoPrancha } from '../ui-canvas-prancha/prancha-teclado';
 import type { UICanvasPrancha } from '../ui-canvas-prancha/ui-canvas-prancha';
 import type { DetalheEditorCancelarPrancha, DetalheEditorConcluirPrancha, LateralEditorPrancha, BarraFormasEditorPrancha } from './editor-tipos';
@@ -11,7 +12,7 @@ import { medirBarraFormas } from './editor-barra';
 import estilos from './ui-editor-prancha.css?inline';
 
 /** Atributos repassados à prancha interna (o resto é do editor). */
-const REPASSADOS = ['largura', 'altura', 'unidade', 'grade', 'mostrar-grade', 'margens', 'ajustar-ao-abrir', 'somente-leitura', 'sem-snap', 'sem-reguas', 'sem-guias-inteligentes', 'passo-teclado', 'rotulo'] as const;
+const REPASSADOS = ['largura', 'altura', 'unidade', 'grade', 'mostrar-grade', 'margens', 'ajustar-ao-abrir', 'somente-leitura', 'sem-snap', 'sem-reguas', 'sem-guias-inteligentes', 'passo-teclado', 'rotulo', 'ferramentas'] as const;
 
 const ROTULO_GRUPO: Readonly<Record<GrupoPredefinicao, string>> = { molduras: 'Molduras', formas: 'Formas', linhas: 'Linhas', setas: 'Setas' };
 
@@ -43,6 +44,18 @@ const ROTULO_GRUPO: Readonly<Record<GrupoPredefinicao, string>> = { molduras: 'M
  * @fires editor-cancelar - `{ modificado }`: o usuário cancelou (botão, ou Esc sem nada a cancelar na prancha).
  * @fires prancha-modificado - `{ modificado, revisao }`: sobe da prancha interna (só nas transições).
  *
+ * @attr {string} ferramentas - Ferramentas que o usuário pode usar (`selecao retangulo texto`): limita a paleta e os atalhos.
+ * @attr {boolean} sem-paleta - Esconde a paleta de ferramentas.
+ * @attr {boolean} sem-camadas - Esconde o painel de camadas.
+ * @attr {boolean} sem-propriedades - Esconde o painel de propriedades.
+ * @attr {boolean} sem-barra - Esconde a barra de formas (o botão "Propriedades" continua quando a lateral é gaveta).
+ * @attr {boolean} sem-acoes - Esconde o rodapé Cancelar/Concluir (use `concluir()` e `cancelar()`).
+ *
+ * @csspart paleta - A paleta de ferramentas.
+ * @csspart camadas - O painel de camadas.
+ * @csspart propriedades - O painel de propriedades.
+ * @csspart cancelar - Botão Cancelar.
+ * @csspart concluir - Botão Concluir.
  * @csspart base - Contêiner raiz.
  * @csspart barra - Barra de pré-definições e do botão da lateral.
  * @csspart menu-formas - O menu "Formas".
@@ -54,7 +67,7 @@ const ROTULO_GRUPO: Readonly<Record<GrupoPredefinicao, string>> = { molduras: 'M
  */
 export class UIEditorPrancha extends SafeHTMLElement {
   static get observedAttributes() {
-    return [...REPASSADOS, 'teclado', 'barra-formas', 'lateral'];
+    return [...REPASSADOS, 'teclado', 'barra-formas', 'lateral', 'sem-barra', 'sem-camadas', 'sem-propriedades'];
   }
 
   private readonly shadow: ShadowRoot;
@@ -93,16 +106,16 @@ export class UIEditorPrancha extends SafeHTMLElement {
           <button type="button" id="btn-lateral" class="btn-lateral" aria-expanded="false" aria-controls="lateral" aria-keyshortcuts="Alt+P" title="Propriedades e camadas (Alt+P)">Propriedades</button>
         </div>
         <div class="area">
-          <ui-paleta-ferramentas id="paleta" orientacao="vertical" atalhos></ui-paleta-ferramentas>
+          <ui-paleta-ferramentas id="paleta" orientacao="vertical" atalhos part="paleta"></ui-paleta-ferramentas>
           <ui-canvas-prancha id="prancha" part="prancha" teclado="isolado" ajustar-ao-abrir="folha"></ui-canvas-prancha>
           <div class="lateral" id="lateral" part="lateral" role="region" aria-label="Camadas e propriedades" tabindex="-1">
-            <ui-camadas id="camadas" densidade="compacto" mostrar-mapas-base="false" mostrar-rodape="false" persistir="false" altura="260"></ui-camadas>
-            <ui-tabela-propriedades id="propriedades" titulo="Aparência" modo-aplicar="imediato"></ui-tabela-propriedades>
+            <ui-camadas id="camadas" densidade="compacto" mostrar-mapas-base="false" mostrar-rodape="false" persistir="false" altura="260" part="camadas"></ui-camadas>
+            <ui-tabela-propriedades id="propriedades" titulo="Aparência" modo-aplicar="imediato" part="propriedades"></ui-tabela-propriedades>
           </div>
         </div>
         <div class="acoes" part="acoes">
-          <button type="button" id="cancelar">Cancelar</button>
-          <button type="button" id="concluir" class="primario">Concluir</button>
+          <button type="button" id="cancelar" part="cancelar">Cancelar</button>
+          <button type="button" id="concluir" part="concluir" class="primario">Concluir</button>
         </div>
       </div>`;
     const q = <T extends HTMLElement>(id: string): T => this.shadow.getElementById(id) as T;
@@ -244,7 +257,9 @@ export class UIEditorPrancha extends SafeHTMLElement {
       return;
     }
     if (nome === 'lateral') { this.raiz.dataset.lateral = lerLateral(valor); this.atualizarLateral(); return; }
+    if (nome === 'sem-barra' || nome === 'sem-camadas' || nome === 'sem-propriedades') { this.atualizarLateral(); return; }
     this.repassar(nome, valor);
+    if (nome === 'ferramentas') (this.paleta as unknown as PaletaLigavel).ferramentas = filtrarPaleta(lerFerramentasPermitidas(valor));
   }
 
   private repassar(nome: string, valor: string | null): void {
@@ -453,6 +468,9 @@ export class UIEditorPrancha extends SafeHTMLElement {
     this.raiz.dataset.lateralAberta = String(this._lateralAberta);
     this.botaoLateral.setAttribute('aria-expanded', String(!gaveta || this._lateralAberta));
     this.botaoLateral.toggleAttribute('data-gaveta', gaveta);
+    // `sem-barra` não pode deixar a gaveta sem botão: a barra só some de vez quando não há o que abrir por ela
+    const semLateral = this.hasAttribute('sem-camadas') && this.hasAttribute('sem-propriedades');
+    this.barra.hidden = this.hasAttribute('sem-barra') && (!gaveta || semLateral);
     if (this.isConnected && this.barraFormas === 'auto') this.agendarAjusteBarra();
   }
 

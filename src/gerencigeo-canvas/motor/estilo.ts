@@ -53,7 +53,7 @@ export interface EstiloVetor {
 }
 
 /** Estilo de uma feição vetorial (polígono, círculo, linha ou ponto sem ícone). */
-export function estiloVetorDe(f: Feicao, camada: LayerStyleDef, selecionada = false): EstiloVetor {
+export function estiloVetorDe(f: Feicao, camada: LayerStyleDef, selecionada = false, corSelecao: string = COR_SELECAO): EstiloVetor {
   const e = f.estilo ?? {};
   const cor = corSegura(e.corTraco ?? camada.corPrimaria, COR_PADRAO);
   const tipo = f.geometria.tipo;
@@ -70,7 +70,7 @@ export function estiloVetorDe(f: Feicao, camada: LayerStyleDef, selecionada = fa
   const hachura = area ? resolverHachura(e.hachura === undefined ? camada.hachura : e.hachura, cor, corSegura) : null;
   return {
     ...(hachura ? { hachura } : {}),
-    cor: selecionada ? COR_SELECAO : corContorno,
+    cor: selecionada ? corSelecao : corContorno,
     traco: !(pesoContorno === 0 && !selecionada),
     peso,
     dash: dashDe(f, camada, peso, terminacao),

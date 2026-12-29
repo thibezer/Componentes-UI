@@ -127,12 +127,12 @@ export function chamarSeguro<A extends unknown[]>(fn: ((...args: A) => unknown) 
  * Cada cor vem de uma custom property `--cad-hud-*` no host, com padrão neutro; o app só mapeia as suas.
  */
 export const HUD_COR = {
-  superficie: 'var(--cad-hud-superficie,#141417)',
-  borda: 'var(--cad-hud-borda,rgba(255,255,255,.1))',
-  texto: 'var(--cad-hud-texto,#e1e1e6)',
-  suave: 'var(--cad-hud-suave,#888899)',
-  destaque: 'var(--cad-hud-destaque,#00e08a)',
-  campo: 'var(--cad-hud-campo,rgba(255,255,255,.06))'
+  superficie: 'var(--cad-hud-superficie,var(--ui-cad-superficie,var(--ui-cor-superficie,#141417)))',
+  borda: 'var(--cad-hud-borda,var(--ui-cad-borda,var(--ui-cor-borda,rgba(255,255,255,.1))))',
+  texto: 'var(--cad-hud-texto,var(--ui-cad-texto,var(--ui-cor-texto,#e1e1e6)))',
+  suave: 'var(--cad-hud-suave,var(--ui-cor-texto-secundario,#888899))',
+  destaque: 'var(--cad-hud-destaque,var(--ui-cad-destaque,var(--ui-cor-primaria,#00e08a)))',
+  campo: 'var(--cad-hud-campo,var(--ui-cor-hover-menu,rgba(255,255,255,.06)))'
 } as const;
 
 export const CSS_BARRA_HUD =
@@ -151,7 +151,7 @@ export const CSS_CAMPO_HUD =
 
 /** Hover e foco dos botões fantasmas, sem CSS global: liga os eventos no próprio elemento. */
 export function ligarHoverHud(b: HTMLElement): void {
-  b.addEventListener('mouseenter', () => { if (!(b as HTMLButtonElement).disabled) b.style.background = 'rgba(255,255,255,.08)'; });
+  b.addEventListener('mouseenter', () => { if (!(b as HTMLButtonElement).disabled) b.style.background = 'var(--ui-cor-hover-menu,rgba(255,255,255,.08))'; });
   b.addEventListener('mouseleave', () => { if (b.getAttribute('aria-pressed') !== 'true') b.style.background = 'transparent'; });
 }
 

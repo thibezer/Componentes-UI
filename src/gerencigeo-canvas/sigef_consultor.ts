@@ -100,9 +100,9 @@ export async function consultarSigefNoPonto(
   })
     .setLatLng(e.latlng)
     .setContent(`
-      <div style="font-family:var(--ui-fonte-base, sans-serif); display:flex; align-items:center; gap:8px; color:rgba(255,255,255,0.9); font-size:12px;">
+      <div style="font-family:var(--ui-fonte-base, sans-serif); display:flex; align-items:center; gap:8px; color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 90%, transparent); font-size:12px;">
         <svg style="animation:spin 1s linear infinite; width:14px; height:14px; flex-shrink:0;" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.2)" stroke-width="4" fill="none"></circle>
+          <circle cx="12" cy="12" r="10" stroke="color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 20%, transparent)" stroke-width="4" fill="none"></circle>
           <path fill="#00f5a0" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
         </svg>
         Consultando...
@@ -131,19 +131,19 @@ export async function consultarSigefNoPonto(
         const sigefConsultarUrl = `https://sigef.incra.gov.br/geo/parcela/detalhe/${safeUuid}/`;
 
         const popupContainer = document.createElement('div');
-        popupContainer.style.cssText = 'font-family:var(--ui-fonte-base, sans-serif); color:rgba(255, 255, 255, 0.9); line-height:1.4; min-width:180px;';
+        popupContainer.style.cssText = 'font-family:var(--ui-fonte-base, sans-serif); color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 90%, transparent); line-height:1.4; min-width:180px;';
         popupContainer.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(255, 255, 255, 0.1);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 10%, transparent);">
             <span style="font-weight:700; font-size:11px; color:#10b981; text-transform:uppercase; letter-spacing:0.5px;">SIGEF</span>
-            <span style="font-size:10px; color:rgba(255, 255, 255, 0.5);">${escapeHtml(props.situacao_informada || props.status || 'Certificada')}</span>
+            <span style="font-size:10px; color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 50%, transparent);">${escapeHtml(props.situacao_informada || props.status || 'Certificada')}</span>
           </div>
-          <div style="font-weight:700; font-size:12px; margin-bottom:4px; color:#ffffff; word-break:break-word;">${escapeHtml(nomeArea)}</div>
-          <div style="font-size:11px; color:rgba(255, 255, 255, 0.7); margin-bottom:2px;">Cód: <span style="font-family:var(--ui-fonte-codigo, monospace);">${escapeHtml(props.codigo_imovel || 'N/A')}</span></div>
-          <div style="display:flex; gap:12px; font-size:11px; color:rgba(255, 255, 255, 0.7); margin-bottom:6px;">
-            <span>Mat: <strong style="color:#ffffff;">${escapeHtml(props.registro_matricula || props.matricula || 'N/A')}</strong></span>
+          <div style="font-weight:700; font-size:12px; margin-bottom:4px; color:var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)); word-break:break-word;">${escapeHtml(nomeArea)}</div>
+          <div style="font-size:11px; color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 70%, transparent); margin-bottom:2px;">Cód: <span style="font-family:var(--ui-fonte-codigo, monospace);">${escapeHtml(props.codigo_imovel || 'N/A')}</span></div>
+          <div style="display:flex; gap:12px; font-size:11px; color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 70%, transparent); margin-bottom:6px;">
+            <span>Mat: <strong style="color:var(--ui-cad-texto,var(--ui-cor-texto,#ffffff));">${escapeHtml(props.registro_matricula || props.matricula || 'N/A')}</strong></span>
             <span>${escapeHtml(props.data_submissao || '')}</span>
           </div>
-          <div style="display:flex; flex-direction:column; gap:5px; padding-top:6px; border-top:1px solid rgba(255, 255, 255, 0.1);">
+          <div style="display:flex; flex-direction:column; gap:5px; padding-top:6px; border-top:1px solid color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 10%, transparent);">
             <a href="${downloadUrl}" target="_blank" rel="noopener noreferrer" style="display:flex; align-items:center; justify-content:center; gap:5px; padding:5px 8px; background:rgba(16, 185, 129, 0.15); border:1px solid rgba(16, 185, 129, 0.3); color:#34d399; font-size:11px; font-weight:700; border-radius:5px; text-decoration:none; cursor:pointer;">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Baixar Shapefile
@@ -152,7 +152,7 @@ export async function consultarSigefNoPonto(
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Importar Confrontante (CSV)
             </button>
-            <a href="${sigefConsultarUrl}" target="_blank" rel="noopener noreferrer" style="display:flex; align-items:center; justify-content:center; gap:4px; padding:4px 6px; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.1); color:rgba(255, 255, 255, 0.7); font-size:10px; font-weight:600; border-radius:5px; text-decoration:none; cursor:pointer;">
+            <a href="${sigefConsultarUrl}" target="_blank" rel="noopener noreferrer" style="display:flex; align-items:center; justify-content:center; gap:4px; padding:4px 6px; background:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 5%, transparent); border:1px solid color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 10%, transparent); color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 70%, transparent); font-size:10px; font-weight:600; border-radius:5px; text-decoration:none; cursor:pointer;">
               <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
               Abrir no SIGEF
             </a>
@@ -180,7 +180,7 @@ export async function consultarSigefNoPonto(
       }
     } else {
       loadingPopup.setContent(`
-        <div style="font-family:var(--ui-fonte-base, sans-serif); font-size:12px; color:rgba(255, 255, 255, 0.7); padding:2px 0;">
+        <div style="font-family:var(--ui-fonte-base, sans-serif); font-size:12px; color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 70%, transparent); padding:2px 0;">
           Nenhum imóvel SIGEF certificado neste ponto.
         </div>
       `);

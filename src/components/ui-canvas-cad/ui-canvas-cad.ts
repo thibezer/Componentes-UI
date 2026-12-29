@@ -32,7 +32,7 @@ import { liberarContainerLeaflet } from './cad-leaflet-adaptador';
 import { lerPontosSelecionados, gravarPontosSelecionados } from './cad-selecao-pontos';
 import { GerenciadorFeicoes, OpcoesCamadaFeicoes, OpcoesLote, LoteFeicoes, ResultadoLote, ResultadoFeicoes, ResultadoEdicao, ResultadoFerramenta } from './cad-feicoes';
 import type { HudsCad, VisuaisCad } from './cad-feicoes-tipos';
-import { BarraFerramentas, interpretarFerramentas, barraPedeEdicao } from './cad-ferramentas-barra';
+import { BarraFerramentas, interpretarFerramentas, barraPedeEdicao, posicaoDoEditar, type RotulosFerramentas } from './cad-ferramentas-barra';
 import type { EstiloFeicao, Feicao } from '../../gerencigeo-canvas/feature_types';
 import type { ModoOffsetCalculo } from '../../gerencigeo-canvas/feature_algoritmos';
 import type { CampoEntrada, IdCampoEntrada } from '../../gerencigeo-canvas/feature_entrada_valores';
@@ -48,6 +48,9 @@ import type { LadoFeicao } from './cad-feicoes-operacoes';
 import type { HachuraFeicao } from '../../gerencigeo-canvas/motor/hachura';
 import type { DefinicaoMatriz } from '../../gerencigeo-canvas/feature_matriz';
 import { LinhaComando } from './cad-linha-comando';
+import { aplicarVista } from './cad-vista';
+import { UIBus } from '../../core/ui-bus';
+import { corCad } from '../../gerencigeo-canvas/cores_cad';
 import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type TextosHudCoordenadas } from './cad-hud-coordenadas';
 
 /**
@@ -56,6 +59,25 @@ import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type 
  * @csspart base - Contêiner raiz interno do canvas CAD.
  * @csspart viewport - Área onde o mapa e os renderizadores canvas/Leaflet são montados.
  * @csspart camadas - Painel flutuante retrátil de gerenciamento de camadas.
+ * @csspart barra-rapida - Barra de botões do mapa (camadas, enquadrar, snap, limpar).
+ * @csspart botao-camadas - Botão do painel de camadas.
+ * @csspart botao-enquadrar - Botão de enquadrar.
+ * @csspart botao-snap - Botão do snap.
+ * @csspart botao-limpar-selecao - Botão de limpar a seleção.
+ * @csspart barra-desenho - Barra de ferramentas do atributo `ferramentas`.
+ * @csspart botao-ferramenta - Cada botão da barra de desenho; também `botao-ferramenta-<nome>` (ex.: `botao-ferramenta-linha`).
+ * @csspart botao-editar - Botão "Editar" da barra de desenho.
+ * @csspart hud-coordenadas - Faixa de coordenadas.
+ * @csspart hud-fuso - Fuso UTM na faixa de coordenadas.
+ * @csspart hud-utm - Coordenada UTM.
+ * @csspart hud-geo - Latitude e longitude.
+ * @csspart hud-zoom - Nível de zoom.
+ * @csspart aviso - Aviso visível de recusa.
+ *
+ * @attr {boolean} sem-escala - Esconde a barra de escala do mapa.
+ * @attr {boolean} sem-creditos - Esconde os créditos do mapa. Os provedores (Google, OSM) exigem atribuição: se esconder, exiba-a em outro lugar.
+ * @attr {string} centro - Vista inicial `"lat,lon"`; mudar depois move o mapa. Valor inválido mantém a vista atual.
+ * @attr {number} zoom - Zoom inicial (0 a 28); mesmas regras de `centro`.
  *
  * @cssprop --ui-cad-hud-coordenadas-base - Distância do HUD de coordenadas à base (padrão `8px`).
  * @cssprop --ui-cad-hud-coordenadas-esquerda - Distância à esquerda (padrão `auto`).
@@ -65,7 +87,7 @@ import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type 
 export class UICanvasCAD extends SafeHTMLElement {
   private linhaComando = new LinhaComando((texto) => this.digitarComando(texto));
   static get observedAttributes() {
-    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'modo-offset', 'altitude-offset', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef', 'linha-comando',
+    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'modo-offset', 'altitude-offset', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef', 'linha-comando', 'sem-escala', 'sem-creditos', 'centro', 'zoom',
       // linha padrão (`cad-linha-padrao.ts`); literais para o manifesto e os tipos React/Vue enxergarem
       'linha-cor', 'linha-espessura', 'linha-tipo', 'linha-escala', 'linha-tracejado', 'linha-deslocamento', 'linha-opacidade', 'linha-terminacao', 'linha-juncao',
       ...ATRIBUTOS_DEGRADE];
@@ -83,6 +105,8 @@ export class UICanvasCAD extends SafeHTMLElement {
   private barraFerramentas: BarraFerramentas;
   private hoverListeners = new ListenerBag();
   private desligarComandos: (() => void) | null = null;
+  private desligarTema: (() => void) | null = null;
+  private corSelecaoAtual = '';
   private desligarAnuncios: (() => void) | null = null;
   private layerItemListeners = new ListenerBag();
   private initTimeout?: number;
@@ -219,6 +243,8 @@ export class UICanvasCAD extends SafeHTMLElement {
     this.desligarComandos = assinarComandosCad(this, (comando, args) => this.executarComando(comando, args));
     this.desligarAnuncios?.();
     this.desligarAnuncios = conectarAnuncios(this, this.shadow);
+    this.desligarTema?.();
+    this.desligarTema = UIBus.on('tema:alterado', () => this.aoMudarTema());
     this.estilosExternos.aplicar();
     aplicarDegradeNoElemento(this, this.layersPanel);
     this.initTimeout = window.setTimeout(() => { this.initTimeout = undefined; this.inicializarAgora(); }, 0);
@@ -273,7 +299,19 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
 
   private montarBarra(valor: string | null): void {
-    this.barraFerramentas?.montar(interpretarFerramentas(valor), barraPedeEdicao(valor));
+    this.barraFerramentas?.definirRotulos(this._rotulosFerramentas);
+    this.barraFerramentas?.montar(interpretarFerramentas(valor), barraPedeEdicao(valor), posicaoDoEditar(valor));
+  }
+
+  private _rotulosFerramentas: RotulosFerramentas = {};
+
+  /** Texto e ícone (SVG) de cada botão da barra de desenho, por nome de ferramenta (e `editar`). */
+  get rotulosFerramentas(): RotulosFerramentas { return this._rotulosFerramentas; }
+  set rotulosFerramentas(v: RotulosFerramentas) {
+    this._rotulosFerramentas = v && typeof v === 'object' ? v : {};
+    this.montarBarra(this.getAttribute('ferramentas'));
+    this.barraFerramentas?.marcar(this.feicoes?.ferramentaAtiva ?? null);
+    this.barraFerramentas?.marcarEdicao(!!this.feicoes?.editando);
   }
 
   /** Único canvas da página: os atalhos valem em qualquer lugar (comportamento de sempre). Com vários, só no que está sob o mouse ou com foco. */
@@ -307,12 +345,15 @@ export class UICanvasCAD extends SafeHTMLElement {
     this.hoverListeners.cleanup();
     this.desligarAnuncios?.();
     this.desligarAnuncios = null;
+    this.desligarTema?.();
+    this.desligarTema = null;
     this.desligarComandos?.();
     this.desligarComandos = null;
     this.broadcastConfig.desconectar();
     this.limparDestaque();
     this.toolbarPainel.limpar();
     this.layerItemListeners.cleanup();
+    this.barraFerramentas?.desmontar();
     this.controller.destroy();
 
     liberarContainerLeaflet(this.mapContainer);
@@ -332,6 +373,14 @@ export class UICanvasCAD extends SafeHTMLElement {
       this.dispatchEvent(new CustomEvent('cad-comando-recusado', { detail: { comando, motivo: 'erro', detalhe: e instanceof Error ? e.message : String(e) }, bubbles: true, composed: true }));
     }
   }
+  /** Canvas e vetores guardam a cor já resolvida: refaz as feições só se a cor de seleção mudou com o tema. */
+  private aoMudarTema(): void {
+    const cor = corCad(this.controller.getMap(), 'selecao');
+    if (cor === this.corSelecaoAtual) return;
+    this.corSelecaoAtual = cor;
+    this.controller.layerManager.recriarCamadasDoTipo('feicoes');
+  }
+
   public invalidateSizeSafely(): void { this.controladorTamanho.invalidateSizeSafely(); }
 
   attributeChangedCallback(name: string, oldVal: string, newVal: string) {
@@ -349,7 +398,11 @@ export class UICanvasCAD extends SafeHTMLElement {
       this.aplicarPopupSigef();
       return;
     }
-    if (name === 'sem-camadas-padrao' || name === 'sem-barra-rapida' || name === 'sem-avisos') return;
+    if (name === 'sem-camadas-padrao' || name === 'sem-barra-rapida' || name === 'sem-avisos' || name === 'sem-escala' || name === 'sem-creditos') return;
+    if (name === 'centro' || name === 'zoom') {
+      aplicarVista(this.controller?.getMap(), this);
+      return;
+    }
     if (name === 'sem-painel-camadas') {
       if (newVal !== null) this.toolbarPainel?.closeLayersPanel();
       return;
@@ -447,6 +500,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       dispararAcaoPopup: (acao, id, elem) => this.dispararAcaoPopup(acao, id, elem)
     });
     this.aplicarQualidadeAoMapa();
+    this.corSelecaoAtual = corCad(this.controller.getMap(), 'selecao');
     this.conectarHudZoom();
     this.sincronizarLinhaComando();
     this.feicoes.cotas.redesenhar();

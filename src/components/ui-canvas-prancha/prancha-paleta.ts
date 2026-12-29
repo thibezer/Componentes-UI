@@ -66,3 +66,21 @@ export const FERRAMENTAS_PALETA_PRANCHA: readonly FerramentaPaletaPrancha[] = Ob
 export function ferramentaDaPaleta(id: unknown): FerramentaPrancha | null {
   return typeof id === 'string' && (FERRAMENTAS_PRANCHA as readonly string[]).includes(id) ? (id as FerramentaPrancha) : null;
 }
+
+/** `ferramentas="selecao retangulo texto"`: conjunto permitido ao usuário. Sem nenhum nome válido = sem limite (`null`). */
+export function lerFerramentasPermitidas(valor: string | null | undefined): ReadonlySet<FerramentaPrancha> | null {
+  if (typeof valor !== 'string') return null;
+  const nomes = valor.toLowerCase().split(/[\s,;]+/).map(ferramentaDaPaleta).filter((f): f is FerramentaPrancha => f !== null);
+  return nomes.length > 0 ? new Set(nomes) : null;
+}
+
+/** A paleta padrão reduzida às ferramentas permitidas (grupo que sobra com um só item vira o próprio item). */
+export function filtrarPaleta(permitidas: ReadonlySet<FerramentaPrancha> | null): readonly FerramentaPaletaPrancha[] {
+  if (!permitidas) return FERRAMENTAS_PALETA_PRANCHA;
+  const vale = (i: FerramentaPaletaPrancha): boolean => permitidas.has(i.id as FerramentaPrancha);
+  return FERRAMENTAS_PALETA_PRANCHA.flatMap((i) => {
+    if (!i.filhos) return vale(i) ? [i] : [];
+    const filhos = i.filhos.filter(vale);
+    return filhos.length > 1 ? [{ ...i, filhos }] : filhos;
+  });
+}

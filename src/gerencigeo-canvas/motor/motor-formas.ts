@@ -162,6 +162,9 @@ export class MotorFormas {
     }
   }
 
+  /** Cor do que está selecionado (o renderizador a lê do CSS antes de pintar a sobreposição). */
+  public corSelecao: string | undefined;
+
   /**
    * Ajusta o LOD (diagonal em px abaixo da qual a feição vira marca, e abaixo da qual é miúda) e a tolerância da
    * simplificação em px (perfis de `qualidade.ts`). Valor inválido (NaN, <= 0) mantém o atual. Ao mudar de verdade, os
@@ -1156,7 +1159,7 @@ export class MotorFormas {
       if (!sel && !est.destaques.has(id) && !(g.tipo === 'Point' && ag?.emCluster(id))) continue; // só o restante único entra sem estar selecionado
       const geo = previa ? this.construirGeometria(est, f, vista.zoom, -1) : this.geometriaProjetada(est, f, vista.zoom);
       if (!geo) continue;
-      const estilo = est.internador.interno(estiloVetorDe(f, est.def.estilo, sel));
+      const estilo = est.internador.interno(estiloVetorDe(f, est.def.estilo, sel, this.corSelecao));
       const ehCurva = !!nosDaGeometria(g);
       const forma = ehCurva ? 'curva' : g.tipo === 'LineString' ? 'linha' : g.tipo === 'Circle' ? 'circulo' : g.tipo === 'Point' ? 'ponto' : 'poligono';
       itens.push({

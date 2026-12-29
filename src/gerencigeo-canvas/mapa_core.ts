@@ -198,7 +198,7 @@ export class MapaCore {
   }
 
   public preCarregarTilesRegiao(bounds: L.LatLngBounds): void {
-    preCarregarTilesRegiao(this.map, bounds);
+    preCarregarTilesRegiao(this.map, bounds, this.controller.layerManager?.getLayerDef?.('satelite'));
   }
 
   private async consultarSigef(e: L.LeafletMouseEvent): Promise<void> {

@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import type { CanvasInteracaoContext } from './canvas_interacao';
+import { varCad } from './cores_cad';
 
 export const CAD_INTERACTIVE_PANES = [
   'verticesPane',
@@ -128,16 +129,16 @@ export class CanvasSelecaoBox {
     const subtraindo = e.ctrlKey || e.metaKey;
     if (subtraindo) {
       // Modo Subtração (Ctrl/Cmd): Vermelho translúcido
-      this.selectionDiv.style.background = 'rgba(239, 68, 68, 0.22)';
-      this.selectionDiv.style.border = currentX >= this.selectStartPos.x ? '1px solid #ef4444' : '1px dashed #ef4444';
+      this.selectionDiv.style.background = 'var(--ui-cad-selecao-subtrair-fundo,rgba(239, 68, 68, 0.22))';
+      this.selectionDiv.style.border = currentX >= this.selectStartPos.x ? `1px solid ${varCad('selecao-subtrair')}` : `1px dashed ${varCad('selecao-subtrair')}`;
     } else if (currentX >= this.selectStartPos.x) {
       // Window Selection (Esquerda -> Direita): Azul Sólida
-      this.selectionDiv.style.background = 'rgba(14, 116, 144, 0.22)';
-      this.selectionDiv.style.border = '1px solid #06b6d4';
+      this.selectionDiv.style.background = 'var(--ui-cad-selecao-janela-fundo,rgba(14, 116, 144, 0.22))';
+      this.selectionDiv.style.border = `1px solid ${varCad('selecao-janela')}`;
     } else {
       // Crossing Selection (Direita -> Esquerda): Verde Tracejada
-      this.selectionDiv.style.background = 'rgba(16, 185, 129, 0.22)';
-      this.selectionDiv.style.border = '1px dashed #10b981';
+      this.selectionDiv.style.background = 'var(--ui-cad-selecao-cruzamento-fundo,rgba(16, 185, 129, 0.22))';
+      this.selectionDiv.style.border = `1px dashed ${varCad('selecao-cruzamento')}`;
     }
   }
 

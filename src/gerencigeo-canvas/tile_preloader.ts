@@ -1,14 +1,19 @@
 import L from 'leaflet';
+import type { CanvasLayerDef } from './types';
+import { SUBDOMINIOS_TILES_PADRAO, URL_TILES_PADRAO } from './renderers/tile_renderer';
 
-export function preCarregarTilesRegiao(map: L.Map | null, bounds: L.LatLngBounds): void {
-  if (!map) return;
+/** Pré-carrega os tiles da camada base informada; sem camada, ou com ela oculta, não faz requisição nenhuma. */
+export function preCarregarTilesRegiao(map: L.Map | null, bounds: L.LatLngBounds, camada?: CanvasLayerDef): void {
+  if (!map || !camada || camada.tipo !== 'tile' || !camada.visivel) return;
 
   const currentZoom = Math.floor(map.getZoom());
   const minZoom = Math.max(currentZoom, 12);
   const maxZoom = Math.min(currentZoom + 1, 19);
 
   const expandedBounds = bounds.pad(0.2);
-  const subdomains = ['mt0', 'mt1', 'mt2', 'mt3'];
+  const url = camada.dados?.url || URL_TILES_PADRAO;
+  const sub = camada.dados?.subdomains || SUBDOMINIOS_TILES_PADRAO;
+  const subdomains: ArrayLike<string> = sub.length ? sub : SUBDOMINIOS_TILES_PADRAO;
   let tileCount = 0;
   const MAX_TILES = 32;
 
@@ -24,10 +29,15 @@ export function preCarregarTilesRegiao(map: L.Map | null, bounds: L.LatLngBounds
     for (let x = tileMinX; x <= tileMaxX && tileCount < MAX_TILES; x++) {
       for (let y = tileMinY; y <= tileMaxY && tileCount < MAX_TILES; y++) {
         const subdomain = subdomains[(x + y) % subdomains.length];
-        const url = `https://${subdomain}.google.com/vt/lyrs=s,h&x=${x}&y=${y}&z=${z}`;
+        let endereco: string;
+        try {
+          endereco = L.Util.template(url, { r: '', ...camada.dados, s: subdomain, x, y, z });
+        } catch {
+          return; // URL com variável que só o Leaflet da camada conhece: sem pré-carga
+        }
 
         const img = new Image();
-        img.src = url;
+        img.src = endereco;
         tileCount++;
       }
     }

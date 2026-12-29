@@ -7,9 +7,10 @@ import {
   areaDaGeometria, comprimentoMetros, extensaoDaGeometria, formatarArea, formatarExtensao, distanciaMetros
 } from './feature_metricas';
 import { htmlMarcadorSnap, type ResultadoSnap, type TipoSnap } from './feature_snap';
-import { CSS_POSICAO_HUD, acoplarHud, chamarSeguro, type HudAcoplado, type OpcaoHud } from './feature_hud';
+import { CSS_POSICAO_HUD, acoplarHud, chamarSeguro, HUD_COR, type HudAcoplado, type OpcaoHud } from './feature_hud';
 import { criarCamadaCurva } from './curva_leaflet';
 import { PASSO_POLAR, aplicarTrava, passoDaTecla, rotuloTrava, type PassoTrava } from './feature_trava';
+import { corCad, varCad } from './cores_cad';
 
 /*
  * Camada visual das ferramentas de desenho: traduz mouse e teclado em chamadas à `SessaoDesenho`,
@@ -20,7 +21,7 @@ import { PASSO_POLAR, aplicarTrava, passoDaTecla, rotuloTrava, type PassoTrava }
 export const ID_HUD_DESENHO = 'cm-draw-hud';
 export const CLASSE_FERRAMENTA_ATIVA = 'cad-ferramenta-ativa';
 const PANE = 'cad-desenho';
-const COR = '#22d3ee';
+const COR = varCad('desenho');
 /** Cliques a menos que isto de distância (px) e de tempo (ms) do anterior são o 2º clique de um duplo clique. */
 const REPETICAO_PX = 4;
 const REPETICAO_MS = 450;
@@ -518,7 +519,7 @@ export class ControleDesenho {
     const campo = document.createElement('input');
     campo.type = 'text';
     campo.placeholder = 'Texto…';
-    campo.style.cssText = 'padding:3px 6px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#fff;min-width:160px';
+    campo.style.cssText = `padding:3px 6px;border-radius:4px;border:1px solid ${HUD_COR.borda};background:${HUD_COR.campo};color:${HUD_COR.texto};min-width:160px`;
     campo.addEventListener('keydown', (ev) => {
       ev.stopPropagation();
       if (ev.key === 'Enter') {
@@ -556,20 +557,21 @@ export class ControleDesenho {
       this.grupo.addLayer(this.previa);
     }
     this.marcas.clearLayers();
+    const cor = corCad(this.dep.map, 'desenho');
     const marcados = s.ferramenta === 'caneta' ? s.ancoras.map((a) => a.ponto) : s.pontos;
     // caneta: mostra as alças (linha entre a de entrada e a de saída) para o usuário ver o que está curvando
     if (s.ferramenta === 'caneta') {
       for (const a of s.ancoras) {
         const entrada = entradaDaAncora(a);
         if (!a.alca || !entrada) continue;
-        this.marcas.addLayer(L.polyline([entrada, a.ponto, a.alca], { pane: PANE, color: COR, weight: 1, opacity: 0.8, interactive: false }));
+        this.marcas.addLayer(L.polyline([entrada, a.ponto, a.alca], { pane: PANE, color: cor, weight: 1, opacity: 0.8, interactive: false }));
         for (const alca of [entrada, a.alca]) {
-          this.marcas.addLayer(L.circleMarker(alca, { pane: PANE, radius: 4, color: COR, weight: 1.5, fillColor: '#fff', fillOpacity: 1, interactive: false }));
+          this.marcas.addLayer(L.circleMarker(alca, { pane: PANE, radius: 4, color: cor, weight: 1.5, fillColor: '#fff', fillOpacity: 1, interactive: false }));
         }
       }
     }
     for (const p of marcados) {
-      this.marcas.addLayer(L.circleMarker(p, { pane: PANE, radius: 4, color: '#111', weight: 1, fillColor: COR, fillOpacity: 1, interactive: false }));
+      this.marcas.addLayer(L.circleMarker(p, { pane: PANE, radius: 4, color: '#111', weight: 1, fillColor: cor, fillOpacity: 1, interactive: false }));
     }
     this.atualizarHud(g);
     this.atualizarEntrada();
@@ -652,7 +654,7 @@ export class ControleDesenho {
       campo.inputMode = 'decimal';
       campo.size = 7;
       campo.dataset.id = c.id;
-      campo.style.cssText = 'padding:2px 4px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#fff;width:70px';
+      campo.style.cssText = `padding:2px 4px;border-radius:4px;border:1px solid ${HUD_COR.borda};background:${HUD_COR.campo};color:${HUD_COR.texto};width:70px`;
       campo.addEventListener('keydown', (ev) => {
         ev.stopPropagation(); // nada do que se digita aqui é atalho da ferramenta
         if (ev.key === 'Enter') {
@@ -726,9 +728,10 @@ export class ControleDesenho {
   }
 
   private desenharGeometria(g: GeometriaFeicao, provisoria: boolean): L.Layer {
+    const cor = corCad(this.dep.map, 'desenho');
     const estilo: L.PathOptions = {
-      pane: PANE, color: COR, weight: 2, dashArray: provisoria ? '6 4' : undefined,
-      fillColor: COR, fillOpacity: 0.15, interactive: false
+      pane: PANE, color: cor, weight: 2, dashArray: provisoria ? '6 4' : undefined,
+      fillColor: cor, fillOpacity: 0.15, interactive: false
     };
     const curva = criarCamadaCurva(g, estilo);
     if (curva) return curva;
@@ -753,7 +756,7 @@ export class ControleDesenho {
     const rotulo = (pos: LatLonPar, texto: string): void => {
       const div = document.createElement('div');
       div.textContent = texto;
-      div.style.cssText = 'white-space:nowrap;font:600 11px sans-serif;color:#fff;background:rgba(15,23,42,.85);padding:1px 5px;border-radius:3px;transform:translate(-50%,-50%)';
+      div.style.cssText = `white-space:nowrap;font:600 11px sans-serif;color:${HUD_COR.texto};background:${HUD_COR.superficie};padding:1px 5px;border-radius:3px;transform:translate(-50%,-50%)`;
       grupo.addLayer(L.marker(pos, {
         pane: PANE, interactive: false, keyboard: false,
         icon: L.divIcon({ className: 'custom-leaflet-marker', iconSize: undefined, html: div })
@@ -850,8 +853,8 @@ export class ControleDesenho {
     hud.id = ID_HUD_DESENHO;
     hud.style.cssText =
       CSS_POSICAO_HUD + 'gap:10px;align-items:center;' +
-      'padding:6px 12px;border-radius:8px;background:rgba(15,23,42,.92);color:#fff;font:12px var(--ui-fonte-base,sans-serif);' +
-      'border:1px solid rgba(255,255,255,.2);pointer-events:auto';
+      `padding:6px 12px;border-radius:8px;background:${HUD_COR.superficie};color:${HUD_COR.texto};font:12px var(--ui-fonte-base,sans-serif);` +
+      `border:1px solid ${HUD_COR.borda};pointer-events:auto`;
     const campo = (n: string): HTMLElement => {
       const e = document.createElement('span');
       e.dataset.campo = n;
@@ -866,12 +869,12 @@ export class ControleDesenho {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = rotulo;
-      b.style.cssText = `padding:3px 10px;border-radius:4px;border:1px solid ${destaque ? COR : 'rgba(255,255,255,.3)'};background:${destaque ? COR : 'transparent'};color:${destaque ? '#111' : '#fff'};cursor:pointer;font-weight:600`;
+      b.style.cssText = `padding:3px 10px;border-radius:4px;border:1px solid ${destaque ? COR : HUD_COR.borda};background:${destaque ? COR : 'transparent'};color:${destaque ? '#111' : HUD_COR.texto};cursor:pointer;font-weight:600`;
       b.addEventListener('click', acao);
       return b;
     };
     const aviso = campo('aviso');
-    aviso.style.color = '#fbbf24';
+    aviso.style.color = 'var(--ui-cor-texto-alerta,#fbbf24)';
     aviso.setAttribute('role', 'status');
     hud.append(titulo, campo('trava'), campo('nos'), campo('medida'), dica, aviso);
     if (s.ehSequencial) hud.append(botao('Concluir', () => this.concluir(), true));

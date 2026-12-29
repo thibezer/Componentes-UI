@@ -210,6 +210,7 @@ export function tratarTecla(c: ControladorPrancha, it: InteracaoPrancha, vista: 
     if (focoEmControleAcionavel(e)) return false;
     if (ehFerramentaDeDesenho(c.ferramenta)) return it.ferramentas.criarNoCentro() || true;
     if (c.doc.selecao.length === 1 && !c.ui.edicao) {
+      if (!c.permiteFerramenta('selecao-direta')) return false;
       c.definirFerramenta('selecao-direta');
       return c.iniciarEdicao(c.doc.selecao[0]) || true;
     }
@@ -221,11 +222,12 @@ export function tratarTecla(c: ControladorPrancha, it: InteracaoPrancha, vista: 
     ? (kl === 'i' && !e.shiftKey ? 'conta-gotas' : (k === '+' || k === '=') ? 'adicionar-ancora' : k === '-' ? 'excluir-ancora' : kl === 'c' && e.shiftKey ? 'converter-ancora' : null)
     : null;
   if (ferramentaDaTecla) {
+    if (!c.permiteFerramenta(ferramentaDaTecla)) return false;
     if (it.ocupado) it.cancelar();
     c.definirFerramenta(ferramentaDaTecla);
     return true;
   }
-  if (!e.altKey && !e.shiftKey && FERRAMENTA_DA_TECLA[kl]) {
+  if (!e.altKey && !e.shiftKey && FERRAMENTA_DA_TECLA[kl] && c.permiteFerramenta(FERRAMENTA_DA_TECLA[kl])) {
     if (it.ocupado) it.cancelar();
     c.definirFerramenta(FERRAMENTA_DA_TECLA[kl]);
     return true;

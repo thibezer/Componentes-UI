@@ -223,6 +223,13 @@ export class ControladorPrancha {
     return true;
   }
 
+  /** Ferramentas que o usuário pode escolher (atributo `ferramentas`); `null` = todas. A API não é limitada. */
+  public ferramentasPermitidas: ReadonlySet<FerramentaPrancha> | null = null;
+
+  public permiteFerramenta(f: FerramentaPrancha): boolean {
+    return !this.ferramentasPermitidas || this.ferramentasPermitidas.has(f);
+  }
+
   public definirFerramenta(f: FerramentaPrancha): void {
     if (f === this.ferramenta) return;
     encerrarGesto(this.ui);

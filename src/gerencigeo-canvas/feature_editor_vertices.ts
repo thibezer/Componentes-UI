@@ -23,6 +23,7 @@ import {
 import { alcaPolar } from './feature_edicao_nos';
 import { resolverVisual, type OpcaoVisual } from './feature_visuais';
 import { tipoDoNo } from './feature_curvas';
+import { corCad, varCad } from './cores_cad';
 
 /*
  * Editor visual de vértices (Leaflet): uma alça arrastável por vértice, alças-fantasma nos pontos
@@ -35,9 +36,9 @@ import { tipoDoNo } from './feature_curvas';
 export const ID_HUD_EDICAO = 'cm-vertex-edit-hud';
 const PANE_EDICAO = 'cad-edicao-vertices';
 /** Visual estilo Illustrator/Affinity: um só azul de acento; nó = quadrado pequeno (cheio quando selecionado), alça = bolinha ligada por haste fina. */
-const COR = '#0d99ff';
-const COR_ALCA = '#0d99ff';
-const COR_SELECIONADA = '#0d99ff';
+const COR = varCad('vertice');
+const COR_ALCA = COR;
+const COR_SELECIONADA = COR;
 const HALO = '0 0 0 1px rgba(255,255,255,.95),0 1px 3px rgba(0,0,0,.45)';
 /** Um duplo clique que começou inserindo um vértice (no fantasma) não converte o nó novo em curva dentro deste prazo. */
 const JANELA_DUPLO_CLIQUE_MS = 600;
@@ -640,7 +641,7 @@ export class EditorVertices {
       const p = this.posicaoDaAlca(g, i, qual);
       if (!p || !this.alcaVisivel(i, qual, p.latente) || this.alcasBezier.some((a) => a.i === i && a.qual === qual)) continue;
       const haste = L.polyline([no.ponto, p.pos], {
-        pane: PANE_EDICAO, color: COR_ALCA, weight: 1, opacity: !this.alcasInterativas ? 0 : p.latente ? 0.4 : 1, dashArray: undefined, interactive: false
+        pane: PANE_EDICAO, color: corCad(this.dep.map, 'vertice'), weight: 1, opacity: !this.alcasInterativas ? 0 : p.latente ? 0.4 : 1, dashArray: undefined, interactive: false
       });
       const marker = L.marker(p.pos, { icon: this.iconeDaAlca(p.latente, i, qual), draggable: this.alcasInterativas, interactive: this.alcasInterativas, pane: PANE_EDICAO, keyboard: false });
       const entrada = { marker, haste, i, qual, latente: p.latente };

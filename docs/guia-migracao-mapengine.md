@@ -97,7 +97,13 @@ Tudo que o app antes conseguia com membros privados (`initCAD`, `initTimeout`, C
 |---|---|
 | o `L.Map` **agora**, não depois do agendamento do `connectedCallback` | `const mapa = mesa.inicializarAgora()` — idempotente (devolve o mesmo mapa), cancela o agendamento e **nunca cria um 2º mapa**; `null` se não há contêiner |
 | nada das camadas de fábrica (satélite Google, SIGEF/INCRA, homologados, perímetro, vizinhos, vértices, grade) | atributo `sem-camadas-padrao`. As camadas não são criadas nem plotadas e o clique **nunca consulta o INCRA** (não há camada `sigef`). Lido na inicialização do mapa; camadas que você criou antes (`definirFeicoes`) ficam |
-| esconder o painel de camadas / a barra rápida | atributos `sem-painel-camadas` (painel e seu botão) / `sem-barra-rapida` (barra inteira: camadas, enquadrar, snap, limpar) |
+| esconder o painel de camadas / a barra rápida | atributos `sem-painel-camadas` (painel e seu botão) / `sem-barra-rapida` (barra inteira: camadas, enquadrar, snap, limpar; a barra de desenho de `ferramentas` continua) |
+| abrir o mapa em outro lugar | atributos `centro="lat,lon"` e `zoom` |
+| esconder a escala / os créditos | atributos `sem-escala` / `sem-creditos` (exiba a atribuição do provedor em outro lugar) |
+| trocar as cores dos painéis e popups | tokens `--ui-cor-*` e `data-tema`, ou `--ui-cad-texto`, `--ui-cad-superficie`, `--ui-cad-borda`, `--ui-cad-destaque` no `ui-canvas-cad` (troque texto e superfície juntos) |
+| trocar as cores desenhadas no mapa | `--ui-cad-selecao`, `-snap`, `-vertice`, `-desenho`, `-offset`, `-offset-previa`, `-mover`, `-selecao-janela`, `-selecao-cruzamento`, `-selecao-subtrair` |
+| mudar texto e ícone da barra de desenho | propriedade `rotulosFerramentas` (`{ ponto: { texto, icone } }`); a ordem segue o atributo `ferramentas` |
+| esconder um botão ou uma coordenada só | `ui-canvas-cad::part(botao-snap)`, `::part(botao-ferramenta-linha)`, `::part(hud-geo)`… |
 | a tecla S **sem** alternar o snap desde o primeiro instante | atributo `sem-atalho-snap` (equivale a `definirAtalhoSnap(false)` desde o início; o botão e `definirSnap` seguem valendo). Remover o atributo religa a tecla |
 | CSS do app dentro do shadow root | `mesa.definirEstilosExternos(css)` |
 

@@ -153,14 +153,14 @@ export class FeicaoPopup {
       return n;
     };
 
-    const raiz = el('div', 'font-family:var(--ui-fonte-base,sans-serif);color:rgba(255,255,255,.9);line-height:1.35;min-width:200px;border-left:3px solid ' + cor + ';padding-left:8px');
+    const raiz = el('div', 'font-family:var(--ui-fonte-base,sans-serif);color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 90%, transparent);line-height:1.35;min-width:200px;border-left:3px solid ' + cor + ';padding-left:8px');
     raiz.className = 'cad-feicao-popup';
 
     raiz.appendChild(el('div', 'font-weight:700;font-size:13px;margin-bottom:1px', primeiro(f, ['name', 'nome']) || f.id));
 
     const categoria = primeiro(f, ['category', 'categoria']);
     const sub = [ROTULO_TIPO[f.geometria.tipo], camada?.nome ?? f.camadaId, categoria].filter(Boolean).join(' · ');
-    raiz.appendChild(el('div', 'font-size:11px;color:rgba(255,255,255,.6);margin-bottom:4px', sub));
+    raiz.appendChild(el('div', 'font-size:11px;color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 60%, transparent);margin-bottom:4px', sub));
 
     const descricao = primeiro(f, ['description', 'descricao']);
     if (descricao) raiz.appendChild(el('div', 'font-size:11px;margin-bottom:4px', descricao));
@@ -182,7 +182,7 @@ export class FeicaoPopup {
     if (atributos.length > 0) {
       raiz.appendChild(linhas(atributos.slice(0, MAX_ATRIBUTOS).map(([k, v]) => [k, valorCurto(v)])));
       if (atributos.length > MAX_ATRIBUTOS) {
-        raiz.appendChild(el('div', 'font-size:10px;color:rgba(255,255,255,.55);margin-bottom:4px', `${atributos.length} atributos`));
+        raiz.appendChild(el('div', 'font-size:10px;color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 55%, transparent);margin-bottom:4px', `${atributos.length} atributos`));
       }
     }
 
@@ -190,7 +190,7 @@ export class FeicaoPopup {
     const data = primeiro(f, ['date', 'data', 'created_at', 'criadoEm']);
     if (autor || data) {
       const t = [autor, data ? formatarData(data) : ''].filter(Boolean).join(' · ');
-      raiz.appendChild(el('div', 'font-size:10px;color:rgba(255,255,255,.55);margin-bottom:4px', t));
+      raiz.appendChild(el('div', 'font-size:10px;color:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 55%, transparent);margin-bottom:4px', t));
     }
 
     const acoes = el('div', 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px');
@@ -202,7 +202,7 @@ export class FeicaoPopup {
     }
     if (f.geometria.tipo === 'Point') botoes.push(['copiar', 'Copiar']);
     for (const [acao, rotulo] of botoes) {
-      const b = el('button', 'font-size:11px;padding:2px 8px;border-radius:4px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer', rotulo) as HTMLButtonElement;
+      const b = el('button', 'font-size:11px;padding:2px 8px;border-radius:4px;border:1px solid color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 25%, transparent);background:color-mix(in srgb, var(--ui-cad-texto,var(--ui-cor-texto,#ffffff)) 8%, transparent);color:inherit;cursor:pointer', rotulo) as HTMLButtonElement;
       b.type = 'button';
       b.dataset.acao = acao;
       b.addEventListener('click', (ev) => {

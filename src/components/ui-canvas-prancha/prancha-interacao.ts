@@ -175,6 +175,7 @@ export class InteracaoPrancha {
           this.c.iniciarEdicaoTexto(alvo.id);
           return;
         }
+        if (!this.c.permiteFerramenta('selecao-direta')) return;
         this.c.definirFerramenta('selecao-direta');
         this.c.iniciarEdicao(alvo.id);
         return;

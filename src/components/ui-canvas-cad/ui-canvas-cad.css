@@ -3,6 +3,11 @@
    ========================================================================== */
 
 :host {
+  /* Base das cores: variável do CAD, depois o token do kit, depois o escuro de sempre. */
+  --_texto: var(--ui-cad-texto, var(--ui-cor-texto, #ffffff));
+  --_destaque: var(--ui-cad-destaque, var(--ui-cor-primaria, #00f5a0));
+  --_sobre-destaque: var(--ui-cor-texto-sobre-primaria, #06130b);
+  --_perigo: var(--ui-cor-texto-erro, #f43f5e);
   display: block;
   width: 100%;
   height: 520px;
@@ -10,9 +15,9 @@
   border-radius: var(--ui-raio-lg, 10px);
   overflow: hidden;
   box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: var(--ui-degrade-interno, var(--ui-canvas-cad-fundo, #080d0a));
-  color: #ffffff;
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 10%, transparent)));
+  background: var(--ui-degrade-interno, var(--ui-canvas-cad-fundo, var(--ui-cor-fundo, #080d0a)));
+  color: var(--_texto);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   user-select: none;
   -webkit-user-select: none;
@@ -33,7 +38,7 @@
 .cad-map-container {
   width: 100%;
   height: 100%;
-  background: var(--ui-canvas-cad-viewport-fundo, #080d0a);
+  background: var(--ui-canvas-cad-viewport-fundo, var(--ui-cor-fundo, #080d0a));
   z-index: 1;
 }
 
@@ -41,14 +46,15 @@
 .qgis-layer-panel {
   position: absolute;
   top: 12px;
-  left: 12px;
+  left: calc(12px + var(--_cad-barra-largura, 0px));
   z-index: var(--ui-z-workspace-hud, 500);
   width: 290px;
+  max-width: calc(100% - 24px - var(--_cad-barra-largura, 0px));
   max-height: calc(100% - 24px);
-  background: var(--ui-degrade-interno, var(--ui-canvas-cad-camadas-fundo, rgba(10, 18, 14, 0.92)));
+  background: var(--ui-degrade-interno, var(--ui-canvas-cad-camadas-fundo, color-mix(in srgb, var(--ui-cad-superficie, var(--ui-cor-superficie, #0a120e)) 92%, transparent)));
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 15%, transparent)));
   border-radius: 8px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
   display: flex;
@@ -58,15 +64,15 @@
 }
 
 .qgis-layer-panel.collapsed {
-  transform: translateX(-310px);
+  transform: translateX(calc(-310px - var(--_cad-barra-largura, 0px)));
   opacity: 0;
   pointer-events: none;
 }
 
 .layer-panel-header {
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--_texto) 3%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--_texto) 8%, transparent);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -76,7 +82,7 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: #00f5a0;
+  color: var(--_destaque);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -86,7 +92,7 @@
 .layer-panel-close {
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--_texto) 50%, transparent);
   cursor: pointer;
   padding: 2px;
   border-radius: var(--ui-raio-sm, 4px);
@@ -97,8 +103,8 @@
 }
 
 .layer-panel-close:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--_texto);
+  background: color-mix(in srgb, var(--_texto) 10%, transparent);
 }
 
 .layer-panel-body {
@@ -119,19 +125,19 @@
 }
 
 .layer-panel-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--_texto) 20%, transparent);
   border-radius: var(--ui-raio-sm, 4px);
 }
 
 .layer-panel-body::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 245, 160, 0.4);
+  background: color-mix(in srgb, var(--_destaque) 40%, transparent);
 }
 
 
 .layer-item {
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid color-mix(in srgb, var(--_texto) 8%, transparent);
   border-radius: 0;
   padding: 4px;
   display: flex;
@@ -145,7 +151,7 @@
 }
 
 .layer-item:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--_texto) 3%, transparent);
   border-radius: var(--ui-raio-sm, 4px);
 }
 
@@ -163,7 +169,7 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
-  color: rgba(255, 255, 255, 0.9);
+  color: color-mix(in srgb, var(--_texto) 90%, transparent);
   cursor: pointer;
   user-select: none;
 }
@@ -173,9 +179,9 @@
   -webkit-appearance: none;
   width: 14px;
   height: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid color-mix(in srgb, var(--_texto) 40%, transparent);
   border-radius: 3px;
-  background: rgba(0, 0, 0, 0.4);
+  background: color-mix(in srgb, var(--ui-cor-fundo, #000000) 40%, transparent);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -187,19 +193,19 @@
 }
 
 .layer-chk-visibility:hover {
-  border-color: #00f5a0;
+  border-color: var(--_destaque);
 }
 
 .layer-chk-visibility:checked {
-  background: #00f5a0;
-  border-color: #00f5a0;
+  background: var(--_destaque);
+  border-color: var(--_destaque);
 }
 
 .layer-chk-visibility:checked::after {
   content: '';
   width: 3.5px;
   height: 7px;
-  border: solid #04150c;
+  border: solid var(--_sobre-destaque);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg) translate(0, -0.5px);
   display: block;
@@ -214,7 +220,7 @@
 .btn-layer-action {
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.4);
+  color: color-mix(in srgb, var(--_texto) 40%, transparent);
   cursor: pointer;
   padding: 2px;
   border-radius: 3px;
@@ -225,13 +231,13 @@
 }
 
 .btn-layer-action:hover {
-  color: #00f5a0;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--_destaque);
+  background: color-mix(in srgb, var(--_texto) 8%, transparent);
 }
 
 .btn-layer-action.active {
-  color: #f43f5e;
-  background: rgba(244, 63, 94, 0.15);
+  color: var(--_perigo);
+  background: color-mix(in srgb, var(--_perigo) 15%, transparent);
 }
 
 .layer-controls-row {
@@ -241,7 +247,7 @@
   gap: 8px;
   font-size: 9.5px;
   line-height: 1;
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--_texto) 50%, transparent);
   padding-left: 21px;
 }
 
@@ -250,8 +256,8 @@
   height: 3px;
   margin: 0;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.15);
-  accent-color: #00f5a0;
+  background: color-mix(in srgb, var(--_texto) 15%, transparent);
+  accent-color: var(--_destaque);
   cursor: pointer;
 }
 
@@ -260,24 +266,29 @@
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.7);
+  background: color-mix(in srgb, var(--_texto) 6%, transparent);
+  color: color-mix(in srgb, var(--_texto) 70%, transparent);
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 10%, transparent)));
   transition: all 0.15s;
   line-height: 1.2;
 }
 
 .scale-mode-pill:hover {
-  border-color: #00f5a0;
-  color: #00f5a0;
-  background: rgba(0, 245, 160, 0.1);
+  border-color: var(--_destaque);
+  color: var(--_destaque);
+  background: color-mix(in srgb, var(--_destaque) 10%, transparent);
 }
 
 /* Atributos que escondem os padrões do kit */
 :host([sem-painel-camadas]) .qgis-layer-panel,
 :host([sem-painel-camadas]) #btn-toggle-layers,
-:host([sem-barra-rapida]) .cad-quick-toolbar {
+:host([sem-barra-rapida]) .cad-quick-toolbar:not(.cad-draw-toolbar) {
+  display: none !important;
+}
+
+:host([sem-escala]) .leaflet-control-scale,
+:host([sem-creditos]) .leaflet-control-attribution {
   display: none !important;
 }
 
@@ -290,10 +301,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: rgba(12, 21, 16, 0.92);
+  background: color-mix(in srgb, var(--ui-cad-superficie, var(--ui-cor-superficie, #0c1510)) 92%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 15%, transparent)));
   border-radius: 8px;
   padding: 5px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
@@ -302,7 +313,7 @@
 .cad-btn-tool {
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--_texto) 60%, transparent);
   cursor: pointer;
   padding: 7px;
   border-radius: 5px;
@@ -313,14 +324,14 @@
 }
 
 .cad-btn-tool:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--_texto) 10%, transparent);
+  color: var(--_texto);
 }
 
 .cad-btn-tool.active {
-  background: rgba(0, 245, 160, 0.15);
-  color: #00f5a0;
-  border: 1px solid rgba(0, 245, 160, 0.3);
+  background: color-mix(in srgb, var(--_destaque) 15%, transparent);
+  color: var(--_destaque);
+  border: 1px solid color-mix(in srgb, var(--_destaque) 30%, transparent);
 }
 
 /* Caixa de Seleção CAD */
@@ -349,9 +360,9 @@
 
 /* Estilos Dark Universais para Popups do Leaflet no Shadow DOM */
 .leaflet-popup-content-wrapper {
-  background: #0f1712 !important;
-  color: #f8fafc !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background: var(--ui-cad-superficie, var(--ui-cor-superficie, #0f1712)) !important;
+  color: var(--_texto) !important;
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 15%, transparent))) !important;
   border-radius: 8px !important;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6) !important;
   padding: 0 !important;
@@ -360,26 +371,26 @@
 }
 
 .leaflet-popup-tip {
-  background: #0f1712 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background: var(--ui-cad-superficie, var(--ui-cor-superficie, #0f1712)) !important;
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 15%, transparent))) !important;
   box-shadow: none !important;
 }
 
 .leaflet-popup-close-button {
-  color: rgba(255, 255, 255, 0.6) !important;
+  color: color-mix(in srgb, var(--_texto) 60%, transparent) !important;
   padding: 6px !important;
   transition: color 0.15s ease;
 }
 
 .leaflet-popup-close-button:hover {
-  color: #ffffff !important;
+  color: var(--_texto) !important;
 }
 
 .leaflet-popup-content {
   margin: 12px 14px !important;
   line-height: 1.4;
   font-family: inherit;
-  color: #f8fafc;
+  color: var(--_texto);
 }
 
 .compact-popup .leaflet-popup-content {
@@ -392,7 +403,7 @@
   gap: 6px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--_texto) 10%, transparent);
   justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
@@ -416,10 +427,10 @@
 }
 
 .ui-popup-btn-primary {
-  background: var(--ui-cor-primaria, #00f5a0);
-  color: #080d0a;
+  background: var(--_destaque);
+  color: var(--_sobre-destaque);
   font-weight: 600;
-  border-color: var(--ui-cor-primaria, #00f5a0);
+  border-color: var(--_destaque);
 }
 
 .ui-popup-btn-primary:hover {
@@ -428,26 +439,26 @@
 }
 
 .ui-popup-btn-secondary {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--_texto) 8%, transparent);
+  color: var(--_texto);
+  border-color: color-mix(in srgb, var(--_texto) 18%, transparent);
 }
 
 .ui-popup-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, var(--_texto) 16%, transparent);
+  border-color: color-mix(in srgb, var(--_texto) 30%, transparent);
 }
 
 .ui-popup-btn-destrutivo {
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.35);
+  background: color-mix(in srgb, var(--_perigo) 15%, transparent);
+  color: var(--ui-cor-texto-erro, #f87171);
+  border-color: color-mix(in srgb, var(--_perigo) 35%, transparent);
 }
 
 .ui-popup-btn-destrutivo:hover {
-  background: rgba(239, 68, 68, 0.25);
-  border-color: rgba(239, 68, 68, 0.6);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--_perigo) 25%, transparent);
+  border-color: color-mix(in srgb, var(--_perigo) 60%, transparent);
+  color: var(--_texto);
 }
 
 /* ==========================================
@@ -510,7 +521,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--cad-pulse-cor, #00f5a0);
+  background: var(--cad-pulse-cor, var(--_destaque));
   border: 2px solid #ffffff;
   box-sizing: border-box;
   pointer-events: none !important;
@@ -521,8 +532,8 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  border: 2px solid var(--cad-pulse-cor, #00f5a0);
-  background: color-mix(in srgb, var(--cad-pulse-cor, #00f5a0) 14%, transparent);
+  border: 2px solid var(--cad-pulse-cor, var(--_destaque));
+  background: color-mix(in srgb, var(--cad-pulse-cor, var(--_destaque)) 14%, transparent);
   box-sizing: border-box;
   pointer-events: none !important;
   opacity: 0;
@@ -576,7 +587,7 @@
 .ui-popup-actions-footer {
   margin-top: 8px;
   padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid color-mix(in srgb, var(--_texto) 12%, transparent);
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
@@ -590,9 +601,9 @@
   font-size: 11px;
   font-weight: 600;
   border-radius: var(--ui-raio-sm, 4px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 15%, transparent)));
+  background: color-mix(in srgb, var(--_texto) 8%, transparent);
+  color: var(--_texto);
   cursor: pointer;
   line-height: 1.2;
   transition: all 0.15s ease;
@@ -600,30 +611,30 @@
 }
 
 .ui-popup-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, var(--_texto) 18%, transparent);
+  border-color: color-mix(in srgb, var(--_texto) 30%, transparent);
 }
 
 .ui-popup-btn-primary {
-  background: #00f5a0;
-  color: #06130b;
-  border-color: #00f5a0;
+  background: var(--_destaque);
+  color: var(--_sobre-destaque);
+  border-color: var(--_destaque);
 }
 
 .ui-popup-btn-primary:hover {
-  background: #10ffad;
+  background: color-mix(in srgb, var(--_destaque) 85%, var(--_texto));
   box-shadow: 0 0 8px rgba(0, 245, 160, 0.4);
 }
 
 .ui-popup-btn-danger {
-  background: rgba(244, 63, 94, 0.2);
-  color: #f43f5e;
-  border-color: rgba(244, 63, 94, 0.4);
+  background: color-mix(in srgb, var(--_perigo) 20%, transparent);
+  color: var(--_perigo);
+  border-color: color-mix(in srgb, var(--_perigo) 40%, transparent);
 }
 
 .ui-popup-btn-danger:hover {
-  background: rgba(244, 63, 94, 0.35);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--_perigo) 35%, transparent);
+  color: var(--_texto);
 }
 
 
@@ -659,9 +670,9 @@
   max-width: min(calc(100% - 200px), 460px);
   padding: 8px 14px;
   border-radius: var(--ui-raio-borda, 6px);
-  border: 1px solid var(--ui-cor-aviso, #f59e0b);
-  background: rgba(12, 21, 16, 0.95);
-  color: var(--ui-cor-texto, #ffffff);
+  border: 1px solid var(--ui-cor-aviso, var(--ui-cor-texto-alerta, #f59e0b));
+  background: color-mix(in srgb, var(--ui-cad-superficie, var(--ui-cor-superficie, #0c1510)) 95%, transparent);
+  color: var(--_texto);
   font: 600 12px var(--ui-fonte-base, sans-serif);
   line-height: 1.35;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
@@ -700,14 +711,14 @@
   gap: 8px;
   padding: 3px 8px;
   transition: bottom 0.25s cubic-bezier(0.16, 1, 0.3, 1), left 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  background: rgba(10, 18, 14, 0.88);
+  background: color-mix(in srgb, var(--ui-cad-superficie, var(--ui-cor-superficie, #0a120e)) 88%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 12%, transparent)));
   border-radius: var(--ui-raio-sm, 4px);
   font-family: var(--ui-fonte-codigo, monospace);
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--_texto) 85%, transparent);
   pointer-events: none;
   user-select: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
@@ -718,28 +729,28 @@
 }
 
 .cad-coordenadas-hud .cad-coord-fuso {
-  color: #00f5a0;
+  color: var(--_destaque);
   font-weight: 700;
   padding: 1px 4px;
-  background: rgba(0, 245, 160, 0.12);
+  background: color-mix(in srgb, var(--_destaque) 12%, transparent);
   border-radius: 2px;
 }
 
 .cad-coordenadas-hud .cad-coord-utm {
-  color: rgba(255, 255, 255, 0.95);
+  color: color-mix(in srgb, var(--_texto) 95%, transparent);
   font-weight: 500;
 }
 
 .cad-coordenadas-hud .cad-coord-geo {
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--_texto) 60%, transparent);
   font-size: 10px;
 }
 
 .cad-coordenadas-hud .cad-coord-zoom {
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--_texto) 60%, transparent);
   font-size: 10px;
   padding-left: 8px;
-  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  border-left: 1px solid color-mix(in srgb, var(--_texto) 15%, transparent);
 }
 
 .cad-coordenadas-hud > span {

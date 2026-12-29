@@ -1,9 +1,10 @@
 import L from 'leaflet';
 import type { Feicao } from '../feature_types';
 import type { LayerStyleDef } from '../types';
-import { COR_PADRAO, COR_SELECAO, corSegura, type EstiloVetor } from '../motor/estilo';
+import { COR_PADRAO, corSegura, type EstiloVetor } from '../motor/estilo';
 import { preenchimentoDe } from './padrao_hachura';
 import { escapeHtml } from '../utils';
+import { varCad } from '../cores_cad';
 
 /*
  * Ícones dos marcadores DOM das feições (ponto com ícone SVG, texto/selo e cluster). Compartilhados pelo renderizador
@@ -32,7 +33,7 @@ export function iconeSvg(f: Feicao, estiloCamada: LayerStyleDef, selecionada = f
   // o tamanho entra em atributos HTML: só número finito (o dado vem do consumidor, sem garantia de tipo)
   const bruto = e.tamanhoIcone ?? estiloCamada.tamanhoMarcador;
   const tam = typeof bruto === 'number' && Number.isFinite(bruto) && bruto > 0 ? bruto : 22;
-  const cor = selecionada ? COR_SELECAO : corSegura(e.corTraco ?? e.corPreenchimento ?? estiloCamada.corPrimaria, COR_PADRAO);
+  const cor = selecionada ? varCad('selecao') : corSegura(e.corTraco ?? e.corPreenchimento ?? estiloCamada.corPrimaria, COR_PADRAO);
   const rot = Number.isFinite(e.rotacaoIcone) ? e.rotacaoIcone : 0;
   const caminho = ICONES_FEICAO[e.icone ?? ''] ?? '';
   return L.divIcon({
@@ -41,14 +42,14 @@ export function iconeSvg(f: Feicao, estiloCamada: LayerStyleDef, selecionada = f
     html:
       `<svg width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="${cor}" fill-opacity="0.25" ` +
       `stroke="${cor}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" ` +
-      `style="transform:rotate(${rot}deg);overflow:visible;display:block${selecionada ? `;filter:drop-shadow(0 0 3px ${COR_SELECAO})` : ''}">${caminho}</svg>`
+      `style="transform:rotate(${rot}deg);overflow:visible;display:block${selecionada ? `;filter:drop-shadow(0 0 3px ${varCad('selecao')})` : ''}">${caminho}</svg>`
   });
 }
 
 export function iconeTexto(f: Feicao, estiloCamada: LayerStyleDef, selecionada = false): L.DivIcon {
   const e = f.estilo ?? {};
   const texto = f.geometria.tipo === 'Text' ? f.geometria.texto : '';
-  const cor = selecionada ? COR_SELECAO : corSegura(e.corTraco ?? estiloCamada.corPrimaria, '#ffffff');
+  const cor = selecionada ? varCad('selecao') : corSegura(e.corTraco ?? estiloCamada.corPrimaria, '#ffffff');
   const tam = Number.isFinite(e.tamanhoFonte) ? e.tamanhoFonte : 13;
   const rot = Number.isFinite(e.rotacaoIcone) ? e.rotacaoIcone : 0;
   const base = `display:inline-block;white-space:nowrap;transform:translate(-50%,-50%) rotate(${rot}deg);color:${cor};font-size:${tam}px;font-weight:600;`;
@@ -59,7 +60,7 @@ export function iconeTexto(f: Feicao, estiloCamada: LayerStyleDef, selecionada =
     const borda = corSegura(e.corBorda, '');
     const opacidade = typeof e.opacidadeFundo === 'number' && Number.isFinite(e.opacidadeFundo) ? Math.min(1, Math.max(0, e.opacidadeFundo)) : 0.85;
     const raio = typeof e.raioBorda === 'number' && Number.isFinite(e.raioBorda) ? Math.min(50, Math.max(0, e.raioBorda)) : 4;
-    const bordaCss = selecionada ? `1px solid ${COR_SELECAO}` : borda ? `1px solid ${borda}` : 'none';
+    const bordaCss = selecionada ? `1px solid ${varCad('selecao')}` : borda ? `1px solid ${borda}` : 'none';
     return L.divIcon({
       className: `custom-leaflet-marker cad-feicao-texto cad-feicao-selo${selecionada ? ' cad-feicao-selecionada' : ''}`,
       iconSize: undefined,

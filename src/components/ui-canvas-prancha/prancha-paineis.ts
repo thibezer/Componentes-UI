@@ -2,7 +2,7 @@ import { ListenerBag } from '../../core/listener-bag';
 import type { CamadaPrancha } from '../../gerencigeo-canvas/prancha/tipos';
 import type { UICanvasPrancha } from './ui-canvas-prancha';
 import { camadaDoPainel, camadasComMudanca, camadasNaOrdemDoPainel, CAMADA_SEM_CAMADA } from './prancha-painel-camadas';
-import { FERRAMENTAS_PALETA_PRANCHA, ferramentaDaPaleta } from './prancha-paleta';
+import { ferramentaDaPaleta, filtrarPaleta, lerFerramentasPermitidas } from './prancha-paleta';
 
 /*
  * Cola entre a prancha e os painéis do kit (paleta de ferramentas, camadas, propriedades). Usa só EVENTOS e propriedades
@@ -55,7 +55,7 @@ export function ligarPaineisPrancha(opcoes: OpcoesLigarPaineis): () => void {
 
   // ---------- paleta ----------
   if (paleta) {
-    paleta.ferramentas = FERRAMENTAS_PALETA_PRANCHA;
+    paleta.ferramentas = filtrarPaleta(lerFerramentasPermitidas(prancha.getAttribute?.('ferramentas')));
     paleta.valor = prancha.ferramenta;
     ouvir<{ valor: string }>(paleta, 'ui-change', (d) => {
       const f = ferramentaDaPaleta(d.valor);

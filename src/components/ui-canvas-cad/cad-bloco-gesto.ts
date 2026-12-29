@@ -12,6 +12,7 @@ import { efeitoDoGesto, mestreComTransformacao, lerMarcasDeBloco, ehMestre, type
 import { focoEmCampoDeTexto } from '../../core/alvo-digitavel';
 import { ListenerBag } from '../../core/listener-bag';
 import type { GerenciadorBlocos, OpcoesInserirBloco, ResultadoOperacaoBloco } from './cad-blocos';
+import { corCad } from '../../gerencigeo-canvas/cores_cad';
 
 export type ModoGestoBloco = 'inserir' | TipoGestoBloco;
 
@@ -42,7 +43,6 @@ export interface PortasGestoBloco {
   aoMudar?: (ativo: boolean) => void;
 }
 
-const COR = '#e65100';
 const MIN_VERTICES: Record<'LineString' | 'Polygon', number> = { LineString: 2, Polygon: 3 };
 
 export class GestoBloco {
@@ -299,11 +299,11 @@ export class GestoBloco {
     const g = this.fantasma;
     if (!g) return;
     g.clearLayers();
-    const estilo = { color: COR, weight: 2, dashArray: '4 4', interactive: false } as const;
+    const estilo = { color: corCad(this.mapa, 'mover'), weight: 2, dashArray: '4 4', interactive: false } as const;
     const pts = [...this.vertices, ...(this.cursor ? [this.cursor] : [])];
     if (this.guiaDoNome() === 'poligono' && pts.length >= 3) g.addLayer(L.polygon(pts, { ...estilo, fillOpacity: 0.1 }));
     else if (pts.length >= 2) g.addLayer(L.polyline(pts, estilo));
-    if (this.cursor) g.addLayer(L.circleMarker(this.cursor, { radius: 5, color: COR, fillColor: COR, fillOpacity: 0.6, weight: 1, interactive: false }));
+    if (this.cursor) g.addLayer(L.circleMarker(this.cursor, { radius: 5, color: corCad(this.mapa, 'mover'), fillColor: corCad(this.mapa, 'mover'), fillOpacity: 0.6, weight: 1, interactive: false }));
   }
 
   // ---- mover, girar, escalar ----
@@ -344,7 +344,7 @@ export class GestoBloco {
     const g = this.fantasma;
     if (g && this.ref) {
       g.clearLayers();
-      g.addLayer(L.polyline([this.ref, p], { color: COR, weight: 1.5, dashArray: '4 4', interactive: false }));
+      g.addLayer(L.polyline([this.ref, p], { color: corCad(this.mapa, 'mover'), weight: 1.5, dashArray: '4 4', interactive: false }));
     }
   }
 }
