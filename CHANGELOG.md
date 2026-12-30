@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado
+## 2.72.0 — 2026-12-29
+
+> No app: `npm install @thibezer/ui-components-kit@2.72.0` (ou `npm run update:kit`). Inclui também o que estava em 2.68.1 a 2.71.0 e ainda não tinha ido para o npm.
 
 ### Modal que não desorienta quando o conteúdo muda de tamanho (minor, tudo opcional)
 
