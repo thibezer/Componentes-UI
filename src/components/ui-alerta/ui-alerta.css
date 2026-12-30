@@ -12,6 +12,7 @@
   border-radius: var(--ui-raio-borda, 8px);
   border: 1px solid transparent;
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1a1a1e))));
+  background-origin: border-box;
   color: var(--ui-cor-texto, #e1e1e6);
   box-sizing: border-box;
   position: relative;
@@ -75,6 +76,7 @@
 /* Variantes Temáticas (Sucesso, Erro, Alerta, Info) */
 .ui-alerta--sucesso {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-sucesso, color-mix(in srgb, var(--ui-cor-texto-sucesso, #00E08A) 12%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-sucesso, #00E08A) 30%, transparent);
   color: var(--ui-cor-texto-sucesso, #00E08A);
 }
@@ -85,6 +87,7 @@
 
 .ui-alerta--erro {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-erro, color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 12%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 30%, transparent);
   color: var(--ui-cor-texto-erro, #ff5555);
 }
@@ -95,6 +98,7 @@
 
 .ui-alerta--alerta {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-alerta, color-mix(in srgb, var(--ui-cor-texto-alerta, #ffb86c) 12%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-alerta, #ffb86c) 30%, transparent);
   color: var(--ui-cor-texto-alerta, #ffb86c);
 }
@@ -105,6 +109,7 @@
 
 .ui-alerta--info {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-info, color-mix(in srgb, var(--ui-cor-texto-info, #33b5ff) 12%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-info, #33b5ff) 30%, transparent);
   color: var(--ui-cor-texto-info, #33b5ff);
 }
@@ -199,21 +204,25 @@
 /* Fundo equilibrado com vidro fosco translúcido (~82% opacidade) */
 .ui-toast__banner.ui-alerta--sucesso {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-sucesso, color-mix(in srgb, color-mix(in srgb, var(--ui-cor-fundo-elevado, #1a1a1e) 88%, var(--ui-cor-texto-sucesso, #00E08A) 12%) 60%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-sucesso, #00E08A) 40%, transparent);
 }
 
 .ui-toast__banner.ui-alerta--erro {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-erro, color-mix(in srgb, color-mix(in srgb, var(--ui-cor-fundo-elevado, #1a1a1e) 88%, var(--ui-cor-texto-erro, #ff5555) 12%) 60%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 40%, transparent);
 }
 
 .ui-toast__banner.ui-alerta--alerta {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-alerta, color-mix(in srgb, color-mix(in srgb, var(--ui-cor-fundo-elevado, #1a1a1e) 88%, var(--ui-cor-texto-alerta, #ffb86c) 12%) 60%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-alerta, #ffb86c) 40%, transparent);
 }
 
 .ui-toast__banner.ui-alerta--info {
   background: var(--ui-degrade-interno, var(--ui-alerta-fundo, var(--ui-fundo-info, color-mix(in srgb, color-mix(in srgb, var(--ui-cor-fundo-elevado, #1a1a1e) 88%, var(--ui-cor-texto-info, #33b5ff) 12%) 60%, transparent))));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto-info, #33b5ff) 40%, transparent);
 }
 

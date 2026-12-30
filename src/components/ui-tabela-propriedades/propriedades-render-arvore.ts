@@ -218,7 +218,7 @@ export function criarLinhaPropriedade(
 
   linha.addEventListener('dblclick', () => {
     const editor = linha.querySelector<HTMLElement>(
-      'input:not([type="color"]):not(.ui-prop__cor-picker-oculto), select, .ui-prop__btn-acao-inline'
+      'input:not([type="color"]):not(.ui-prop__cor-picker-oculto), ui-lista-flutuante, .ui-prop__btn-acao-inline'
     );
     if (editor) {
       editor.focus();

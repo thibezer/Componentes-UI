@@ -67,6 +67,7 @@
   height: 34px;
   padding: 0 12px 0 6px;
   background: var(--ui-degrade-interno, var(--ui-basemap-gatilho-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, rgba(18, 18, 24, 0.88)))));
+  background-origin: border-box;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
@@ -96,6 +97,7 @@
 .ui-basemap-trigger.active {
   border-color: var(--ui-cor-primaria, #00E08A);
   background: var(--ui-degrade-interno, var(--ui-basemap-gatilho-ativo-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, rgba(22, 26, 32, 0.95)))));
+  background-origin: border-box;
   box-shadow: var(--ui-sombra-md, 0 4px 16px rgba(0, 0, 0, 0.4)), 0 0 10px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 25%, transparent);
 }
 
@@ -172,6 +174,7 @@
   min-width: 210px;
   max-width: 250px;
   background: var(--ui-degrade-interno, var(--ui-basemap-popover-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, rgba(16, 16, 22, 0.95)))));
+  background-origin: border-box;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));

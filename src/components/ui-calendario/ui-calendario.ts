@@ -1,3 +1,5 @@
+import '../ui-lista-flutuante/ui-lista-flutuante';
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 import estilos from './ui-calendario.css?inline';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ListenerBag } from '../../core/listener-bag';
@@ -82,8 +84,8 @@ export class UICalendario extends SafeHTMLElement {
 
   private raiz: HTMLDivElement;
   private tituloEl: HTMLSpanElement;
-  private selectMes: HTMLSelectElement;
-  private selectAno: HTMLSelectElement;
+  private selectMes: UIListaFlutuante;
+  private selectAno: UIListaFlutuante;
   private semanaEl: HTMLDivElement;
   private gradeEl: HTMLDivElement;
   private listeners = new ListenerBag();
@@ -109,6 +111,8 @@ export class UICalendario extends SafeHTMLElement {
     montarShadowCalendario(shadow, estilos);
     this.raiz = shadow.querySelector('.ui-calendario')!;
     this.tituloEl = shadow.querySelector('.ui-calendario__titulo')!;
+    // antes de conectar, as listas do template ainda não são elementos definidos
+    customElements.upgrade(shadow);
     this.selectMes = shadow.querySelector('[data-seletor="mes"]')!;
     this.selectAno = shadow.querySelector('[data-seletor="ano"]')!;
     this.semanaEl = shadow.querySelector('.ui-calendario__semana')!;
@@ -402,12 +406,7 @@ export class UICalendario extends SafeHTMLElement {
     if (locale !== this._cacheMesesLocale) {
       this._cacheMesesNomes = nomesDeMeses(locale);
       this._cacheMesesLocale = locale;
-      this.selectMes.replaceChildren(...this._cacheMesesNomes.map((nome, i) => {
-        const o = doc.createElement('option');
-        o.value = String(i + 1);
-        o.textContent = nome;
-        return o;
-      }));
+      this.selectMes.itens = this._cacheMesesNomes.map((nome, i) => ({ id: String(i + 1), label: nome }));
     }
     const meses = this._cacheMesesNomes;
 
@@ -422,14 +421,11 @@ export class UICalendario extends SafeHTMLElement {
     this.selectMes.value = String(this._mes);
     if (this._ano !== this._cacheAnoSelect) {
       this._cacheAnoSelect = this._ano;
-      const anos: HTMLOptionElement[] = [];
+      const anos: { id: string; label: string }[] = [];
       for (let a = Math.max(1, this._ano - 10); a <= Math.min(9999, this._ano + 10); a++) {
-        const o = doc.createElement('option');
-        o.value = String(a);
-        o.textContent = String(a);
-        anos.push(o);
+        anos.push({ id: String(a), label: String(a) });
       }
-      this.selectAno.replaceChildren(...anos);
+      this.selectAno.itens = anos;
     }
     this.selectAno.value = String(this._ano);
 

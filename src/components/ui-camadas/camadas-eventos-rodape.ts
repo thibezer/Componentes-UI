@@ -3,6 +3,7 @@
    Ações em massa sobre as feições selecionadas
    ==================================================== */
 
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 import { CamadasHostCompleto } from './camadas-host';
 import { definirRotuloControle } from './camadas-utils';
 import { idsCamadasTravadas } from './camadas-hierarquia';
@@ -14,10 +15,10 @@ import {
 
 export function conectarEventosRodape(host: CamadasHostCompleto, shadow: ShadowRoot): void {
   // Mover para outra camada
-  const selectFooterMove = shadow.getElementById('select-footer-move') as HTMLSelectElement | null;
+  const selectFooterMove = shadow.getElementById('select-footer-move') as UIListaFlutuante | null;
   if (selectFooterMove) {
     selectFooterMove.addEventListener('change', (e) => {
-      const targetLayerId = (e.target as HTMLSelectElement).value;
+      const targetLayerId = (e.target as UIListaFlutuante).value;
       if (!targetLayerId) return;
       // Camada travada não recebe feições; as que estão em camada travada não saem dela
       const travadas = idsCamadasTravadas(host.camadas);

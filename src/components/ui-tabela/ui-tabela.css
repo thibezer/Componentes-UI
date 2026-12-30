@@ -30,6 +30,7 @@
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 6px);
   background: var(--ui-degrade-interno, var(--ui-tabela-fundo, var(--ui-fundo-superficie, var(--ui-cor-superficie, #141417))));
+  background-origin: border-box;
   box-sizing: border-box;
   position: relative;
 }

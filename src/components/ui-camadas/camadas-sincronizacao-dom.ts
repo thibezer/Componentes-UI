@@ -4,6 +4,7 @@
    in-place, sem redesenhar a árvore inteira
    ==================================================== */
 
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 import { contarItensSelecionados } from './camadas-blocos';
 import { alternarPart } from '../../core/parts';
 import { CamadasHostCompleto } from './camadas-host';
@@ -98,6 +99,9 @@ export function sincronizarSelecaoDOM(host: CamadasHostCompleto, shadow: ShadowR
   sincronizarRodapeDOM(host, shadow);
 }
 
+/** Últimas opções escritas em cada lista "Mover para". */
+const opcoesAplicadas = new WeakMap<Element, string>();
+
 /** Estado do círculo de seleção de uma camada a partir das contagens já calculadas. */
 export function aplicarContagemTarget(circle: Element | null, total: number, selecionadas: number): void {
   if (!circle) return;
@@ -188,7 +192,7 @@ export function sincronizarRodapeDOM(
   const moveWrap = shadow.querySelector('.ui-footer-move-wrapper');
   if (moveWrap) moveWrap.classList.toggle('disabled', !temSel);
 
-  const selMove = shadow.getElementById('select-footer-move') as HTMLSelectElement | null;
+  const selMove = shadow.getElementById('select-footer-move') as UIListaFlutuante | null;
   if (selMove) selMove.disabled = !temSel;
 }
 
@@ -228,8 +232,14 @@ export function sincronizarHerancaDOM(host: CamadasHostCompleto, shadow: ShadowR
     );
   });
 
-  const selMove = shadow.getElementById('select-footer-move') as HTMLSelectElement | null;
+  const selMove = shadow.getElementById('select-footer-move') as UIListaFlutuante | null;
   if (selMove) {
-    selMove.innerHTML = `<option value="" disabled selected>Mover para...</option>${formatarOpcoesCamadasHierarquicas(host.camadas)}`;
+    // só quando muda: redesenhar a lista a cada feição custa caro num laço sem emLote
+    const opcoes = formatarOpcoesCamadasHierarquicas(host.camadas);
+    if (opcoesAplicadas.get(selMove) !== opcoes) {
+      opcoesAplicadas.set(selMove, opcoes);
+      selMove.innerHTML = opcoes;
+      selMove.carregarItensFilhos?.();
+    }
   }
 }

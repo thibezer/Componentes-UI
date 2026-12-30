@@ -21,6 +21,7 @@
   position: relative;
   height: var(--_altura);
   background: var(--ui-degrade-interno, var(--ui-segmented-fundo, var(--ui-fundo-superficie, var(--ui-cor-fundo, #0b0b0d))));
+  background-origin: border-box;
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 8px);
   padding: var(--_moldura);

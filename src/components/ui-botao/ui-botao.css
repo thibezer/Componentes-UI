@@ -98,6 +98,7 @@
 .ui-botao-primario--primary,
 .ui-botao-primario--primario {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, var(--ui-fundo-primario, var(--ui-cor-primaria, #00E08A))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-sobre-primaria, #000000);
   border-color: transparent;
 }
@@ -110,6 +111,7 @@
 
 .ui-botao-primario--destaque {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, var(--ui-fundo-primario, var(--ui-cor-destaque, var(--ui-cor-primaria, #00E08A)))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-sobre-primaria, #000000);
 }
 
@@ -117,6 +119,7 @@
 .ui-botao-primario--secondary,
 .ui-botao-primario--secundario {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, var(--ui-fundo-secundario, var(--ui-cor-botao-secundario-fundo, #1e1e24))));
+  background-origin: border-box;
   color: var(--ui-cor-texto, #e1e1e6);
   border-color: var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
 }
@@ -124,6 +127,7 @@
 .ui-botao-primario--secondary:hover:not(:disabled),
 .ui-botao-primario--secundario:hover:not(:disabled) {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, var(--ui-cor-botao-secundario-hover, #2a2a34)));
+  background-origin: border-box;
   border-color: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 24%, transparent);
 }
 
@@ -131,6 +135,7 @@
 .ui-botao-primario--ghost,
 .ui-botao-primario--terciario {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, transparent));
+  background-origin: border-box;
   color: var(--ui-cor-texto, #e1e1e6);
   border-color: transparent;
 }
@@ -145,6 +150,7 @@
 .ui-botao-primario--destrutivo,
 .ui-botao-primario--erro {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, var(--ui-fundo-destrutivo, var(--ui-cor-botao-destrutivo-fundo, #ff4444))));
+  background-origin: border-box;
   color: var(--ui-cor-botao-destrutivo-texto, #ffffff);
   border-color: transparent;
 }
@@ -153,12 +159,14 @@
 .ui-botao-primario--destrutivo:hover:not(:disabled),
 .ui-botao-primario--erro:hover:not(:disabled) {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, var(--ui-cor-botao-destrutivo-hover, #e03333)));
+  background-origin: border-box;
 }
 
 /* 5. Outline / Borda */
 .ui-botao-primario--outline,
 .ui-botao-primario--borda {
   background: var(--ui-degrade-interno, var(--ui-botao-fundo, transparent));
+  background-origin: border-box;
   color: var(--ui-cor-primaria, #00E08A);
   border-color: var(--ui-cor-primaria, #00E08A);
 }

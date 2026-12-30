@@ -4,6 +4,7 @@
  * e o estilo 'autocad' (com dropdown compacto e ações rápidas: Quick Select, Select Objects e Calculadora).
  */
 
+import { criarListaInterna } from '../ui-lista-flutuante/lista-interna';
 import { TEXTOS_PADRAO, type SeletorTipoItem, type TextosPropriedades } from './tipos';
 import { higienizarSvg } from '../../core/svg-seguro';
 
@@ -90,16 +91,12 @@ export function renderizarSeletorTipos(ctx: ContextoSeletorTipo): void {
     const subbarra = document.createElement('div');
     subbarra.className = 'ui-prop__tipo-revit-subbarra';
 
-    const select = document.createElement('select');
-    select.className = 'ui-prop__tipo-select';
-    select.setAttribute('aria-label', 'Selecionar tipo de família');
-    tiposValidos.forEach(t => {
-      const opt = document.createElement('option');
-      opt.value = String(t.id);
-      opt.textContent = `${t.rotulo ?? t.id}${t.subtipo ? ` : ${t.subtipo}` : ''}`;
-      if (String(t.id) === String(tipoAtual.id)) opt.selected = true;
-      select.appendChild(opt);
-    });
+    const select = criarListaInterna(
+      tiposValidos.map(t => ({ id: String(t.id), label: `${t.rotulo ?? t.id}${t.subtipo ? ` : ${t.subtipo}` : ''}` })),
+      String(tipoAtual.id),
+      'Selecionar tipo de família'
+    );
+    select.classList.add('ui-prop__tipo-select');
 
     select.addEventListener('change', () => {
       ctx.onSelecionarTipo(select.value);
@@ -131,16 +128,12 @@ export function renderizarSeletorTipos(ctx: ContextoSeletorTipo): void {
     const autocadBar = document.createElement('div');
     autocadBar.className = 'ui-prop__tipo-autocad-bar';
 
-    const select = document.createElement('select');
-    select.className = 'ui-prop__tipo-select';
-    select.setAttribute('aria-label', 'Selecionar tipo de objeto');
-    tiposValidos.forEach(t => {
-      const opt = document.createElement('option');
-      opt.value = String(t.id);
-      opt.textContent = String(t.rotulo ?? t.id);
-      if (String(t.id) === String(tipoAtual.id)) opt.selected = true;
-      select.appendChild(opt);
-    });
+    const select = criarListaInterna(
+      tiposValidos.map(t => ({ id: String(t.id), label: String(t.rotulo ?? t.id) })),
+      String(tipoAtual.id),
+      'Selecionar tipo de objeto'
+    );
+    select.classList.add('ui-prop__tipo-select');
 
     select.addEventListener('change', () => {
       ctx.onSelecionarTipo(select.value);

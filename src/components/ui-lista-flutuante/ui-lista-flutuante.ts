@@ -43,6 +43,8 @@ export * from './lista-flutuante-render';
  * @attr {boolean} inline - Ajusta a largura do host ao conteúdo.
  * @attr {string} tamanho - Tamanho/densidade do controle (`'sm'`, `'md'`, `'lg'`).
  * @attr {string} altura - Altura explícita do controle.
+ * @attr {boolean} interno - Uso dentro de outro componente do kit: eventos não atravessam o shadow root e
+ *   reescolher o valor atual não emite `change`.
  *
  * @fires ui-selecionar - Disparado quando o usuário seleciona um item, com `detail: ItemLista`.
  * @fires input - Disparado ao selecionar um item (antes de `change`).
@@ -380,6 +382,8 @@ export class UIListaFlutuante extends FormAssociatedElement {
 
   private handleListKeyDown = (e: KeyboardEvent) => {
     if (!this.hasAttribute('aberta')) return;
+    // dentro de outro componente, o Esc fecha só a lista (não o painel em volta)
+    if (e.key === 'Escape' && this.hasAttribute('interno')) e.stopPropagation();
     this.teclado.tratarKeydownLista(
       e,
       this._itens,
@@ -388,6 +392,11 @@ export class UIListaFlutuante extends FormAssociatedElement {
       this.button
     );
   };
+
+  /** Como no <select> nativo, `focus()` no elemento foca o controle. */
+  public focus(opcoes?: FocusOptions): void {
+    this.button.focus(opcoes);
+  }
 
   public abrir() {
     if (this.disabled || this.hasAttribute('aberta')) return;
@@ -489,15 +498,18 @@ export class UIListaFlutuante extends FormAssociatedElement {
     // Escolhido pelo teclado, o item focado some ao fechar: o foco volta ao gatilho em vez de ir ao <body>
     const ativo = this.shadowRoot?.activeElement;
     const focoNaLista = !!ativo && this.content.contains(ativo);
+    const interno = this.hasAttribute('interno');
+    const mesmoValor = String(item.id) === this._value;
     this.value = item.id;
     this.fechar();
     if (focoNaLista) this.button.focus();
+    if (interno && mesmoValor) return;
 
     this.dispatchEvent(
       new CustomEvent('ui-selecionar', {
         detail: item,
         bubbles: true,
-        composed: true
+        composed: !interno
       })
     );
 
@@ -505,14 +517,14 @@ export class UIListaFlutuante extends FormAssociatedElement {
     this.dispatchEvent(
       new Event('input', {
         bubbles: true,
-        composed: true
+        composed: !interno
       })
     );
 
     this.dispatchEvent(
       new Event('change', {
         bubbles: true,
-        composed: true
+        composed: !interno
       })
     );
   }

@@ -7,6 +7,9 @@ import {
   combinarValores
 } from './ui-tabela-propriedades';
 import type { UITabelaPropriedades, CategoriaPropriedades } from './ui-tabela-propriedades';
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
+
+const rotuloDe = (lista: UIListaFlutuante) => lista.itens.find((i) => i.id === lista.value)?.label;
 
 describe('Estado misto - funções puras', () => {
   it('valorComum devolve o valor quando todos são iguais e VALOR_MISTO quando diferem', () => {
@@ -93,17 +96,17 @@ describe('UITabelaPropriedades - estado misto ("Varia")', () => {
     expect(raio.value).toBe('');
     expect(raio.placeholder).toBe('Varia');
 
-    const sel = linha('camada').querySelector('select') as HTMLSelectElement;
-    expect(sel.selectedOptions[0].textContent).toBe('Varia');
+    const sel = linha('camada').querySelector('ui-lista-flutuante') as UIListaFlutuante;
+    expect(rotuloDe(sel)).toBe('Varia');
 
     const bool = linha('visivel').querySelector('.ui-prop__editor-booleano') as HTMLElement;
     expect(bool.getAttribute('aria-checked')).toBe('mixed');
     expect(bool.textContent).toContain('Varia');
 
     expect(linha('cor').querySelector('.ui-prop__cor-texto')!.textContent).toBe('Varia');
-    expect((linha('corCad').querySelector('select') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Varia');
-    expect((linha('tipoLinha').querySelector('select') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Varia');
-    expect((linha('peso').querySelector('select') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Varia');
+    expect(rotuloDe(linha('corCad').querySelector('ui-lista-flutuante') as UIListaFlutuante)).toBe('Varia');
+    expect(rotuloDe(linha('tipoLinha').querySelector('ui-lista-flutuante') as UIListaFlutuante)).toBe('Varia');
+    expect(rotuloDe(linha('peso').querySelector('ui-lista-flutuante') as UIListaFlutuante)).toBe('Varia');
     expect(linha('area').textContent).toContain('Varia');
   });
 
@@ -169,7 +172,7 @@ describe('UITabelaPropriedades - estado misto ("Varia")', () => {
     expect(tabela.isDirty).toBe(true);
     tabela.desfazer();
     expect(isValorMisto(tabela.obterValor('camada'))).toBe(true);
-    expect((linha('camada').querySelector('select') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Varia');
+    expect(rotuloDe(linha('camada').querySelector('ui-lista-flutuante') as UIListaFlutuante)).toBe('Varia');
   });
 
   it('definirValor(VALOR_MISTO) atualiza o editor sem recriar a linha', () => {

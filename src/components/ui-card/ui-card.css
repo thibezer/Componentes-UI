@@ -29,6 +29,7 @@
   height: 100%;
   box-sizing: border-box;
   background: var(--ui-degrade-interno, var(--ui-card-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
+  background-origin: border-box;
   border: var(--_borda) solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--_raio);
   overflow: hidden;
@@ -56,12 +57,14 @@
 /* 1. Variante Plana (Flat, Padrão) */
 .ui-card--plano {
   background: var(--ui-degrade-interno, var(--ui-card-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
+  background-origin: border-box;
   box-shadow: none;
 }
 
 /* 2. Variante Elevada (Raised / Sombra Profunda) */
 .ui-card--elevado {
   background: var(--ui-degrade-interno, var(--ui-card-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1e1e24))));
+  background-origin: border-box;
   box-shadow: var(--ui-sombra-lg, 0 8px 24px rgba(0, 0, 0, 0.4));
   border-color: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 8%, transparent);
 }
@@ -70,6 +73,7 @@
 .ui-card--destaque {
   border-color: var(--ui-cor-primaria, #00E08A);
   background: var(--ui-degrade-interno, var(--ui-card-fundo, var(--ui-fundo-destaque, var(--ui-cor-fundo-card, #18181c))));
+  background-origin: border-box;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 25%, transparent);
 }
 

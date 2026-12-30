@@ -56,6 +56,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--ui-degrade-interno, var(--ui-radio-ativo-fundo, var(--ui-fundo-primario, var(--ui-cor-primaria, #00E08A))));
+  background-origin: border-box;
   transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
   transform: scale(0);
   opacity: 0;

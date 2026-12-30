@@ -44,6 +44,7 @@
   min-height: var(--ui-campo-altura, 34px);
   padding: 0 8px;
   background: var(--ui-degrade-interno, var(--ui-lista-flutuante-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1a1a1e))));
+  background-origin: border-box;
   color: var(--ui-cor-texto, #e1e1e6);
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 6px);
@@ -124,11 +125,14 @@
   padding: 4px;
   list-style: none;
   background: var(--ui-degrade-interno, var(--ui-lista-flutuante-menu-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-menu, #18181c))));
+  background-origin: border-box;
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.14));
   border-radius: var(--ui-raio-borda, 6px);
   box-shadow: var(--ui-sombra-lg, 0 8px 28px rgba(0, 0, 0, 0.55));
   max-height: 220px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 25%, transparent) transparent;
   z-index: var(--ui-z-popover, 1050);
   box-sizing: border-box;
   inset: auto;

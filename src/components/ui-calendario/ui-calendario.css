@@ -97,7 +97,6 @@
 
 .ui-calendario__nav-btn:focus-visible,
 .ui-calendario__hoje:focus-visible,
-.ui-calendario__select:focus-visible,
 .ui-calendario__dia:focus-visible {
   outline: 2px solid var(--ui-cor-primaria, #00e08a);
   outline-offset: 2px;
@@ -124,25 +123,15 @@
 }
 
 .ui-calendario__select {
-  appearance: none;
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--ui-cor-texto, #e1e1e6);
-  background-color: var(--ui-cor-fundo-recuado, rgba(127, 127, 127, 0.14));
-  border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
-  border-radius: 9999px;
-  padding: 6px 28px 6px 14px;
-  cursor: pointer;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239696a6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 13px;
+  --ui-campo-altura: 32px;
+  --ui-lista-flutuante-font-size: 0.85rem;
 }
 
-.ui-calendario__select option {
-  color: var(--ui-cor-texto, #e1e1e6);
-  background: var(--ui-cor-superficie, #141417);
+.ui-calendario__select::part(campo) {
+  font-weight: 600;
+  background: var(--ui-cor-fundo-recuado, rgba(127, 127, 127, 0.14));
+  border-radius: 9999px;
+  padding: 0 12px 0 14px;
 }
 
 .ui-calendario__semana,

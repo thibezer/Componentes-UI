@@ -31,6 +31,7 @@
   position: fixed;
   z-index: var(--ui-z-drawer, 700);
   background: var(--ui-degrade-interno, var(--ui-drawer-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
+  background-origin: border-box;
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   box-shadow: var(--ui-sombra-lg, 0 16px 40px rgba(0, 0, 0, 0.7));
   display: flex;

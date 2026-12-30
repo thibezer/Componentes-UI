@@ -32,7 +32,7 @@ export function renderizarItensLista(
   const fragment = document.createDocumentFragment();
   let grupoAtual: number | null = null;
   let destino: Node = fragment;
-  itens.forEach((item) => {
+  itens.filter((item) => !item.oculto).forEach((item) => {
     const gid = item.grupo != null && item.grupoId != null ? item.grupoId : null;
     if (gid !== grupoAtual) {
       grupoAtual = gid;

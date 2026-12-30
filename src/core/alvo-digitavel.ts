@@ -4,10 +4,12 @@
  * pelo `composedPath()`; sem evento, desce pelos `shadowRoot.activeElement`.
  */
 
+const TAGS_LISTA = ['UI-LISTA-FLUTUANTE', 'UI-SELECT'];
+
 export function ehCampoDeTexto(el: Element | null | undefined): boolean {
   if (!el) return false;
   const h = el as HTMLElement;
-  return h.tagName === 'INPUT' || h.tagName === 'TEXTAREA' || h.tagName === 'SELECT' || h.isContentEditable === true;
+  return h.tagName === 'INPUT' || h.tagName === 'TEXTAREA' || h.tagName === 'SELECT' || TAGS_LISTA.includes(h.tagName) || h.isContentEditable === true;
 }
 
 /** Elemento atualmente focado, atravessando shadow roots. */
@@ -31,7 +33,10 @@ export function focoEmControleAcionavel(evento: Event): boolean {
 }
 
 export function focoEmCampoDeTexto(evento?: Event): boolean {
-  const origem = evento?.composedPath?.()[0];
+  const caminho = evento?.composedPath?.() ?? [];
+  // o alvo real dentro da lista é um botão ou item do shadow dela: olha o caminho todo
+  if (caminho.some((n) => n instanceof Element && TAGS_LISTA.includes(n.tagName))) return true;
+  const origem = caminho[0];
   if (origem instanceof Element) return ehCampoDeTexto(origem);
 
   return ehCampoDeTexto(elementoFocadoReal());

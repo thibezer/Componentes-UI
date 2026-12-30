@@ -1,3 +1,4 @@
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 import { CategoriaPropriedades, ValorPropriedade } from './tipos';
 import { alternarPart } from '../../core/parts';
 import { abertoPadraoDaCategoria, idDaCategoria, sincronizarCampoAberto } from './propriedades-persistencia';
@@ -5,7 +6,7 @@ import { abertoPadraoDaCategoria, idDaCategoria, sincronizarCampoAberto } from '
 /** Editores focáveis pela navegação Enter → próximo campo (apenas em categorias abertas). */
 const SELETOR_EDITORES =
   '.ui-prop__categoria--aberta .ui-prop__linha input:not([disabled]):not([type="color"]):not(.ui-prop__cor-picker-oculto), ' +
-  '.ui-prop__categoria--aberta .ui-prop__linha select:not([disabled]), ' +
+  '.ui-prop__categoria--aberta .ui-prop__linha ui-lista-flutuante:not([disabled]), ' +
   '.ui-prop__categoria--aberta .ui-prop__linha .ui-prop__btn-acao-inline:not([disabled]), ' +
   '.ui-prop__categoria--aberta .ui-prop__linha .ui-prop__editor-booleano, ' +
   '.ui-prop__categoria--aberta .ui-prop__linha .ui-prop__editor-cor-container';
@@ -56,48 +57,32 @@ export function atualizarCampoVisual(
   if (editor) atualizadores.get(editor)?.(novoValor);
 }
 
-/* ---------- Opções de <select> com valores fora da lista ---------- */
+/* ---------- Valores fora da lista ---------- */
+
+/** Item que é uma ação ("Selecionar cor..."), nunca um valor. */
+export const ID_ACAO_ESCOLHER = '__escolher';
 
 /**
- * Seleciona a opção correspondente ao valor. Valor fora da lista ganha uma opção própria
- * (`data-externa`) em vez de o select exibir a primeira opção como se fosse o valor real.
+ * Seleciona o item correspondente ao valor. Valor fora da lista ganha um item oculto próprio,
+ * em vez de a lista exibir o primeiro item como se fosse o valor real.
  */
 export function sincronizarSelect(
-  select: HTMLSelectElement,
+  lista: UIListaFlutuante,
   valor: ValorPropriedade,
   corresponde: (opcao: string, valor: ValorPropriedade) => boolean = (o, v) => o === String(v),
   rotuloExterno: (valor: ValorPropriedade) => string = (v) => (v == null || v === '' ? '—' : String(v))
 ): void {
-  select.querySelector('option[data-externa]')?.remove();
-  const opcao = Array.from(select.options).find(o => !o.hasAttribute('data-acao') && corresponde(o.value, valor));
-  if (opcao) {
-    opcao.selected = true;
-    return;
-  }
-  const externa = document.createElement('option');
-  externa.value = valor == null ? '' : String(valor);
-  externa.textContent = rotuloExterno(valor);
-  externa.setAttribute('data-externa', '');
-  externa.hidden = true;
-  select.insertBefore(externa, select.firstChild);
-  externa.selected = true;
+  const itens = lista.itens.filter(i => !i.oculto);
+  const item = itens.find(i => i.id !== ID_ACAO_ESCOLHER && corresponde(i.id, valor));
+  const id = item ? item.id : valor == null ? '' : String(valor);
+  lista.itens = item ? itens : [{ id, label: rotuloExterno(valor), oculto: true }, ...itens];
+  lista.value = id;
 }
 
-/**
- * Exibe o estado misto ("Varia") no select: opção oculta e desabilitada, que o usuário não
- * consegue escolher; qualquer outra opção vira o valor de todos os objetos.
- */
-export function marcarSelectMisto(select: HTMLSelectElement, texto: string): void {
-  select.querySelector('option[data-externa]')?.remove();
-  const misto = document.createElement('option');
-  misto.value = '';
-  misto.textContent = texto;
-  misto.setAttribute('data-externa', '');
-  misto.setAttribute('data-misto', '');
-  misto.hidden = true;
-  misto.disabled = true;
-  select.insertBefore(misto, select.firstChild);
-  misto.selected = true;
+/** Exibe o estado misto ("Varia"): não é um item escolhível; qualquer outro vira o valor de todos os objetos. */
+export function marcarSelectMisto(lista: UIListaFlutuante, texto: string): void {
+  lista.itens = [{ id: '', label: texto, oculto: true }, ...lista.itens.filter(i => !i.oculto)];
+  lista.value = '';
 }
 
 /* ---------- Navegação e categorias ---------- */

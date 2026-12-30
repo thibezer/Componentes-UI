@@ -87,6 +87,8 @@
    Menu suspenso / flyout
    ========================================== */
 .ui-ferr-menu {
+  -webkit-backdrop-filter: var(--ui-ferr-desfoque, none);
+  backdrop-filter: var(--ui-ferr-desfoque, none);
   position: fixed;
   z-index: var(--ui-z-popover, 1050);
   display: flex;
@@ -98,6 +100,7 @@
   padding: 4px;
   box-sizing: border-box;
   background: var(--ui-degrade-interno, var(--ui-ferr-menu-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-menu, #18181c))));
+  background-origin: border-box;
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 6px);
   box-shadow: var(--ui-sombra-lg, 0 8px 24px rgba(0, 0, 0, 0.35));
@@ -203,6 +206,8 @@
    Tooltip leve compartilhado
    ========================================== */
 .ui-ferr-tooltip {
+  -webkit-backdrop-filter: var(--ui-ferr-desfoque, none);
+  backdrop-filter: var(--ui-ferr-desfoque, none);
   position: fixed;
   z-index: var(--ui-z-tooltip, 1200);
   pointer-events: none;
@@ -212,6 +217,7 @@
   padding: 4px 8px;
   border-radius: var(--ui-raio-sm, 4px);
   background: var(--ui-degrade-interno, var(--ui-ferr-tooltip-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-tooltip, #18181c))));
+  background-origin: border-box;
   color: var(--ui-cor-texto, #e1e1e6);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   font-size: 0.6875rem;

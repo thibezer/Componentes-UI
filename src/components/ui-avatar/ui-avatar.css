@@ -20,6 +20,7 @@
   min-height: var(--ui-tamanho-avatar, 36px);
   border-radius: 50%;
   background: var(--ui-degrade-interno, var(--ui-avatar-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #22222a))));
+  background-origin: border-box;
   color: var(--ui-cor-primaria, #00E08A);
   font-weight: 600;
   font-size: var(--ui-avatar-font-size, 14px);

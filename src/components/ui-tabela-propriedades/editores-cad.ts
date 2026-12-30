@@ -1,17 +1,14 @@
 import { ItemPropriedade, OpcaoPropriedade, ContextoEditorPropriedade, TEXTOS_PADRAO, ValorPropriedade } from './tipos';
-import { marcarSelectMisto, registrarAtualizadorEditor, sincronizarSelect } from './propriedades-dom-utils';
+import { criarListaInterna } from '../ui-lista-flutuante/lista-interna';
+import { ID_ACAO_ESCOLHER, marcarSelectMisto, registrarAtualizadorEditor, sincronizarSelect } from './propriedades-dom-utils';
 import { isValorMisto, textoMistoDe } from './propriedades-valor-misto';
 
 const mesmoTextoSemCaixa = (opcao: string, valor: ValorPropriedade) => opcao.toLowerCase() === String(valor ?? '').toLowerCase();
 
-function preencherOpcoes(select: HTMLSelectElement, opcoes: OpcaoPropriedade[]): void {
-  (Array.isArray(opcoes) ? opcoes : []).forEach(op => {
-    if (!op || typeof op !== 'object') return;
-    const opt = document.createElement('option');
-    opt.value = String(op.id);
-    opt.textContent = String(op.rotulo ?? op.id);
-    select.appendChild(opt);
-  });
+function paraItens(opcoes: OpcaoPropriedade[]) {
+  return (Array.isArray(opcoes) ? opcoes : [])
+    .filter(op => op && typeof op === 'object')
+    .map(op => ({ id: String(op.id), label: String(op.rotulo ?? op.id) }));
 }
 
 /**
@@ -52,9 +49,8 @@ export function criarEditorLinetype(
 
   svgAmostra.appendChild(lineSvg);
 
-  const select = document.createElement('select');
-  select.className = 'ui-prop__linha-select';
-  select.setAttribute('aria-label', String(prop.rotulo ?? prop.id));
+  const select = criarListaInterna([], '', String(prop.rotulo ?? prop.id));
+  select.classList.add('ui-prop__linha-select');
 
   const opcoesEfetivas = prop.opcoes && prop.opcoes.length > 0 ? prop.opcoes : [
     { id: 'ByLayer', rotulo: 'ByLayer' },
@@ -65,7 +61,7 @@ export function criarEditorLinetype(
     { id: 'Center', rotulo: 'Center' },
     { id: 'Dotted', rotulo: 'Dotted' }
   ];
-  preencherOpcoes(select, opcoesEfetivas);
+  select.itens = paraItens(opcoesEfetivas);
 
   const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
@@ -85,13 +81,6 @@ export function criarEditorLinetype(
     const opcao = opcoesEfetivas.find(op => op && String(op.id) === select.value);
     ctx.registrarAlteracao(categoriaId, prop.id, opcao ? opcao.id : select.value);
     atualizar(ctx.obterValorAtual(prop.id));
-  });
-
-  select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
-      if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
-      else ctx.focarProximoEditor(select);
-    }
   });
 
   container.appendChild(svgAmostra);
@@ -130,9 +119,8 @@ export function criarEditorLineweight(
 
   svgAmostra.appendChild(lineSvg);
 
-  const select = document.createElement('select');
-  select.className = 'ui-prop__espessura-select';
-  select.setAttribute('aria-label', String(prop.rotulo ?? prop.id));
+  const select = criarListaInterna([], '', String(prop.rotulo ?? prop.id));
+  select.classList.add('ui-prop__espessura-select');
 
   const opcoesEfetivas = prop.opcoes && prop.opcoes.length > 0 ? prop.opcoes : [
     { id: 'ByLayer', rotulo: 'ByLayer' },
@@ -155,7 +143,7 @@ export function criarEditorLineweight(
     { id: '1.40 mm', rotulo: '1.40 mm' },
     { id: '2.00 mm', rotulo: '2.00 mm' }
   ];
-  preencherOpcoes(select, opcoesEfetivas);
+  select.itens = paraItens(opcoesEfetivas);
 
   const atualizar = (valor: ValorPropriedade) => {
     const misto = isValorMisto(valor);
@@ -171,13 +159,6 @@ export function criarEditorLineweight(
     const opcao = opcoesEfetivas.find(op => op && String(op.id) === select.value);
     ctx.registrarAlteracao(categoriaId, prop.id, opcao ? opcao.id : select.value);
     atualizar(ctx.obterValorAtual(prop.id));
-  });
-
-  select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
-      if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
-      else ctx.focarProximoEditor(select);
-    }
   });
 
   container.appendChild(svgAmostra);
@@ -234,21 +215,18 @@ export function criarEditorCorCad(
   const amostra = document.createElement('div');
   amostra.className = 'ui-prop__cor-amostra';
 
-  const select = document.createElement('select');
-  select.className = 'ui-prop__cor-cad-select';
-  select.setAttribute('aria-label', String(prop.rotulo ?? prop.id));
+  const select = criarListaInterna([], '', String(prop.rotulo ?? prop.id));
+  select.classList.add('ui-prop__cor-cad-select');
 
-  preencherOpcoes(select, [
-    { id: 'ByLayer', rotulo: 'ByLayer' },
-    { id: 'ByBlock', rotulo: 'ByBlock' },
-    ...CORES_ACI.map(c => ({ id: c.nome, rotulo: `${c.nome} (${c.indice})` }))
-  ]);
   // "Selecionar cor..." é uma ação, não um valor: nunca fica selecionada
-  const optEscolher = document.createElement('option');
-  optEscolher.value = '__escolher';
-  optEscolher.textContent = ctx.obterTexto?.('selecionarCor') || TEXTOS_PADRAO.selecionarCor;
-  optEscolher.setAttribute('data-acao', '');
-  select.appendChild(optEscolher);
+  select.itens = [
+    ...paraItens([
+      { id: 'ByLayer', rotulo: 'ByLayer' },
+      { id: 'ByBlock', rotulo: 'ByBlock' },
+      ...CORES_ACI.map(c => ({ id: c.nome, rotulo: `${c.nome} (${c.indice})` }))
+    ]),
+    { id: ID_ACAO_ESCOLHER, label: ctx.obterTexto?.('selecionarCor') || TEXTOS_PADRAO.selecionarCor }
+  ];
 
   const picker = document.createElement('input');
   picker.type = 'color';
@@ -289,7 +267,7 @@ export function criarEditorCorCad(
   });
 
   select.addEventListener('change', () => {
-    if (select.value === '__escolher') {
+    if (select.value === ID_ACAO_ESCOLHER) {
       // Volta a exibir o valor atual: cancelar o seletor não deixa o select num estado falso
       // e escolher a ação de novo sempre dispara change.
       atualizar(ctx.obterValorAtual(prop.id));
@@ -298,13 +276,6 @@ export function criarEditorCorCad(
     }
     ctx.registrarAlteracao(categoriaId, prop.id, select.value);
     atualizar(ctx.obterValorAtual(prop.id));
-  });
-
-  select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
-      if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
-      else ctx.focarProximoEditor(select);
-    }
   });
 
   container.appendChild(amostra);

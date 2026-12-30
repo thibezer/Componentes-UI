@@ -165,7 +165,7 @@ export function conectarArrastoFlutuante(
     listeners.add(headerEl, 'pointerdown', (e: PointerEvent) => {
       if (!host.hasAttribute('flutuante')) return;
       const target = e.target as HTMLElement;
-      if (target.closest('button, input, select, a')) return;
+      if (target.closest('button, input, select, a, ui-lista-flutuante')) return;
       if (e.button !== 0) return;
 
       e.preventDefault();

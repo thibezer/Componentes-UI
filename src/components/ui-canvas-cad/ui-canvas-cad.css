@@ -17,6 +17,7 @@
   box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6);
   border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 10%, transparent)));
   background: var(--ui-degrade-interno, var(--ui-canvas-cad-fundo, var(--ui-cor-fundo, #080d0a)));
+  background-origin: border-box;
   color: var(--_texto);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   user-select: none;
@@ -52,6 +53,7 @@
   max-width: calc(100% - 24px - var(--_cad-barra-largura, 0px));
   max-height: calc(100% - 24px);
   background: var(--ui-degrade-interno, var(--ui-canvas-cad-camadas-fundo, color-mix(in srgb, var(--ui-cad-superficie, var(--ui-cor-superficie, #0a120e)) 92%, transparent)));
+  background-origin: border-box;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--ui-cad-borda, var(--ui-cor-borda, color-mix(in srgb, var(--_texto) 15%, transparent)));

@@ -2,6 +2,8 @@
  * Renderizador do `<ui-editor-bloco>` (L4): atualiza listas, formulário, valores de teste e erros a partir do modelo.
  * Tudo entra por `createElement`/`textContent`: nada da definição vira marcação. Os eventos dos campos são delegados pela casca.
  */
+import { criarListaInterna } from '../ui-lista-flutuante/lista-interna';
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 import type { DefinicaoBloco } from '../../gerencigeo-canvas/blocos';
 import { camposDe, textoDoCampo } from './editor-bloco-campos';
 import type { ModeloEditorBloco } from './editor-bloco-modelo';
@@ -70,21 +72,16 @@ function valorNoCaminho(obj: Record<string, unknown>, chave: string): unknown {
 }
 
 function controleDe(c: CampoEditor, valor: unknown, somenteLeitura: boolean): HTMLElement {
-  let ctl: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  let ctl: HTMLInputElement | UIListaFlutuante | HTMLTextAreaElement;
   if (c.tipo === 'booleano') {
     const i = el('input');
     i.type = 'checkbox';
     i.checked = valor === true;
     ctl = i;
   } else if (c.tipo === 'selecao') {
-    const s = el('select');
     const atual = typeof valor === 'string' ? valor : '';
-    for (const o of ['', ...(c.opcoes ?? [])]) {
-      const op = el('option', undefined, o || '(padrão)');
-      op.value = o;
-      s.appendChild(op);
-    }
-    s.value = atual;
+    const itens = ['', ...(c.opcoes ?? [])].map((o) => ({ id: o, label: o || '(padrão)' }));
+    const s = criarListaInterna(itens, atual);
     ctl = s;
   } else if (c.tipo === 'json') {
     const t = el('textarea');
@@ -155,7 +152,7 @@ export function renderizarTeste(r: RefsEditor, def: DefinicaoBloco | null, valor
   for (const p of def.parametros) {
     const rot = el('label', 'campo');
     rot.appendChild(el('span', 'rotulo', p.rotulo ?? p.id));
-    let ctl: HTMLInputElement | HTMLSelectElement;
+    let ctl: HTMLInputElement | UIListaFlutuante;
     const atual = Object.prototype.hasOwnProperty.call(valores, p.id) ? valores[p.id] : undefined;
     if (p.tipo === 'inverter') {
       const i = el('input');
@@ -163,14 +160,8 @@ export function renderizarTeste(r: RefsEditor, def: DefinicaoBloco | null, valor
       i.checked = typeof atual === 'boolean' ? atual : p.padrao;
       ctl = i;
     } else if (p.tipo === 'visibilidade' || p.tipo === 'consulta') {
-      const s = el('select');
       const opcoes = p.tipo === 'visibilidade' ? p.estados : (def.tabela ?? []).map((l) => l.id);
-      for (const o of opcoes) {
-        const op = el('option', undefined, o);
-        op.value = o;
-        s.appendChild(op);
-      }
-      s.value = typeof atual === 'string' ? atual : p.padrao;
+      const s = criarListaInterna(opcoes.map((o) => ({ id: o, label: o })), typeof atual === 'string' ? atual : p.padrao);
       ctl = s;
     } else {
       const i = el('input');

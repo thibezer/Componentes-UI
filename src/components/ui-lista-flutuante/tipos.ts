@@ -7,4 +7,6 @@ export interface ItemLista {
   grupoId?: number | null;
   /** Item não selecionável (`option[disabled]` ou `optgroup[disabled]`). */
   desabilitado?: boolean;
+  /** Não aparece na lista; serve só para rotular um valor atual que não é uma opção (ex.: "Varia"). */
+  oculto?: boolean;
 }

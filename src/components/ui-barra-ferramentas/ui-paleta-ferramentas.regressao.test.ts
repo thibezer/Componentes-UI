@@ -79,3 +79,32 @@ describe('ui-paleta-ferramentas — entradas hostis', () => {
     }).not.toThrow();
   });
 });
+
+describe('ui-paleta-ferramentas — rótulo (tooltip) não fica preso', () => {
+  let p: UIPaletaFerramentas;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    p = document.createElement('ui-paleta-ferramentas') as UIPaletaFerramentas;
+    document.body.appendChild(p);
+    p.ferramentas = [{ id: 'a', rotulo: 'Medir' }];
+  });
+  afterEach(() => {
+    p.remove();
+    vi.useRealTimers();
+  });
+
+  it('não aparece se o mouse sai antes do atraso terminar', () => {
+    const btn = p.shadowRoot!.querySelector('.ui-ferr-btn')!;
+    btn.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    btn.dispatchEvent(new Event('pointerout', { bubbles: true }));
+    vi.advanceTimersByTime(500);
+    expect(p.shadowRoot!.querySelector('.ui-ferr-tooltip--visivel')).toBeNull();
+  });
+
+  it('foco que não veio do teclado não abre o rótulo', () => {
+    const btn = p.shadowRoot!.querySelector<HTMLButtonElement>('.ui-ferr-btn')!;
+    vi.spyOn(btn, 'matches').mockImplementation((s: string) => s === ':focus');
+    btn.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(p.shadowRoot!.querySelector('.ui-ferr-tooltip--visivel')).toBeNull();
+  });
+});

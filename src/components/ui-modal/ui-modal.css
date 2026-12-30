@@ -38,6 +38,7 @@
   width: 90%;
   max-height: var(--ui-modal-altura-max, 85vh);
   background: var(--ui-degrade-interno, var(--ui-modal-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
+  background-origin: border-box;
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.16));
   border-radius: var(--ui-raio-borda, 12px);
   box-shadow: var(--ui-sombra-lg, 0 12px 36px rgba(0, 0, 0, 0.6));

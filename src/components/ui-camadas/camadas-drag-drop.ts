@@ -123,7 +123,7 @@ export class CamadasDragDropManager {
   }
 
   private arrasteBloqueado(alvo: HTMLElement): boolean {
-    return !!alvo.closest('input, button, select') || !!this.host.editingLayerId || !!this.host.editingFeatureId;
+    return !!alvo.closest('input, button, select, ui-lista-flutuante') || !!this.host.editingLayerId || !!this.host.editingFeatureId;
   }
 
   /** Se a camada arrastada faz parte de uma seleção múltipla, move todas as raízes selecionadas juntas. */

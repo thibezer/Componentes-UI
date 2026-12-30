@@ -193,6 +193,7 @@
 :host([gradient]:not([gradient="false"]):not([gradient="none"]):not([gradient="0"]):not([gradient="off"])) .ui-texto:not(.ui-texto--codigo),
 .ui-texto[data-degrade="ativo"]:not(.ui-texto--codigo) {
   background: var(--ui-degrade-interno, var(--ui-texto-fundo, var(--ui-gradiente-texto, var(--ui-gradiente-primario))));
+  background-origin: border-box;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -205,4 +206,5 @@
 :host(.ui-gradiente) .ui-texto--codigo,
 .ui-texto--codigo[data-degrade="ativo"] {
   background: var(--ui-degrade-interno, var(--ui-texto-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1a1a1e))));
+  background-origin: border-box;
 }

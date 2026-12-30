@@ -5,9 +5,10 @@
    Casca fina: modelo, campos, prévia, renderizador e teclado ficam nos módulos `editor-bloco-*`.
    ==================================================== */
 
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ListenerBag } from '../../core/listener-bag';
-import { ehCampoDeTexto } from '../../core/alvo-digitavel';
+import { focoEmCampoDeTexto } from '../../core/alvo-digitavel';
 import type { DefinicaoBloco, ResultadoValidacao } from '../../gerencigeo-canvas/blocos';
 import estilos from './ui-editor-bloco.css?inline';
 import { converterCampo, camposDe } from './editor-bloco-campos';
@@ -320,22 +321,22 @@ export class UIEditorBloco extends SafeHTMLElement {
 
   /** Digitar: grava a cada tecla (sem refazer o formulário, para o foco não sair do campo). Id só vale ao confirmar. */
   private aoEntrada = (e: Event): void => {
-    const ctl = e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    const ctl = e.target as HTMLInputElement | HTMLTextAreaElement | UIListaFlutuante | null;
     if (!ctl) return;
     if (ctl.dataset.parametro !== undefined) return void this.aoValorTeste(ctl);
-    if (ctl.dataset.chave === undefined || ctl.dataset.chave === 'id' || ctl.type === 'checkbox' || ctl.tagName === 'SELECT') return;
+    if (ctl.dataset.chave === undefined || ctl.dataset.chave === 'id' || ctl.type === 'checkbox' || ctl.tagName === 'UI-LISTA-FLUTUANTE') return;
     this.gravarCampo(ctl, true);
   };
 
   private aoMudar = (e: Event): void => {
-    const ctl = e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    const ctl = e.target as HTMLInputElement | HTMLTextAreaElement | UIListaFlutuante | null;
     if (!ctl) return;
     if (ctl.dataset.parametro !== undefined) return void this.aoValorTeste(ctl);
     if (ctl.dataset.chave === undefined) return;
     this.gravarCampo(ctl, false);
   };
 
-  private aoValorTeste(ctl: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): void {
+  private aoValorTeste(ctl: HTMLInputElement | HTMLTextAreaElement | UIListaFlutuante): void {
     const id = ctl.dataset.parametro as string;
     const entrada = ctl as HTMLInputElement;
     if (entrada.type === 'number' && (entrada.value.trim() === '' || !Number.isFinite(Number(entrada.value)))) delete this.valoresTeste[id];
@@ -343,7 +344,7 @@ export class UIEditorBloco extends SafeHTMLElement {
     this.atualizar(false);
   }
 
-  private gravarCampo(ctl: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, digitando: boolean): void {
+  private gravarCampo(ctl: HTMLInputElement | HTMLTextAreaElement | UIListaFlutuante, digitando: boolean): void {
     try {
       if (this.somenteLeitura) return;
       const sel = this.modelo.selecao;
@@ -374,8 +375,9 @@ export class UIEditorBloco extends SafeHTMLElement {
 
   private aoTecla = (e: KeyboardEvent): void => {
     try {
+      if (e.defaultPrevented) return; // a lista aberta já tratou as setas
       const origem = e.composedPath?.()[0];
-      const emCampo = origem instanceof Element && ehCampoDeTexto(origem);
+      const emCampo = focoEmCampoDeTexto(e);
       const naLista = origem instanceof Element && origem.getAttribute('role') === 'option';
       const cmd = comandoDaTecla(e, { emCampo, naLista, somenteLeitura: this.somenteLeitura });
       if (!cmd) return;

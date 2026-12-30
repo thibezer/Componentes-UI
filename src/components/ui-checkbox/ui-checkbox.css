@@ -50,6 +50,7 @@
 .ui-checkbox--checked .ui-checkbox__box,
 .ui-checkbox--indeterminate .ui-checkbox__box {
   background: var(--ui-degrade-interno, var(--ui-checkbox-ativo-fundo, var(--ui-fundo-primario, var(--ui-cor-primaria, #00E08A))));
+  background-origin: border-box;
   border-color: var(--ui-cor-primaria, #00E08A);
   color: var(--ui-cor-texto-sobre-primaria, #000000);
 }

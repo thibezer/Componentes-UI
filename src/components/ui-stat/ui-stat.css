@@ -10,6 +10,7 @@
   border-radius: var(--ui-stat-raio, var(--ui-raio-lg, 10px));
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   background: var(--ui-degrade-interno, var(--ui-stat-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-card, #18181c))));
+  background-origin: border-box;
   color: var(--ui-cor-texto, #e1e1e6);
   box-sizing: border-box;
   display: flex;

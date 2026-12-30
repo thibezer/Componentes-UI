@@ -48,6 +48,7 @@
 
 .ui-switch--checked .ui-switch__track {
   background: var(--ui-degrade-interno, var(--ui-switch-ativo-fundo, var(--ui-fundo-primario, var(--ui-cor-primaria, #00E08A))));
+  background-origin: border-box;
   border-color: var(--ui-cor-primaria, #00E08A);
 }
 

@@ -30,8 +30,8 @@ const HTML_INTERNO_CALENDARIO = `
     </div>
     <div class="ui-calendario__corpo" part="corpo">
       <div class="ui-calendario__seletores" part="seletores">
-        <select class="ui-calendario__select" data-seletor="mes" part="select" aria-label="Mês"></select>
-        <select class="ui-calendario__select" data-seletor="ano" part="select" aria-label="Ano"></select>
+        <ui-lista-flutuante class="ui-calendario__select" data-seletor="mes" part="select" aria-label="Mês" interno inline></ui-lista-flutuante>
+        <ui-lista-flutuante class="ui-calendario__select" data-seletor="ano" part="select" aria-label="Ano" interno inline></ui-lista-flutuante>
       </div>
       <div class="ui-calendario__semana" part="semana" aria-hidden="true"></div>
       <div class="ui-calendario__grade" part="grade" role="grid"></div>

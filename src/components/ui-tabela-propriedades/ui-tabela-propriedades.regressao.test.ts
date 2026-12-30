@@ -8,6 +8,9 @@ import {
   SeletorTipoItem,
   avaliarExpressaoMatematica
 } from './ui-tabela-propriedades';
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
+
+const rotuloDe = (lista: UIListaFlutuante) => lista.itens.find((i) => i.id === lista.value)?.label;
 
 function criarPainel(categorias: CategoriaPropriedades[]): UITabelaPropriedades {
   const painel = document.createElement('ui-tabela-propriedades') as UITabelaPropriedades;
@@ -78,10 +81,10 @@ describe('ui-tabela-propriedades — regressões', () => {
     painel.definirValor('ativo', true);
     painel.definirValor('cor', 'Red');
 
-    expect((linha(painel, 'modo').querySelector('select') as HTMLSelectElement).value).toBe('b');
+    expect((linha(painel, 'modo').querySelector('ui-lista-flutuante') as UIListaFlutuante).value).toBe('b');
     expect(linha(painel, 'ativo').querySelector('.ui-prop__booleano-rotulo')!.textContent).toBe('Sim');
     expect(linha(painel, 'ativo').querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('true');
-    expect((linha(painel, 'cor').querySelector('select') as HTMLSelectElement).value).toBe('Red');
+    expect((linha(painel, 'cor').querySelector('ui-lista-flutuante') as UIListaFlutuante).value).toBe('Red');
   });
 
   it('valores fora da lista aparecem como são (hex, ACI numérico, opção inexistente)', () => {
@@ -92,18 +95,18 @@ describe('ui-tabela-propriedades — regressões', () => {
         { id: 'sel', rotulo: 'Sel', tipo: 'selecao', valor: 'zzz', opcoes: [{ id: 'a', rotulo: 'A' }] }
       ]
     }]);
-    const selHex = linha(painel, 'hex').querySelector('select') as HTMLSelectElement;
+    const selHex = linha(painel, 'hex').querySelector('ui-lista-flutuante') as UIListaFlutuante;
     expect(selHex.value).toBe('#ff8800');
-    expect(selHex.selectedOptions[0].textContent).toBe('#ff8800');
-    expect((linha(painel, 'aci').querySelector('select') as HTMLSelectElement).value).toBe('Red');
-    const sel = linha(painel, 'sel').querySelector('select') as HTMLSelectElement;
+    expect(rotuloDe(selHex)).toBe('#ff8800');
+    expect((linha(painel, 'aci').querySelector('ui-lista-flutuante') as UIListaFlutuante).value).toBe('Red');
+    const sel = linha(painel, 'sel').querySelector('ui-lista-flutuante') as UIListaFlutuante;
     expect(sel.value).toBe('zzz');
     expect(painel.obterValor('aci')).toBe(1); // exibir não altera o dado
   });
 
   it('"Selecionar cor..." nunca fica selecionada e o seletor pode ser reaberto', () => {
     const painel = criarPainel(categoriasBase());
-    const select = linha(painel, 'cor').querySelector('select') as HTMLSelectElement;
+    const select = linha(painel, 'cor').querySelector('ui-lista-flutuante') as UIListaFlutuante;
     const picker = linha(painel, 'cor').querySelector('input[type="color"]') as HTMLInputElement;
     const abrir = vi.fn();
     picker.click = abrir;
@@ -497,7 +500,7 @@ describe('ui-tabela-propriedades — regressões da revisão profunda', () => {
       { id: 'lw', rotulo: 'Espessura', tipo: 'lineweight', valor: 1, opcoes: [{ id: 1, rotulo: 'Fina' }, { id: 2, rotulo: 'Grossa' }] }
     ] }]);
     for (const id of ['lt', 'lw']) {
-      const select = linha(painel, id).querySelector('select') as HTMLSelectElement;
+      const select = linha(painel, id).querySelector('ui-lista-flutuante') as UIListaFlutuante;
       select.value = '2';
       select.dispatchEvent(new Event('change'));
       expect(painel.obterValor(id)).toBe(2);
@@ -509,9 +512,9 @@ describe('ui-tabela-propriedades — regressões da revisão profunda', () => {
     expect(() => {
       painel.tipos = [null, { id: 'p', rotulo: 'Parede' }, { id: 'j', rotulo: 'Janela' }] as unknown as SeletorTipoItem[];
     }).not.toThrow();
-    const select = painel.shadowRoot!.querySelector('.ui-prop__tipo-select') as HTMLSelectElement;
+    const select = painel.shadowRoot!.querySelector('.ui-prop__tipo-select') as UIListaFlutuante;
     expect(select.getAttribute('aria-label')).toBeTruthy();
-    expect(select.options.length).toBe(2);
+    expect(select.itens.length).toBe(2);
     expect(painel.tipoSelecionado).toBe('p');
   });
 

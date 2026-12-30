@@ -1,3 +1,4 @@
+import { criarListaInterna } from '../ui-lista-flutuante/lista-interna';
 import { ItemPropriedade, ContextoEditorPropriedade, TEXTOS_PADRAO, TextosPropriedades, ValorPropriedade } from './tipos';
 import { avaliarExpressaoMatematica } from './avaliador-expressao';
 import { anexarAutocompleteFuncoes } from './editores-autocomplete';
@@ -172,17 +173,11 @@ export function criarEditorSelecao(
   valorAtual: ValorPropriedade,
   ctx: ContextoEditorPropriedade
 ): HTMLElement {
-  const select = document.createElement('select');
-  select.className = 'ui-prop__editor-select';
-  select.setAttribute('aria-label', String(prop.rotulo ?? prop.id));
-
-  (Array.isArray(prop.opcoes) ? prop.opcoes : []).forEach(op => {
-    if (!op || typeof op !== 'object') return;
-    const opt = document.createElement('option');
-    opt.value = String(op.id);
-    opt.textContent = String(op.rotulo ?? op.id);
-    select.appendChild(opt);
-  });
+  const itens = (Array.isArray(prop.opcoes) ? prop.opcoes : [])
+    .filter(op => op && typeof op === 'object')
+    .map(op => ({ id: String(op.id), label: String(op.rotulo ?? op.id) }));
+  const select = criarListaInterna(itens, itens[0]?.id ?? '', String(prop.rotulo ?? prop.id));
+  select.classList.add('ui-prop__editor-select');
 
   const atualizar = (valor: ValorPropriedade) => {
     select.classList.toggle('ui-prop__editor--misto', isValorMisto(valor));
@@ -197,13 +192,6 @@ export function criarEditorSelecao(
     const opcao = (prop.opcoes || []).find(op => op && String(op.id) === select.value);
     ctx.registrarAlteracao(categoriaId, prop.id, opcao ? opcao.id : select.value);
     atualizar(ctx.obterValorAtual(prop.id));
-  });
-
-  select.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
-      if (e.shiftKey && ctx.focarEditorAnterior) ctx.focarEditorAnterior(select);
-      else ctx.focarProximoEditor(select);
-    }
   });
 
   return select;

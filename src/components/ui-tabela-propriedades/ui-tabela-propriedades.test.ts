@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import './ui-tabela-propriedades';
 import type { UITabelaPropriedades, CategoriaPropriedades, SeletorTipoItem } from './ui-tabela-propriedades';
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 
 describe('UITabelaPropriedades - Paleta CAD & Revit', () => {
   let tabela: UITabelaPropriedades;
@@ -177,7 +178,7 @@ describe('UITabelaPropriedades - Paleta CAD & Revit', () => {
     tabela.addEventListener('ui-tipo-alterado', spy);
 
     const shadow = tabela.shadowRoot!;
-    const select = shadow.querySelector('.ui-prop__tipo-select') as HTMLSelectElement;
+    const select = shadow.querySelector('.ui-prop__tipo-select') as UIListaFlutuante;
     expect(select).toBeTruthy();
     expect(select.value).toBe('circulo');
 
@@ -224,7 +225,7 @@ describe('UITabelaPropriedades - Paleta CAD & Revit', () => {
     const svgLinha = linhaLinetype.querySelector('.ui-prop__linha-amostra-svg line') as SVGLineElement;
     expect(svgLinha).toBeTruthy();
 
-    const selectLinetype = linhaLinetype.querySelector('.ui-prop__linha-select') as HTMLSelectElement;
+    const selectLinetype = linhaLinetype.querySelector('.ui-prop__linha-select') as UIListaFlutuante;
     expect(selectLinetype.value).toBe('ByLayer');
 
     selectLinetype.value = 'Dashed';
@@ -237,7 +238,7 @@ describe('UITabelaPropriedades - Paleta CAD & Revit', () => {
     const svgEspessura = linhaLineweight.querySelector('.ui-prop__espessura-amostra-svg line') as SVGLineElement;
     expect(svgEspessura).toBeTruthy();
 
-    const selectEspessura = linhaLineweight.querySelector('.ui-prop__espessura-select') as HTMLSelectElement;
+    const selectEspessura = linhaLineweight.querySelector('.ui-prop__espessura-select') as UIListaFlutuante;
     selectEspessura.value = '0.50 mm';
     selectEspessura.dispatchEvent(new Event('change'));
     expect(tabela.obterValor('esp_linha')).toBe('0.50 mm');

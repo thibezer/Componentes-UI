@@ -11,6 +11,7 @@
   font-size: var(--ui-tamanho-corpo-sm, 12px);
   color: var(--ui-cor-texto, #e1e1e6);
   background: var(--ui-degrade-interno, var(--ui-prop-fundo, var(--ui-fundo-superficie, var(--ui-cor-superficie, #141417))));
+  background-origin: border-box;
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 4px);
   overflow: hidden;
@@ -189,6 +190,7 @@
   position: relative;
   box-sizing: border-box;
   background: var(--ui-degrade-interno, var(--ui-prop-container-fundo, transparent));
+  background-origin: border-box;
 }
 
 /* ====================================================
@@ -375,52 +377,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.ui-prop__tipo-select {
-  flex: 1;
-  min-width: 0;
-  width: 0;
-  height: 20px;
-  color: var(--ui-cor-texto, #ffffff);
-  border: none;
-  border-radius: 2px;
-  padding: 0 16px 0 2px;
-  font-size: 10.5px;
-  font-weight: 500;
-  cursor: pointer;
-  outline: none;
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background: var(--_chevron) right 4px center / 8px 5px no-repeat, transparent;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-  box-sizing: border-box;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.ui-prop__tipo-select:hover {
-  background: var(--_chevron) right 4px center / 8px 5px no-repeat, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 5%, transparent);
-  color: var(--ui-cor-texto, #ffffff);
-}
-
-.ui-prop__tipo-select:focus {
-  background: var(--_chevron) right 4px center / 8px 5px no-repeat, color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 8%, transparent);
-  color: var(--ui-cor-destaque, #00E08A);
-}
-
-:host([densidade="compacta"]) .ui-prop__tipo-select {
-  height: 18px;
-  font-size: 10px;
-  padding: 0 14px 0 2px;
-}
-
-:host([densidade="ultracompacta"]) .ui-prop__tipo-select {
-  height: 16px;
-  font-size: 9.5px;
-  padding: 0 12px 0 2px;
 }
 
 .ui-prop__btn-editar-tipo {
@@ -885,40 +841,6 @@
   box-shadow: inset 0 0 0 1.5px var(--ui-cor-destaque, #00E08A) !important;
 }
 
-.ui-prop__editor-select {
-  flex: 1 1 0px;
-  min-width: 0 !important;
-  width: 0 !important;
-  max-width: 100%;
-  height: 100%;
-  min-height: var(--ui-prop-altura-linha, 24px);
-  color: var(--ui-cor-texto, #ffffff);
-  border: none;
-  border-radius: 0;
-  font-size: 11px;
-  padding: 0 20px 0 8px;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, transparent;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-  transition: background-color 0.1s ease;
-}
-
-.ui-prop__editor-select:hover {
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 3%, transparent);
-}
-
-.ui-prop__editor-select option {
-  background: var(--ui-cor-fundo-elevado, #18181c);
-  color: var(--ui-cor-texto, #ffffff);
-}
-
 /* Editor de Cor Padrão */
 .ui-prop__editor-cor-container {
   display: flex;
@@ -999,38 +921,6 @@
   stroke-width: 1.5;
 }
 
-.ui-prop__linha-select {
-  flex: 1 1 0px;
-  min-width: 0 !important;
-  width: 0 !important;
-  max-width: 100%;
-  height: 100%;
-  color: var(--ui-cor-texto, #ffffff);
-  border: none;
-  border-radius: 0;
-  font-size: 11px;
-  padding: 0 20px 0 4px;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, transparent;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.ui-prop__linha-select:hover {
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 3%, transparent);
-}
-
-.ui-prop__linha-select option {
-  background: var(--ui-cor-fundo-elevado, #18181c);
-  color: var(--ui-cor-texto, #ffffff);
-}
-
 /* Editor de Espessura de Linha CAD (Lineweight) */
 .ui-prop__editor-espessura-container {
   display: flex;
@@ -1058,38 +948,6 @@
   stroke: var(--ui-cor-texto, #e1e1e6);
 }
 
-.ui-prop__espessura-select {
-  flex: 1 1 0px;
-  min-width: 0 !important;
-  width: 0 !important;
-  max-width: 100%;
-  height: 100%;
-  color: var(--ui-cor-texto, #ffffff);
-  border: none;
-  border-radius: 0;
-  font-size: 11px;
-  padding: 0 20px 0 4px;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, transparent;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.ui-prop__espessura-select:hover {
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 3%, transparent);
-}
-
-.ui-prop__espessura-select option {
-  background: var(--ui-cor-fundo-elevado, #18181c);
-  color: var(--ui-cor-texto, #ffffff);
-}
-
 /* Editor de Cores CAD Avançado (ByLayer, ByBlock, Cores Indexadas) */
 .ui-prop__editor-cor-cad-container {
   display: flex;
@@ -1105,38 +963,6 @@
   overflow: hidden;
   border: none;
   border-radius: 0;
-}
-
-.ui-prop__cor-cad-select {
-  flex: 1 1 0px;
-  min-width: 0 !important;
-  width: 0 !important;
-  max-width: 100%;
-  height: 100%;
-  color: var(--ui-cor-texto, #ffffff);
-  border: none;
-  border-radius: 0;
-  font-size: 11px;
-  padding: 0 20px 0 4px;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, transparent;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.ui-prop__cor-cad-select:hover {
-  background: var(--_chevron) right 6px center / 8px 5px no-repeat, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 3%, transparent);
-}
-
-.ui-prop__cor-cad-select option {
-  background: var(--ui-cor-fundo-elevado, #18181c);
-  color: var(--ui-cor-texto, #ffffff);
 }
 
 /* Editor Booleano (Checkbox compacto) */
@@ -1345,7 +1171,7 @@
   }
 
   .ui-prop__editor-input,
-  .ui-prop__editor-select {
+  .ui-prop__editor-select::part(campo) {
     touch-action: manipulation;
     font-size: 14px;
   }
@@ -1359,8 +1185,8 @@
 .ui-prop__editor--misto,
 .ui-prop__editor--misto .ui-prop__booleano-rotulo,
 .ui-prop__editor--misto .ui-prop__cor-texto,
-.ui-prop__editor--misto select,
-select.ui-prop__editor--misto {
+.ui-prop__editor--misto ui-lista-flutuante::part(valor),
+ui-lista-flutuante.ui-prop__editor--misto::part(valor) {
   font-style: italic;
   color: var(--ui-prop-misto-cor, var(--ui-cor-texto-secundario, #a0a0ab));
 }
@@ -1369,13 +1195,6 @@ select.ui-prop__editor--misto {
   font-style: italic;
   color: var(--ui-prop-misto-cor, var(--ui-cor-texto-secundario, #a0a0ab));
   opacity: 1;
-}
-
-/* Opções reais continuam com a fonte normal dentro do select misto */
-.ui-prop__editor--misto option:not([data-misto]),
-select.ui-prop__editor--misto option:not([data-misto]) {
-  font-style: normal;
-  color: var(--ui-cor-texto, #ffffff);
 }
 
 .ui-prop__editor--misto svg {
@@ -1538,4 +1357,53 @@ select.ui-prop__editor--misto option:not([data-misto]) {
   line-height: 1.3;
   white-space: normal;
   user-select: none;
+}
+
+/* ====================================================
+   Listas (ui-lista-flutuante no lugar do <select> nativo)
+   ==================================================== */
+.ui-prop__tipo-select,
+.ui-prop__editor-select,
+.ui-prop__linha-select,
+.ui-prop__espessura-select,
+.ui-prop__cor-cad-select {
+  flex: 1 1 0px;
+  width: 0;
+  min-width: 0;
+  --ui-campo-altura: var(--ui-prop-altura-linha, 24px);
+  --ui-lista-flutuante-font-size: 11px;
+}
+
+.ui-prop__tipo-select::part(campo),
+.ui-prop__editor-select::part(campo),
+.ui-prop__linha-select::part(campo),
+.ui-prop__espessura-select::part(campo),
+.ui-prop__cor-cad-select::part(campo) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0 6px;
+}
+
+.ui-prop__tipo-select::part(campo):hover,
+.ui-prop__editor-select::part(campo):hover,
+.ui-prop__linha-select::part(campo):hover,
+.ui-prop__espessura-select::part(campo):hover,
+.ui-prop__cor-cad-select::part(campo):hover {
+  background: color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 5%, transparent);
+}
+
+.ui-prop__tipo-select {
+  --ui-campo-altura: 20px;
+  --ui-lista-flutuante-font-size: 10.5px;
+}
+
+:host([densidade="compacta"]) .ui-prop__tipo-select {
+  --ui-campo-altura: 18px;
+  --ui-lista-flutuante-font-size: 10px;
+}
+
+:host([densidade="ultracompacta"]) .ui-prop__tipo-select {
+  --ui-campo-altura: 16px;
+  --ui-lista-flutuante-font-size: 9.5px;
 }

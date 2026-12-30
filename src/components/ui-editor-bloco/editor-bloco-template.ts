@@ -2,6 +2,8 @@
  * Esqueleto do `<ui-editor-bloco>` (L4): marcação estática, sem nenhum dado do usuário (tudo o que vem da definição entra
  * depois por `textContent`/atributos). Devolve as referências que a casca e o renderizador usam.
  */
+import '../ui-lista-flutuante/ui-lista-flutuante';
+import type { UIListaFlutuante } from '../ui-lista-flutuante/ui-lista-flutuante';
 import { TIPOS_ACAO, TIPOS_ELEMENTO, TIPOS_PARAMETRO } from './editor-bloco-campos';
 import type { SecaoLista } from './tipos';
 
@@ -18,7 +20,7 @@ function secaoHtml(s: SecaoLista): string {
     <h3 id="titulo-${s}">${ROTULO_SECAO[s]}</h3>
     <div class="itens" role="listbox" aria-labelledby="titulo-${s}" data-itens="${s}"></div>
     <div class="adicionar">
-      <select aria-label="Tipo de ${ROTULO_SECAO[s].toLowerCase()}" data-tipo="${s}">${opcoes}</select>
+      <ui-lista-flutuante interno aria-label="Tipo de ${ROTULO_SECAO[s].toLowerCase()}" data-tipo="${s}">${opcoes}</ui-lista-flutuante>
       <button type="button" data-acao="adicionar" data-secao="${s}">Adicionar</button>
     </div>
   </section>`;
@@ -33,7 +35,7 @@ export interface RefsEditor {
   estado: HTMLElement;
   geral: HTMLButtonElement;
   listas: Record<SecaoLista, HTMLElement>;
-  tipos: Record<SecaoLista, HTMLSelectElement>;
+  tipos: Record<SecaoLista, UIListaFlutuante>;
   subir: HTMLButtonElement;
   descer: HTMLButtonElement;
   duplicar: HTMLButtonElement;

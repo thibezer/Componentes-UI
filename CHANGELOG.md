@@ -9,6 +9,15 @@
 - **`<ui-modal>`:** a trava de Tab ignora controles dentro de áreas `inert`.
 - **Playground:** exemplo de modal com abas na seção de overlays.
 
+### Listas do kit e acabamento visual (patch)
+
+- **Degradê:** o contorno dos componentes repetia a cor do lado oposto (linha clara em cima, escura embaixo); o fundo agora cobre também a borda (`background-origin: border-box`).
+- **`<ui-paleta-ferramentas>`:** a setinha de grupo escapava do botão com cantos muito arredondados; o recuo agora acompanha o raio.
+- **Rótulo (tooltip) da paleta e do ribbon:** ficava preso se o mouse saía antes de ele aparecer, ou quando o foco voltava ao botão sem teclado.
+- **Vidro fosco:** nova variável `--ui-ferr-desfoque` (ex.: `blur(16px)`) para a paleta, o menu e o rótulo.
+- **Listas suspensas dos componentes:** calendário, rodapé das camadas, editor de bloco e tabela de propriedades usam `ui-lista-flutuante` no lugar do `<select>` nativo (a lista aberta seguia o tema do Windows). No calendário, `::part(select)` passa a ser a própria lista.
+- **`<ui-lista-flutuante>`:** `focus()` foca o gatilho, item `oculto` só rotula o valor atual e o foco nela conta como campo para os atalhos.
+
 ## 2.71.0 — 2026-12-28
 
 > No app: `npm install @thibezer/ui-components-kit@2.71.0` (ou `npm run update:kit`).

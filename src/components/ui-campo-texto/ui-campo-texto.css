@@ -51,6 +51,7 @@
   height: var(--ui-campo-altura, 34px);
   min-height: var(--ui-campo-altura, 34px);
   background: var(--ui-degrade-interno, var(--ui-campo-texto-fundo, var(--ui-fundo-elevado, var(--ui-cor-fundo-elevado, #1a1a1e))));
+  background-origin: border-box;
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 6px);
   padding: 0 8px;
@@ -67,6 +68,7 @@
     0 0 0 1px var(--ui-cor-primaria, #00E08A),
     0 0 0 4px color-mix(in srgb, var(--ui-cor-primaria, #00E08A) 22%, transparent);
   background: var(--ui-degrade-interno, var(--ui-campo-texto-fundo, var(--ui-fundo-card, var(--ui-cor-fundo-menu, #18181c))));
+  background-origin: border-box;
 }
 
 /* Erro */

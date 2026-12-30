@@ -1380,7 +1380,9 @@ describe('UICamadas - atualização incremental de feições', () => {
       .replace(/>\s+</g, '><')
       .replace(/class="([^"]*)"/g, (_, c: string) => `class="${c.split(/\s+/).filter(Boolean).sort().join(' ')}"`)
       .trim();
-  const corpoHtml = (el: UICamadas): string => normalizar(sr(el).getElementById('painel-corpo')!.innerHTML);
+  // o happy-dom espelha o ElementInternals em atributos (e não os remove); no navegador eles não existem
+  const corpoHtml = (el: UICamadas): string =>
+    normalizar(sr(el).getElementById('painel-corpo')!.innerHTML.replace(/ (internals-[a-z-]+|aria-disabled|aria-invalid)="[^"]*"(?=[^<>]*>)/g, ''));
   const linha = (el: UICamadas, id: string): HTMLElement | null => buscarPorAtributo(sr(el), 'data-feat-row', id);
   const nova = (id: string, layerId = 'c0', extra: Partial<FeicaoItem> = {}): FeicaoItem => ({
     id,

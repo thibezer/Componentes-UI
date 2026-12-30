@@ -102,10 +102,9 @@ export function renderizarRodapeAcoes(
       <!-- Ações em massa ativadas quando há seleção -->
       <div class="ui-footer-right ui-footer-bulk-actions" part="rodape-acoes" style="display: ${temSelecao ? 'flex' : 'none'};">
         <div class="ui-footer-move-wrapper ${!temSelecao ? 'disabled' : ''}" title="Mover selecionados para outra camada">
-          <select id="select-footer-move" aria-label="Mover selecionados para outra camada" class="ui-footer-select" ${!temSelecao ? 'disabled' : ''}>
-            <option value="" disabled selected>Mover para...</option>
+          <ui-lista-flutuante interno id="select-footer-move" aria-label="Mover selecionados para outra camada" class="ui-footer-select" value="" texto-padrao="Mover para..." ${!temSelecao ? 'disabled' : ''}>
             ${opcoesCamadas}
-          </select>
+          </ui-lista-flutuante>
         </div>
 
         <button type="button" class="ui-footer-btn btn-danger-footer ${!temSelecao ? 'disabled' : ''}" id="btn-footer-del" title="Excluir selecionados" aria-label="Excluir selecionados" ${!temSelecao ? 'disabled' : ''}>

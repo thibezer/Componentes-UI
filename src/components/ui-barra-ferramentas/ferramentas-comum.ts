@@ -336,12 +336,22 @@ export function navegarGrade2Colunas(
 
 let contadorTooltip = 0;
 
+function focoVisivel(el: HTMLElement): boolean {
+  try {
+    // sem foco real (evento sintético) mantém o rótulo; com foco, só o de teclado
+    return !el.matches(':focus') || el.matches(':focus-visible');
+  } catch {
+    return true; // ambiente sem suporte ao seletor
+  }
+}
+
 export class GerenciadorTooltip {
   private el: HTMLDivElement;
   private textoEl: HTMLSpanElement;
   private atalhoEl: HTMLElement;
   private timer: number | undefined;
   private alvoAtual: HTMLElement | null = null;
+  private alvoPendente: HTMLElement | null = null;
   private readonly id = `ui-ferr-tooltip-${++contadorTooltip}`;
   private listeners = new ListenerBag();
 
@@ -373,14 +383,17 @@ export class GerenciadorTooltip {
     this.listeners.add(container, 'pointerout', (e: Event) => {
       const pe = e as PointerEvent;
       const relacionado = pe.relatedTarget as Node | null;
-      if (this.alvoAtual && (!relacionado || !this.alvoAtual.contains(relacionado))) {
+      // o pendente conta: sair antes do atraso precisa cancelar o timer
+      const alvo = this.alvoPendente ?? this.alvoAtual;
+      if (alvo && (!relacionado || !alvo.contains(relacionado))) {
         this.esconder();
       }
     });
 
     this.listeners.add(container, 'focusin', (e: Event) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('.ui-ferr-btn, .ui-ribbon__fixar, .ui-ribbon__lancador');
-      if (btn) {
+      // só foco de teclado: clique e devolução de foco deixariam o rótulo preso na tela
+      if (btn && focoVisivel(btn)) {
         const texto = btn.dataset.tooltip || btn.getAttribute('aria-label') || '';
         const atalho = btn.dataset.atalho || btn.getAttribute('aria-keyshortcuts') || '';
         if (texto) this.mostrar(btn, texto, atalho);
@@ -396,6 +409,7 @@ export class GerenciadorTooltip {
 
   private agendar(btn: HTMLElement, texto: string, atalho?: string) {
     this.limparTimer();
+    this.alvoPendente = btn;
     this.timer = window.setTimeout(() => this.mostrar(btn, texto, atalho), 140);
   }
 
@@ -444,6 +458,7 @@ export class GerenciadorTooltip {
   }
 
   private limparTimer() {
+    this.alvoPendente = null;
     if (this.timer !== undefined) {
       window.clearTimeout(this.timer);
       this.timer = undefined;

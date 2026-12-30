@@ -71,6 +71,7 @@
 /* 1. Estilo Suave (Soft, Padrão) */
 .ui-badge--suave {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-elevado, var(--ui-cor-badge-fundo, var(--ui-cor-hover-menu, rgba(255, 255, 255, 0.08))))));
+  background-origin: border-box;
   color: var(--ui-cor-badge-texto, var(--ui-cor-texto, #e1e1e6));
   border: 1px solid transparent;
 }
@@ -78,6 +79,7 @@
 /* 2. Estilo Sólido (Filled) */
 .ui-badge--solido {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-cor-badge-solido, var(--ui-cor-texto-secundario, #888899))));
+  background-origin: border-box;
   color: var(--ui-cor-fundo, #0b0b0d);
   border: 1px solid transparent;
 }
@@ -85,6 +87,7 @@
 /* 3. Estilo Contornado (Outline) */
 .ui-badge--contornado {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, transparent));
+  background-origin: border-box;
   color: var(--ui-cor-badge-texto, var(--ui-cor-texto, #e1e1e6));
   border: 1px solid var(--ui-cor-badge-borda, var(--ui-cor-borda, rgba(255, 255, 255, 0.2)));
 }
@@ -93,10 +96,12 @@
 /* Sucesso */
 .ui-badge--sucesso.ui-badge--suave {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-sucesso, color-mix(in srgb, var(--ui-cor-texto-sucesso, #00E08A) 15%, transparent))));
+  background-origin: border-box;
   color: var(--ui-cor-primaria, #00E08A);
 }
 .ui-badge--sucesso.ui-badge--solido {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-primario, var(--ui-cor-primaria, #00E08A))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-sobre-primaria, #000000);
 }
 .ui-badge--sucesso.ui-badge--contornado {
@@ -107,10 +112,12 @@
 /* Erro / Destrutivo */
 .ui-badge--erro.ui-badge--suave {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-erro, color-mix(in srgb, var(--ui-cor-texto-erro, #ff5555) 15%, transparent))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-erro, #ff5555);
 }
 .ui-badge--erro.ui-badge--solido {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-erro-solido, var(--ui-cor-texto-erro, #ff5555))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-sobre-status, #000000);
 }
 .ui-badge--erro.ui-badge--contornado {
@@ -121,10 +128,12 @@
 /* Alerta */
 .ui-badge--alerta.ui-badge--suave {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-alerta, color-mix(in srgb, var(--ui-cor-texto-alerta, #ffb86c) 15%, transparent))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-alerta, #ffb86c);
 }
 .ui-badge--alerta.ui-badge--solido {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-alerta-solido, var(--ui-cor-texto-alerta, #ffb86c))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-sobre-status, #000000);
 }
 .ui-badge--alerta.ui-badge--contornado {
@@ -136,11 +145,13 @@
 .ui-badge--info.ui-badge--suave,
 .ui-badge--primaria.ui-badge--suave {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-info, color-mix(in srgb, var(--ui-cor-texto-info, #33b5ff) 15%, transparent))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-info, #33b5ff);
 }
 .ui-badge--info.ui-badge--solido,
 .ui-badge--primaria.ui-badge--solido {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, var(--ui-fundo-info-solido, var(--ui-cor-texto-info, #33b5ff))));
+  background-origin: border-box;
   color: var(--ui-cor-texto-sobre-status, #000000);
 }
 .ui-badge--info.ui-badge--contornado,
@@ -152,6 +163,7 @@
 /* Neutro / Secundária */
 .ui-badge--neutro.ui-badge--suave {
   background: var(--ui-degrade-interno, var(--ui-badge-fundo, color-mix(in srgb, var(--ui-cor-texto, #e1e1e6) 8%, transparent)));
+  background-origin: border-box;
   color: var(--ui-cor-texto-secundario, #888899);
 }
 
