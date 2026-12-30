@@ -7,6 +7,7 @@
 - **`<ui-modal ajuste="…">`:** topo ancorado em `topo`, `fixo` (`--ui-modal-altura`), `animado` ou `crescer`. Sem o atributo, nada muda.
 - **`<ui-paineis ativo="…">`** (novo): painéis de abas empilhados, sempre no tamanho do maior.
 - **`<ui-modal>`:** a trava de Tab ignora controles dentro de áreas `inert`.
+- **Playground:** exemplo de modal com abas na seção de overlays.
 
 ## 2.71.0 — 2026-12-28
 

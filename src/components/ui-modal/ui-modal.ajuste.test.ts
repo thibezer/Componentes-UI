@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import './ui-modal';
 import { lerAjuste } from './modal-ajuste';
-import { focaveisDoConteudo } from './modal-foco';
 
 /** ResizeObserver controlado pelo teste: `medir(altura)` simula o painel mudando de tamanho. */
 class ObservadorFalso {
@@ -133,10 +132,5 @@ describe('UIModal: atributo ajuste', () => {
     modal.abrir();
     modal.remove();
     expect(ObservadorFalso.ativos.size).toBe(0);
-  });
-
-  it('não conta como focável o que está em área inerte', () => {
-    modal.innerHTML = '<div><input id="a"></div><div inert><input id="b"></div>';
-    expect(focaveisDoConteudo(modal.shadowRoot).map((el) => el.id)).toEqual(['a']);
   });
 });

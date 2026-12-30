@@ -7,7 +7,8 @@ import { montarShadowModal } from './modal-template';
 import { empilharModal, desempilharModal, ehModalDoTopo } from './modal-pilha';
 import { contemFoco, elementoAtivoProfundo, focarConteudoInicial, prenderTab } from './modal-foco';
 import { iniciarArrasto, resetarPosicao } from './modal-arrastar';
-import { ControleAjuste, lerAjuste, type AjusteModal } from './modal-ajuste';
+import { ControleAjuste, lerAjuste } from './modal-ajuste';
+import type { AjusteModal } from './tipos';
 import { ATRIBUTOS_DEGRADE, aplicarDegradeNoElemento } from '../../core/degrade';
 
 const estilos = `${estilosBase}\n${estilosAjuste}`;

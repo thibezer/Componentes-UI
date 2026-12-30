@@ -5,21 +5,9 @@
  */
 import { criarAlturaAnimada } from './modal-ajuste-animado';
 import { criarAlturaCrescente } from './modal-ajuste-crescer';
+import type { AjusteModal, EstrategiaAltura, PausaObservacao } from './tipos';
 
-export const AJUSTES_MODAL = ['topo', 'fixo', 'animado', 'crescer'] as const;
-export type AjusteModal = (typeof AJUSTES_MODAL)[number];
-
-/** Contrato de uma estratégia de altura. */
-export interface EstrategiaAltura {
-  aoRedimensionar(): void;
-  parar(): void;
-}
-
-/** Permite à estratégia suspender a observação enquanto ela mesma muda o tamanho do painel. */
-export interface PausaObservacao {
-  pausar(): void;
-  retomar(): void;
-}
+const AJUSTES_MODAL: readonly AjusteModal[] = ['topo', 'fixo', 'animado', 'crescer'];
 
 const ESTRATEGIAS: Partial<Record<AjusteModal, (painel: HTMLElement, pausa: PausaObservacao) => EstrategiaAltura>> = {
   animado: criarAlturaAnimada,
@@ -43,12 +31,14 @@ export class ControleAjuste {
     if (modo) this.painel.setAttribute('data-ajuste', modo);
     else this.painel.removeAttribute('data-ajuste');
 
+    // Fora daqui e do início de um novo uso, a altura guardada fica: o painel não encolhe no fade de saída
+    if (!modo) this.painel.style.removeProperty('min-height');
+
     const desejado = aberto ? modo : null;
     if (desejado === this.modoEmExecucao) return;
 
     this.parar();
-    // As alturas do uso anterior só são limpas ao iniciar de novo, para o painel não encolher no fade de saída
-    this.painel.style.removeProperty('min-height');
+    if (desejado) this.painel.style.removeProperty('min-height');
     this.modoEmExecucao = desejado;
 
     const criar = desejado ? ESTRATEGIAS[desejado] : undefined;

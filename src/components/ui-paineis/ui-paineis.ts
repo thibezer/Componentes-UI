@@ -1,11 +1,13 @@
 import estilos from './ui-paineis.css?inline';
 import { SafeHTMLElement, definirCustomElement } from '../../core/ssr-safe';
 import { ListenerBag } from '../../core/listener-bag';
+import { montarShadowPaineis } from './paineis-template';
 
 /**
  * Painéis empilhados (`<ui-paineis>`), um visível por vez, com o tamanho sempre do maior deles:
  * trocar de aba não move nada ao redor. Os filhos diretos são os painéis, identificados por `data-painel`.
- * Os inativos ficam invisíveis e `inert` (fora do foco e do leitor de tela). Não use `display: none` neles,
+ * Os inativos ficam invisíveis e `inert` (fora do foco e do leitor de tela); um `inert` posto pela aplicação
+ * é preservado. Não use `display: none` neles,
  * pois deixariam de contar no tamanho. Os botões das abas ficam por conta da aplicação.
  *
  * @tag ui-paineis
@@ -22,11 +24,13 @@ export class UIPaineis extends SafeHTMLElement {
 
   private slotElement: HTMLSlotElement;
   private ouvintes = new ListenerBag();
+  private marcados = new Set<Element>();
+  private inertesProprios = new Set<Element>();
 
   constructor() {
     super();
     const shadow = this.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `<style>${estilos}</style><slot></slot>`;
+    montarShadowPaineis(shadow, estilos);
     this.slotElement = shadow.querySelector('slot')!;
   }
 
@@ -56,11 +60,34 @@ export class UIPaineis extends SafeHTMLElement {
   private sincronizar = () => {
     const paineis = Array.from(this.children);
     const escolhido = paineis.find((p) => p.getAttribute('data-painel') === this.ativo) ?? paineis[0];
+
+    this.marcados.forEach((painel) => {
+      if (!paineis.includes(painel)) this.liberar(painel);
+    });
+
     paineis.forEach((painel) => {
-      painel.toggleAttribute('data-painel-ativo', painel === escolhido);
-      painel.toggleAttribute('inert', painel !== escolhido);
+      const ativo = painel === escolhido;
+      this.marcados.add(painel);
+      painel.toggleAttribute('data-painel-ativo', ativo);
+
+      if (ativo) this.soltarInert(painel);
+      else if (!painel.hasAttribute('inert')) {
+        painel.setAttribute('inert', '');
+        this.inertesProprios.add(painel);
+      }
     });
   };
+
+  /** Só remove o `inert` que este componente colocou; o da aplicação é preservado. */
+  private soltarInert(painel: Element) {
+    if (this.inertesProprios.delete(painel)) painel.removeAttribute('inert');
+  }
+
+  private liberar(painel: Element) {
+    this.soltarInert(painel);
+    painel.removeAttribute('data-painel-ativo');
+    this.marcados.delete(painel);
+  }
 }
 
 definirCustomElement('ui-paineis', UIPaineis);

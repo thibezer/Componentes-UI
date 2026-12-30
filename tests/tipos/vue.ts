@@ -11,6 +11,13 @@ export const tabela: Props<'ui-tabela'> = {
   onUiSort: (e: CustomEvent) => e.detail,
 };
 
+export const modalAjuste: Props<'ui-modal'> = { ajuste: 'animado' };
+
+export const paineis: Props<'ui-paineis'> = { ativo: 'geral' };
+
+// @ts-expect-error ajuste fora do conjunto aceito
+export const ajusteInvalido: Props<'ui-modal'> = { ajuste: 'centro' };
+
 export const botao: Props<'ui-botao-primario'> = { variante: 'primario', onUiClick: () => {} };
 
 export const painelProp: Props<'ui-tabela-propriedades'> = {

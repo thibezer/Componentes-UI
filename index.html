@@ -1063,6 +1063,7 @@
             <ui-botao-primario id="btn-abrir-bottom-sheet" target-modal="modal-bottom-sheet" variante="secondary">
               <ui-icone nome="bell" tamanho="sm"></ui-icone> Abrir Mobile Bottom Sheet
             </ui-botao-primario>
+            <ui-botao-primario target-modal="modal-abas" variante="secondary">Modal com abas (ajuste)</ui-botao-primario>
             <span style="font-size: 11px; color: var(--ui-cor-texto-secundario, #888899);">💡 <em>No desktop o modal é centralizado. No mobile ou com o
                 atributo <code>bottom-sheet</code>, ele desliza do fundo da tela.</em></span>
           </div>
@@ -1582,6 +1583,33 @@
       <ui-botao-primario dismiss-modal toast-sucesso="Configurações de conta salvas com sucesso!"
         variante="primary">Salvar Alterações</ui-botao-primario>
     </div>
+  </ui-modal>
+
+  <!-- Modal com abas: <ui-modal ajuste> + <ui-paineis> -->
+  <ui-modal id="modal-abas" titulo="Configuração do Documento" ajuste="animado">
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+      <ui-segmented id="abas-modal" valor="geral"><span valor="geral">Geral</span><span valor="cor">Cor</span></ui-segmented>
+      <label>Ajuste
+        <select id="modo-ajuste">
+          <option value="animado">animado</option>
+          <option value="topo">topo</option>
+          <option value="fixo">fixo</option>
+          <option value="crescer">crescer</option>
+          <option value="">nenhum (padrão)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="empilhar-abas"> Abrir no tamanho da maior aba (ui-paineis)</label>
+      <ui-paineis id="paineis-modal" ativo="geral">
+        <div data-painel="geral"><ui-campo-texto label="Unidades" value="Milímetros"></ui-campo-texto></div>
+        <div data-painel="cor" hidden><div style="display: flex; flex-direction: column; gap: 10px;">
+          <ui-campo-texto label="Perfil RGB" value="sRGB"></ui-campo-texto>
+          <ui-campo-texto label="Perfil CMYK" value="Coated FOGRA39"></ui-campo-texto>
+          <ui-campo-texto label="Intenção" value="Colorimétrico relativo"></ui-campo-texto>
+          <ui-switch label="Compensação de ponto preto" ativo></ui-switch>
+        </div></div>
+      </ui-paineis>
+    </div>
+    <div slot="rodape"><ui-botao-primario dismiss-modal variante="primary">OK</ui-botao-primario></div>
   </ui-modal>
 
   <!-- Modal Mobile Bottom Sheet Exemplo -->

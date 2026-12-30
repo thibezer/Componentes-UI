@@ -1,8 +1,9 @@
+import { focaveisDoConteudo } from './modal-foco';
 /**
  * Regressão e robustez de <ui-modal> (Camada C do AGENTS.md).
  * Os casos marcados "falhava antes" documentam defeitos encontrados na revisão da Fase 4.
  */
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import './ui-modal';
 import type { UIModal } from './ui-modal';
 
@@ -234,5 +235,69 @@ describe('propriedades JS e ciclo de vida', () => {
     m.remove();
     await esperar(20);
     expect(focusSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('UIModal regressão: ajuste de altura e áreas inertes', () => {
+  const ativos = new Set<{ notificar(): void }>();
+  class ObservadorFalso {
+    constructor(private aoMudar: () => void) {}
+    observe() { ativos.add(this); }
+    disconnect() { ativos.delete(this); }
+    notificar() { this.aoMudar(); }
+  }
+  let modal: any;
+  let painel: any;
+  let altura = 0;
+  let animacao: any;
+  const medir = (nova: number) => { altura = nova; ativos.forEach((o) => o.notificar()); };
+
+  beforeEach(() => {
+    ativos.clear();
+    vi.stubGlobal('ResizeObserver', ObservadorFalso);
+    modal = document.createElement('ui-modal');
+    document.body.appendChild(modal);
+    painel = modal.shadowRoot.querySelector('.ui-modal__dialog');
+    Object.defineProperty(painel, 'offsetHeight', { configurable: true, get: () => altura });
+    painel.animate = () => (animacao = { onfinish: null, cancel: vi.fn() });
+  });
+
+  afterEach(() => {
+    modal.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('não conta como focável o que está em área inerte', () => {
+    modal.innerHTML = '<div><input id="a"></div><div inert><input id="b"></div>';
+    expect(focaveisDoConteudo(modal.shadowRoot).map((el) => el.id)).toEqual(['a']);
+  });
+
+  it('crescer: não encolhe durante o fade de saída', () => {
+    modal.ajuste = 'crescer';
+    modal.abrir();
+    medir(500);
+    modal.fechar();
+    expect(painel.style.minHeight).toContain('500px');
+  });
+
+  it('crescer: remover o atributo com o modal fechado limpa a altura guardada', () => {
+    modal.ajuste = 'crescer';
+    modal.abrir();
+    medir(500);
+    modal.fechar();
+    modal.ajuste = null;
+    modal.abrir();
+    expect(painel.style.minHeight).toBe('');
+  });
+
+  it('animado: um fim de animação atrasado não religa o observador depois de fechar', () => {
+    modal.ajuste = 'animado';
+    modal.abrir();
+    medir(300);
+    medir(500);
+    const atrasada = animacao;
+    modal.fechar();
+    atrasada.onfinish?.();
+    expect(ativos.size).toBe(0);
   });
 });

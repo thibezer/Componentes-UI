@@ -2,7 +2,7 @@
  * `ajuste="crescer"`: o painel acompanha o conteúdo para cima, mas nunca encolhe enquanto aberto.
  * Responsabilidade única: guardar a maior altura vista.
  */
-import type { EstrategiaAltura } from './modal-ajuste';
+import type { EstrategiaAltura } from './tipos';
 
 export function criarAlturaCrescente(painel: HTMLElement): EstrategiaAltura {
   let maior = 0;

@@ -1529,6 +1529,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   atualizarPreviewModelo();
 
+  // Modal com abas: sem a caixa marcada, a aba inativa sai do layout (`hidden`) e o `ajuste` atua
+  const modalAbas = document.getElementById('modal-abas') as UIModal | null;
+  const paineisModal = document.getElementById('paineis-modal');
+  const empilharAbas = document.getElementById('empilhar-abas') as HTMLInputElement | null;
+  const mostrarAba = (aba: string) => {
+    paineisModal?.setAttribute('ativo', aba);
+    Array.from(paineisModal?.children ?? []).forEach((painel) => {
+      painel.toggleAttribute('hidden', !empilharAbas?.checked && painel.getAttribute('data-painel') !== aba);
+    });
+  };
+  document.getElementById('abas-modal')?.addEventListener('ui-change', (e) => mostrarAba((e as CustomEvent).detail.valor));
+  empilharAbas?.addEventListener('change', () => mostrarAba(paineisModal?.getAttribute('ativo') || 'geral'));
+  document.getElementById('modo-ajuste')?.addEventListener('change', (e) => {
+    modalAbas?.setAttribute('ajuste', (e.target as HTMLSelectElement).value);
+  });
+
   registrarLog('Playground autônomo inicializado com Suporte Inteligente (Zero-JS, FormData e UIBus).');
 });
 

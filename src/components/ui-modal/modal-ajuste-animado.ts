@@ -2,7 +2,7 @@
  * `ajuste="animado"`: desliza a altura do painel quando o conteúdo muda.
  * Responsabilidade única: animar da altura anterior para a nova.
  */
-import type { EstrategiaAltura, PausaObservacao } from './modal-ajuste';
+import type { EstrategiaAltura, PausaObservacao } from './tipos';
 
 const DURACAO_MS = 220;
 const CURVA = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
@@ -40,7 +40,11 @@ export function criarAlturaAnimada(painel: HTMLElement, pausa: PausaObservacao):
       };
     },
     parar() {
-      animacao?.cancel();
+      if (animacao) {
+        // O aviso de fim pode já estar na fila: sem isto ele religaria o observador depois de parado
+        animacao.onfinish = null;
+        animacao.cancel();
+      }
       encerrar();
     },
   };

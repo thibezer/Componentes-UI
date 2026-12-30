@@ -160,6 +160,8 @@ Sem `ajuste`, o `<ui-modal>` continua centralizado. Com ele, o topo fica ancorad
 | `ajuste="crescer"` | nunca encolhe enquanto aberto |
 | `ajuste="topo"` + `<ui-paineis>` | já abre no tamanho da maior aba; nada se move |
 
+`animado`, `topo` e `crescer` reagem à mudança de tamanho: troque de aba tirando a inativa do layout (`hidden` ou a renderização do seu framework). Com `<ui-paineis>` o tamanho não muda, então não há o que animar.
+
 ```html
 <ui-modal titulo="Configuração do Documento" ajuste="topo">
   <nav><!-- botões das abas, da aplicação --></nav>
