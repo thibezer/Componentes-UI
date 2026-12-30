@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menu flutuante: exemplos de customização</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #0b0b0d; color: #e1e1e6; font-family: Inter, system-ui, sans-serif; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    h2 { margin: 32px 0 12px; font-size: 15px; }
+    p { margin: 0; font-size: 13px; color: #9a9aa8; }
+    .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+    .cartao { border: 1px solid #ffffff1a; border-radius: 10px; overflow: hidden; background: #141417; }
+    .cartao header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+    .cartao header button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #ffffff2a; background: transparent; color: inherit; cursor: pointer; }
+    .palco { height: 290px; padding: 16px; display: flex; align-items: flex-start; gap: 12px;
+      background: linear-gradient(#ffffff0d 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, #ffffff0d 1px, transparent 1px) 0 0 / 24px 24px, var(--palco, #101014); }
+    details { padding: 8px 12px; font-size: 12px; }
+    summary { cursor: pointer; color: #9a9aa8; }
+    pre { margin: 8px 0 0; white-space: pre-wrap; font-size: 11px; color: #b8e8d4; }
+  </style>
+</head>
+<body>
+  <h1>Menu flutuante: exemplos de customização</h1>
+  <p>Clique em <b>Abrir menu</b> (ou clique com o botão direito no grupo de formas). "Ver código" mostra o que copiar.</p>
+
+  <h2>Só com variáveis CSS (suportado pelo kit)</h2>
+  <div class="grade" id="temas"></div>
+
+  <h2>Avançado: estilo injetado no shadow DOM (o kit ainda não expõe isso)</h2>
+  <div class="grade" id="avancados"></div>
+
+  <h2>Lista flutuante (&lt;ui-lista-flutuante&gt;)</h2>
+  <div class="grade" id="listas"></div>
+
+  <script type="module">
+    import { ICONES_FERRAMENTAS as I } from './src/index';
+
+    const itens = () => [
+      { id: 'selecionar', rotulo: 'Selecionar', icone: I.selecionar, atalho: 'V' },
+      { id: 'formas', rotulo: 'Formas', icone: I.retangulo, filhos: [
+        { id: 'retangulo', rotulo: 'Retângulo', icone: I.retangulo, atalho: 'R' },
+        { id: 'circulo', rotulo: 'Círculo', icone: I.circulo, atalho: 'C' },
+        { id: 'arco', rotulo: 'Arco', icone: I.arco },
+        { tipo: 'separador', id: 's1' },
+        { id: 'linhas', rotulo: 'Linhas', icone: I.linha, filhos: [
+          { id: 'linha', rotulo: 'Linha', icone: I.linha, atalho: 'L' },
+          { id: 'polilinha', rotulo: 'Polilinha', icone: I.polilinha, atalho: 'P' }
+        ] },
+        { id: 'grade', rotulo: 'Mostrar grade', icone: I.grade, tipo: 'toggle', ativo: true },
+        { id: 'colar', rotulo: 'Colar (desabilitado)', icone: I.colar, disabled: true }
+      ] },
+      { id: 'texto', rotulo: 'Texto', icone: I.texto, atalho: 'T' },
+      { id: 'medir', rotulo: 'Medir', icone: I.medir, atalho: 'M' }
+    ];
+
+    // Um tema é só um conjunto de variáveis; o menu herda do elemento hospedeiro.
+    const tema = (fundo, texto, destaque, borda, hover, raio, raioItem, extra = {}) => ({
+      '--ui-ferr-menu-fundo': fundo,
+      '--ui-paleta-fundo': fundo,
+      '--ui-cor-texto': texto,
+      '--ui-cor-primaria': destaque,
+      '--ui-cor-borda': borda,
+      '--ui-cor-hover-menu': hover,
+      '--ui-raio-borda': raio,
+      '--ui-raio-sm': raioItem,
+      '--ui-paleta-raio-borda': raio,
+      ...extra
+    });
+
+    const temas = [
+      ['1. Padrão do kit', {}],
+      ['2. Claro', tema('#ffffff', '#1c1c22', '#0a7d52', '#d9d9e0', '#0000000d', '8px', '5px',
+        { '--ui-cor-texto-secundario': '#70707c', '--ui-sombra-lg': '0 10px 30px #00000026' }), '#e9e9ee'],
+      ['3. Neon', tema('#0a0714', '#eae2ff', '#ff3df0', '#ff3df066', '#ff3df022', '10px', '6px',
+        { '--ui-sombra-lg': '0 0 24px #ff3df055, 0 0 2px #ff3df0' }), '#07050f'],
+      ['4. Blueprint (CAD)', tema('#0b2a4a', '#d6ecff', '#5ec8ff', '#5ec8ff66', '#5ec8ff26', '0', '0',
+        { '--ui-fonte-base': "Consolas, monospace", '--ui-cor-texto-secundario': '#7fa9cc', '--ui-sombra-lg': '4px 4px 0 #00000066' }), '#071d35'],
+      ['5. Degradê', tema('#1a1033', '#ffffff', '#ffd166', '#ffffff33', '#ffffff1f', '14px', '8px',
+        { '--ui-degrade-interno': 'linear-gradient(150deg, #3a1c71, #a43e6b 60%, #d76d5a)', '--ui-cor-texto-secundario': '#ffffffb3' })],
+      ['6. Papel / sépia', tema('#f4ecd8', '#4a3b28', '#a2501f', '#c9b894', '#a2501f1f', '4px', '2px',
+        { '--ui-fonte-base': 'Georgia, serif', '--ui-cor-texto-secundario': '#8a775a', '--ui-sombra-lg': '0 6px 18px #4a3b2840' }), '#e8dcc0'],
+      ['7. Alto contraste', tema('#000000', '#ffffff', '#ffe600', '#ffffff', '#ffffff33', '2px', '0',
+        { '--ui-cor-texto-secundario': '#ffffff' }), '#000000'],
+      ['8. Pílula horizontal (dock)', tema('#1f2430', '#e6e9f0', '#7aa2ff', '#ffffff1f', '#7aa2ff26', '18px', '12px',
+        { '--ui-paleta-raio-borda': '999px', '--ui-paleta-raio-botao': '999px', '--ui-sombra-lg': '0 14px 40px #000000aa' }), '#141821', 'horizontal'],
+      ['9. Vidro fosco', tema('#ffffff1f', '#ffffff', '#8ff5cf', '#ffffff40', '#ffffff26', '14px', '8px',
+        { '--ui-ferr-desfoque': 'blur(16px) saturate(180%)', '--ui-ferr-tooltip-fundo': '#ffffff1f', '--ui-cor-texto-secundario': '#ffffffb3' }),
+        'radial-gradient(circle at 40px 70px, #ffd166 0 34px, transparent 35px), radial-gradient(circle at 100px 190px, #06d6a0 0 48px, transparent 49px), radial-gradient(circle at 210px 90px, #ef476f 0 56px, transparent 57px), #1d3f89']
+    ];
+
+    const base = tema('#18181c', '#e1e1e6', '#00E08A', '#ffffff1f', '#ffffff14', '10px', '6px');
+
+    const avancados = [
+      ['10. Itens grandes (toque)', base,
+        `.ui-ferr-menu { min-width: 240px; padding: 8px; }
+.ui-ferr-menu__item { height: 44px; font-size: 0.875rem; gap: 12px; }`],
+      ['11. Compacto', base,
+        `.ui-ferr-menu { min-width: 150px; padding: 2px; }
+.ui-ferr-menu__item { height: 22px; font-size: 0.6875rem; }
+.ui-ferr-menu__atalho { display: none; }`],
+      ['12. Animado com barra lateral', base,
+        `.ui-ferr-menu { animation: entra .18s ease-out; }
+@keyframes entra { from { opacity: 0; transform: translateX(-8px) scale(.96); } }
+.ui-ferr-menu__item:hover:not(:disabled) { box-shadow: inset 3px 0 0 var(--ui-cor-primaria); }`],
+      ['13. Grade de ícones', base,
+        `.ui-ferr-menu { display: grid; grid-template-columns: repeat(3, 76px); min-width: 0; }
+.ui-ferr-menu__item { height: 60px; flex-direction: column; justify-content: center; gap: 6px; font-size: 0.625rem; text-align: center; }
+.ui-ferr-menu__rotulo { flex: none; }
+.ui-ferr-menu__atalho, .ui-ferr-menu__caret-sub, .ui-ferr-menu__item::after { display: none; }
+.ui-ferr-menu__sep { grid-column: 1 / -1; }`]
+    ];
+
+    const texto = (vars, css) => {
+      const linhas = Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join('\n');
+      return (linhas ? `ui-paleta-ferramentas {\n${linhas}\n}` : '/* sem nada: já vem pronto */') +
+        (css ? `\n\n/* dentro do shadowRoot */\n${css}` : '');
+    };
+
+    function cartao(destino, titulo, codigo, palco) {
+      const el = document.createElement('section');
+      el.className = 'cartao';
+      el.innerHTML = '<header><span></span></header><div class="palco"></div><details><summary>Ver código</summary><pre></pre></details>';
+      el.querySelector('span').textContent = titulo;
+      el.querySelector('pre').textContent = codigo;
+      if (palco) el.querySelector('.palco').style.setProperty('--palco', palco);
+      document.getElementById(destino).appendChild(el);
+      return el;
+    }
+
+    function cartaoPaleta(destino, titulo, vars, palco, orientacao, css) {
+      const el = cartao(destino, titulo, texto(vars, css), palco);
+      const paleta = document.createElement('ui-paleta-ferramentas');
+      paleta.setAttribute('valor', 'retangulo');
+      if (orientacao) paleta.setAttribute('orientacao', orientacao);
+      for (const [k, v] of Object.entries(vars)) paleta.style.setProperty(k, v);
+      el.querySelector('.palco').appendChild(paleta);
+      paleta.ferramentas = itens();
+      if (css) {
+        const estilo = document.createElement('style');
+        estilo.textContent = css;
+        paleta.shadowRoot.appendChild(estilo);
+      }
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.textContent = 'Abrir menu';
+      botao.addEventListener('click', () => {
+        paleta.shadowRoot.querySelector('.ui-ferr-btn--grupo')
+          ?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      });
+      el.querySelector('header').appendChild(botao);
+    }
+
+    temas.forEach(([t, vars, palco, orientacao]) => cartaoPaleta('temas', t, vars, palco, orientacao));
+    avancados.forEach(([t, vars, css, palco]) => cartaoPaleta('avancados', t, vars, palco, undefined, css));
+
+    const listas = [
+      ['A. Padrão', {}],
+      ['B. Claro e arredondado', { '--ui-lista-flutuante-fundo': '#fff', '--ui-lista-flutuante-menu-fundo': '#fff', '--ui-cor-texto': '#1c1c22', '--ui-cor-primaria': '#0a7d52', '--ui-cor-borda': '#d9d9e0', '--ui-raio-borda': '16px', '--ui-raio-sm': '10px', '--ui-cor-hover-menu': '#0000000d' }, '#e9e9ee'],
+      ['C. Terminal', { '--ui-lista-flutuante-fundo': '#02140a', '--ui-lista-flutuante-menu-fundo': '#02140a', '--ui-cor-texto': '#4dff9a', '--ui-cor-primaria': '#4dff9a', '--ui-cor-borda': '#4dff9a55', '--ui-raio-borda': '0', '--ui-raio-sm': '0', '--ui-fonte-base': 'Consolas, monospace', '--ui-campo-altura': '44px', '--ui-lista-flutuante-font-size': '14px' }, '#010a05']
+    ];
+    for (const [titulo, vars, palco] of listas) {
+      const css = Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join('\n');
+      const el = cartao('listas', titulo, css ? `ui-lista-flutuante {\n${css}\n}` : '/* sem nada */', palco);
+      const lista = document.createElement('ui-lista-flutuante');
+      lista.setAttribute('aria-label', titulo);
+      lista.style.width = '220px';
+      for (const [k, v] of Object.entries(vars)) lista.style.setProperty(k, v);
+      lista.innerHTML = '<optgroup label="Desenho"><option value="linha" selected>Linha</option><option value="arco">Arco</option></optgroup><optgroup label="Anotação"><option value="texto">Texto</option><option value="cota" disabled>Cota</option></optgroup>';
+      el.querySelector('.palco').appendChild(lista);
+    }
+  </script>
+</body>
+</html>
