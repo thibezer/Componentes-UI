@@ -35,6 +35,8 @@ export interface CenaBase {
   isolados?: readonly ElementoGrafico[] | null;
   /** Quadro das margens da folha (mm): guia automática tracejada, com estilo próprio. */
   margens?: { x: number; y: number; largura: number; altura: number } | null;
+  /** Origem da grade na folha em mm (padrão `[0, 0]`). */
+  origemMm?: readonly [number, number];
 }
 
 const px = (ctx: Ctx, dpr: number): void => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -62,7 +64,7 @@ function circulo(ctx: Ctx, c: Par, r: number): void {
   poligonoPx(ctx, pts);
 }
 
-/** Grade sobre a folha; o passo dobra até ficar ≥ 8 px na tela (não vira borrão no zoom afastado). */
+/** Grade sobre a folha recortada ao retângulo visível do viewport; o passo dobra até ficar ≥ 8 px na tela. */
 function pintarGrade(ctx: Ctx, cena: CenaBase): void {
   const g = cena.grade;
   if (!g || !(g > 0)) return;
@@ -71,19 +73,37 @@ function pintarGrade(ctx: Ctx, cena: CenaBase): void {
   while (passo * vista.zoom < 8) passo *= 2;
   const [x0, y0] = vista.paraTela([0, 0]);
   const [x1, y1] = vista.paraTela([folha.largura, folha.altura]);
+  const [visMinX, visMinY] = vista.largura > 0 && vista.altura > 0 ? vista.paraFolha(0, 0) : [0, 0];
+  const [visMaxX, visMaxY] = vista.largura > 0 && vista.altura > 0 ? vista.paraFolha(vista.largura, vista.altura) : [folha.largura, folha.altura];
+  const ox = cena.origemMm?.[0] ?? 0;
+  const oy = cena.origemMm?.[1] ?? 0;
+  const minX = Math.max(0, visMinX);
+  const maxX = Math.min(folha.largura, visMaxX);
+  const minY = Math.max(0, visMinY);
+  const maxY = Math.min(folha.altura, visMaxY);
+  if (minX > maxX || minY > maxY) return;
+  const dpr = vista.dpr > 0 ? vista.dpr : 1;
+  const meioPx = 0.5 / dpr;
+
   ctx.beginPath();
-  for (let x = 0; x <= folha.largura + 1e-9; x += passo) {
-    const sx = Math.round(vista.paraTela([x, 0])[0]) + 0.5;
-    ctx.moveTo(sx, y0);
-    ctx.lineTo(sx, y1);
+  const kx0 = Math.ceil((minX - ox) / passo - 1e-9);
+  const kx1 = Math.floor((maxX - ox) / passo + 1e-9);
+  for (let k = kx0; k <= kx1; k++) {
+    const x = ox + k * passo;
+    const sx = Math.round(vista.paraTela([x, 0])[0] * dpr) / dpr + meioPx;
+    ctx.moveTo(sx, Math.max(0, y0));
+    ctx.lineTo(sx, vista.altura > 0 ? Math.min(vista.altura, y1) : y1);
   }
-  for (let y = 0; y <= folha.altura + 1e-9; y += passo) {
-    const sy = Math.round(vista.paraTela([0, y])[1]) + 0.5;
-    ctx.moveTo(x0, sy);
-    ctx.lineTo(x1, sy);
+  const ky0 = Math.ceil((minY - oy) / passo - 1e-9);
+  const ky1 = Math.floor((maxY - oy) / passo + 1e-9);
+  for (let k = ky0; k <= ky1; k++) {
+    const y = oy + k * passo;
+    const sy = Math.round(vista.paraTela([0, y])[1] * dpr) / dpr + meioPx;
+    ctx.moveTo(Math.max(0, x0), sy);
+    ctx.lineTo(vista.largura > 0 ? Math.min(vista.largura, x1) : x1, sy);
   }
   ctx.strokeStyle = cena.cores.grade;
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1 / dpr;
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   ctx.stroke();

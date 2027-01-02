@@ -140,9 +140,15 @@ export class ControleOffset {
     this.redesenhar(this.ultimoCursor ?? undefined);
   }
 
+  public notificarCalibracao(): void {
+    this.atualizarHud();
+    this.redesenhar(this.ultimoCursor ?? undefined);
+  }
+
   private opcoesCalculoEfetivas(): OpcoesCalculoOffset {
     const base = this.dep.opcoesCalculo?.() ?? {};
-    return this.modoCalculoOverride ? { ...base, modo: this.modoCalculoOverride } : base;
+    const modo = this.modoCalculoOverride ?? base.modo ?? 'elipsoide';
+    return { ...base, modo };
   }
 
   public get distanciaAtual(): number {

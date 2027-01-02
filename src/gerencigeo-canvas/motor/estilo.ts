@@ -3,6 +3,7 @@ import type { LayerStyleDef } from '../types';
 import { statusDe } from '../feature_versoes';
 import { resolverHachura, type HachuraResolvida } from './hachura';
 import { dashTipoLinha, juncaoCanvas, normalizarTipoLinha, terminacaoCanvas } from './tipos-linha';
+import { corSegura as corSeguraCore } from '../../core/texto-seguro';
 import { metrosPorPixel } from './geometria-px';
 
 /*
@@ -12,11 +13,10 @@ import { metrosPorPixel } from './geometria-px';
 
 export const COR_PADRAO = '#38bdf8';
 export const COR_SELECAO = '#38bdf8';
-const COR_SEGURA = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([0-9.,%\s\/-]+\)|[a-z]{3,20})$/i;
 
 /** Cores vão para atributos style/canvas; só passam formatos conhecidos (hex, rgb/hsl, nome). */
 export function corSegura(cor: string | undefined, padrao: string): string {
-  return typeof cor === 'string' && COR_SEGURA.test(cor.trim()) ? cor.trim() : padrao;
+  return corSeguraCore(cor, padrao);
 }
 
 const numeroFinito = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

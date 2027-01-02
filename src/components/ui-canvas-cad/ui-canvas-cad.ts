@@ -51,7 +51,10 @@ import { LinhaComando } from './cad-linha-comando';
 import { aplicarVista } from './cad-vista';
 import { UIBus } from '../../core/ui-bus';
 import { corCad } from '../../gerencigeo-canvas/cores_cad';
-import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type TextosHudCoordenadas } from './cad-hud-coordenadas';
+import { lerFusoUtm } from './cad-hud-coordenadas';
+import { ControladorHudCoordenadasDom } from './cad-hud-coordenadas-dom';
+import { GerenciadorCalibracaoCad } from './cad-calibracao';
+import { ehConvencaoAngulo, ehDatumGeodesico, ehFormatoCoordenadaHud, type CalibracaoEspacial } from '../../gerencigeo-canvas/espaco/calibracao';
 
 /**
  * Viewport georreferenciada CAD/GIS com suporte a feições, snap, camadas e medição.
@@ -87,7 +90,7 @@ import { lerFusoUtm, textosHudCoordenadas, textoZoomHud, TEXTOS_HUD_VAZIO, type 
 export class UICanvasCAD extends SafeHTMLElement {
   private linhaComando = new LinhaComando((texto) => this.digitarComando(texto));
   static get observedAttributes() {
-    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'modo-offset', 'altitude-offset', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef', 'linha-comando', 'sem-escala', 'sem-creditos', 'centro', 'zoom',
+    return ['sat-opacity', 'scale-mode', 'crosshair', 'modo-sequencial', 'chave-grupo', 'zona-projecao', 'fuso', 'datum', 'convencao-angulo', 'formato-hud', 'tolerancia-snap', 'tolerancia-hit', 'grade-utm-passo', 'modo-offset', 'altitude-offset', 'canal-configuracao', 'ferramentas', 'sem-atalho-snap', 'aceitar-origem', 'sem-camadas-padrao', 'sem-painel-camadas', 'sem-barra-rapida', 'popups', 'renderizador', 'qualidade', 'sem-rotulos', 'sem-avisos', 'sem-hud-coordenadas', 'sem-popup-sigef', 'linha-comando', 'sem-escala', 'sem-creditos', 'centro', 'zoom',
       // linha padrão (`cad-linha-padrao.ts`); literais para o manifesto e os tipos React/Vue enxergarem
       'linha-cor', 'linha-espessura', 'linha-tipo', 'linha-escala', 'linha-tracejado', 'linha-deslocamento', 'linha-opacidade', 'linha-terminacao', 'linha-juncao',
       ...ATRIBUTOS_DEGRADE];
@@ -121,6 +124,8 @@ export class UICanvasCAD extends SafeHTMLElement {
   private _modoOffset: ModoOffsetCalculo = 'elipsoide';
   private _altitudeOffset = 0;
   private _referenciasAltitudeOffset: ReadonlyArray<readonly [number, number, number]> | null = null;
+  private calibracao: GerenciadorCalibracaoCad;
+  private hudDom: ControladorHudCoordenadasDom;
 
   constructor() {
     super();
@@ -132,6 +137,15 @@ export class UICanvasCAD extends SafeHTMLElement {
 
     this.mapContainer = this.shadow.getElementById('cad-map-container') as HTMLDivElement;
     this.layersPanel = this.shadow.getElementById('qgis-layer-panel') as HTMLDivElement;
+
+    this.calibracao = new GerenciadorCalibracaoCad((cal) => this.aoMudarCalibracao(cal));
+    this.hudDom = new ControladorHudCoordenadasDom({
+      shadow: this.shadow,
+      obterMapa: () => this.controller.getMap(),
+      obterContainer: () => this.mapContainer,
+      obterCalibracao: () => this.calibracao.obter(),
+      hudOculto: () => this.hasAttribute('sem-hud-coordenadas')
+    });
 
     this.toolbarPainel = new GerenciadorToolbarPainel({
       shadow: this.shadow,
@@ -176,6 +190,9 @@ export class UICanvasCAD extends SafeHTMLElement {
       aoEdicao: (ativa) => { this.barraFerramentas.marcarEdicao(ativa); },
       atalhoValido: () => this.ponteiroSobre || this.matchesFocoInterno() || this.ehUnicoCanvas(),
       opcoesOffset: () => ({ modo: this._modoOffset, fusoUtm: this._zonaProjecao, altitudeM: this._altitudeOffset, referenciasAltitude: this._referenciasAltitudeOffset ?? undefined }),
+      toleranciaSnapPx: () => this.calibracao.obter().toleranciaSnapPx,
+      toleranciaHitPx: () => this.calibracao.obter().toleranciaHitPx,
+      altitudeM: () => this.calibracao.obter().altitudeReferenciaM,
       emitir: (evento, detalhe, cancelavel) => {
         const ev = new CustomEvent(evento, { detail: detalhe, bubbles: true, composed: true, cancelable: !!cancelavel });
         this.dispatchEvent(ev);
@@ -207,16 +224,38 @@ export class UICanvasCAD extends SafeHTMLElement {
   }
 
   connectedCallback() {
-    const parsed = lerFusoUtm(this.getAttribute('zona-projecao') || this.getAttribute('fuso'));
-    if (parsed !== null) {
-      this._zonaProjecao = parsed;
-      this.controller.zonaProjecao = parsed;
-      this.controller.context.zonaProjecao = parsed;
+    const rawFuso = this.getAttribute('zona-projecao') || this.getAttribute('fuso');
+    if (rawFuso && rawFuso.trim().toLowerCase() !== 'auto') {
+      const parsed = lerFusoUtm(rawFuso);
+      if (parsed !== null) {
+        this._zonaProjecao = parsed;
+        this.controller.zonaProjecao = parsed;
+        this.controller.context.zonaProjecao = parsed;
+        this.controller.context.fusoUtm = parsed;
+        this.calibracao.definir({ fusoUtm: parsed });
+      }
+    }
+    const datumAttr = this.getAttribute('datum');
+    if (ehDatumGeodesico(datumAttr)) this.calibracao.definir({ datum: datumAttr });
+    const convAttr = this.getAttribute('convencao-angulo');
+    if (ehConvencaoAngulo(convAttr)) this.calibracao.definir({ convencaoAngulo: convAttr });
+    const fmtHudAttr = this.getAttribute('formato-hud');
+    if (ehFormatoCoordenadaHud(fmtHudAttr)) this.calibracao.definir({ formatoHud: fmtHudAttr });
+    const tolSnap = Number(this.getAttribute('tolerancia-snap'));
+    if (this.hasAttribute('tolerancia-snap') && Number.isFinite(tolSnap)) this.calibracao.definir({ toleranciaSnapPx: tolSnap });
+    const tolHit = Number(this.getAttribute('tolerancia-hit'));
+    if (this.hasAttribute('tolerancia-hit') && Number.isFinite(tolHit)) this.calibracao.definir({ toleranciaHitPx: tolHit });
+    const passoGrade = this.getAttribute('grade-utm-passo');
+    if (passoGrade && passoGrade.trim().toLowerCase() !== 'auto' && Number.isFinite(Number(passoGrade))) {
+      this.calibracao.definir({ gradeUtmPassoM: Number(passoGrade) });
     }
     const modoAttr = this.getAttribute('modo-offset');
     if (modoAttr === 'elipsoide' || modoAttr === 'plano') this._modoOffset = modoAttr;
     const altAttr = parseFloat(this.getAttribute('altitude-offset') ?? '');
-    if (Number.isFinite(altAttr)) this._altitudeOffset = altAttr;
+    if (Number.isFinite(altAttr)) {
+      this._altitudeOffset = altAttr;
+      this.calibracao.definir({ altitudeReferenciaM: altAttr });
+    }
     this.controller.core.definirModoPopups(this.popups);
     this.aplicarPopupSigef();
     this.controladorTamanho.observe();
@@ -225,13 +264,11 @@ export class UICanvasCAD extends SafeHTMLElement {
     if (this.mapContainer) {
       this.hoverListeners.add(this.mapContainer, 'mousemove', (e: MouseEvent) => {
         this.feicoes.aoMoverMouse(e);
-        this.hudCursorFora = false;
-        this.atualizarHudCoordenadas(e);
+        this.hudDom.aoMoverMouse(e);
       });
       // cursor saiu do mapa: o HUD não fica mostrando a última posição como se fosse a atual
       this.hoverListeners.add(this.mapContainer, 'mouseleave', () => {
-        this.hudCursorFora = true;
-        this.escreverHudCoordenadas(TEXTOS_HUD_VAZIO);
+        this.hudDom.aoSairMouse();
       });
       this.hoverListeners.add(this.mapContainer, 'dblclick', (e: MouseEvent) => this.feicoes.aoDuploClique(e));
     }
@@ -250,52 +287,50 @@ export class UICanvasCAD extends SafeHTMLElement {
     this.initTimeout = window.setTimeout(() => { this.initTimeout = undefined; this.inicializarAgora(); }, 0);
   }
 
-  private hudCoordAgendado = false;
-  private hudCursorFora = true;
-
-  private escreverHudCoordenadas(textos: Readonly<TextosHudCoordenadas>): void {
-    const hudFuso = this.shadow.getElementById('cad-coord-fuso');
-    const hudUtm = this.shadow.getElementById('cad-coord-utm');
-    const hudGeo = this.shadow.getElementById('cad-coord-geo');
-    if (hudFuso) hudFuso.textContent = textos.fuso;
-    if (hudUtm) hudUtm.textContent = textos.utm;
-    if (hudGeo) hudGeo.textContent = textos.geo;
+  private aoMudarCalibracao(cal: CalibracaoEspacial): void {
+    this._zonaProjecao = cal.fusoUtm === 'auto' ? undefined : cal.fusoUtm;
+    this._altitudeOffset = cal.altitudeReferenciaM;
+    this.controller.context.fusoUtm = cal.fusoUtm;
+    this.controller.context.gradeUtmPassoM = cal.gradeUtmPassoM;
+    if (cal.fusoUtm !== 'auto') {
+      this.controller.zonaProjecao = cal.fusoUtm;
+      this.controller.context.zonaProjecao = cal.fusoUtm;
+    }
+    this.controller.layerManager.updateContext({ fusoUtm: cal.fusoUtm, gradeUtmPassoM: cal.gradeUtmPassoM, zonaProjecao: this.controller.zonaProjecao });
+    this.hudDom.atualizarAgora();
+    this.feicoes.notificarCalibracaoOffset();
+    this.feicoes.cotas.redesenhar();
+    this.dispatchEvent(new CustomEvent('cad-calibracao-alterada', { detail: { calibracao: cal }, bubbles: true, composed: true }));
   }
 
-  private atualizarHudZoom(): void {
-    const el = this.shadow.getElementById('cad-coord-zoom');
-    if (el) el.textContent = textoZoomHud(this.controller.getMap()?.getZoom());
+  /** Aplica calibração espacial parcial e propaga imediatamente para HUD, offset, cotas, grade, linha de comando e DXF. */
+  public definirCalibracaoEspacial(parcial: Partial<CalibracaoEspacial>): CalibracaoEspacial {
+    this.calibracao.definir(parcial);
+    return this.calibracao.obter();
   }
 
-  /** Zoom no HUD desde a criação do mapa e a cada `zoomend` (o `map.remove()` do destroy solta o ouvinte). */
-  private conectarHudZoom(): void {
-    const map = this.controller.getMap();
-    if (!map) return;
-    map.on('zoomend', () => this.atualizarHudZoom());
-    this.atualizarHudZoom();
+  /** Retorna a calibração espacial vigente. */
+  public obterCalibracaoEspacial(): CalibracaoEspacial {
+    return this.calibracao.obter();
   }
 
-  private atualizarHudCoordenadas(e: MouseEvent): void {
-    if (this.hasAttribute('sem-hud-coordenadas') || this.hudCoordAgendado) return;
-    this.hudCoordAgendado = true;
-    const { clientX, clientY } = e;
-    const atualizar = () => {
-      this.hudCoordAgendado = false;
-      if (this.hudCursorFora) return; // saiu antes do quadro: não reescreve a posição antiga
-      const map = this.controller.getMap();
-      if (!map || !this.mapContainer) return;
-      const rect = this.mapContainer.getBoundingClientRect();
-      const pt = L.point(clientX - rect.left, clientY - rect.top);
-      const latlng = map.containerPointToLatLng(pt);
-      if (!latlng || !Number.isFinite(latlng.lat) || !Number.isFinite(latlng.lng)) return;
+  /** Volta toda a calibração espacial aos padrões (`SIRGAS2000`, fuso `'auto'`, altitude `0`, etc.). */
+  public resetarCalibracaoEspacial(): CalibracaoEspacial {
+    this.calibracao.resetar();
+    return this.calibracao.obter();
+  }
 
-      // sem fuso declarado, o do próprio cursor (o padrão 22 só vale para quem lê `zonaProjecao`)
-      const textos = textosHudCoordenadas(latlng.lat, latlng.lng, this._zonaProjecao);
-      if (!textos) return;
-      this.escreverHudCoordenadas(textos);
-    };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(atualizar);
-    else setTimeout(atualizar, 16);
+  /** Fuso UTM efetivo: inteiro `1..60` quando fixado, ou `'auto'` para o fuso natural de cada ponto. */
+  public get fusoUtmEfetivo(): number | 'auto' { return this.calibracao.obter().fusoUtm; }
+  public set fusoUtmEfetivo(val: number | 'auto') {
+    this.calibracao.definir({ fusoUtm: val });
+    if (val === 'auto') {
+      if (this.hasAttribute('zona-projecao')) this.removeAttribute('zona-projecao');
+      if (this.hasAttribute('fuso')) this.removeAttribute('fuso');
+    } else if (lerFusoUtm(val) !== null) {
+      const strVal = String(lerFusoUtm(val)!);
+      if (this.getAttribute('zona-projecao') !== strVal) this.setAttribute('zona-projecao', strVal);
+    }
   }
 
   private montarBarra(valor: string | null): void {
@@ -343,6 +378,7 @@ export class UICanvasCAD extends SafeHTMLElement {
     this.feicoes.desconectarTeclado();
     this.feicoes.destruir();
     this.hoverListeners.cleanup();
+    this.hudDom.destruir();
     this.desligarAnuncios?.();
     this.desligarAnuncios = null;
     this.desligarTema?.();
@@ -435,7 +471,10 @@ export class UICanvasCAD extends SafeHTMLElement {
       return;
     }
     if (name === 'aceitar-origem') {
-      if (this.feicoes) this.feicoes.aceitarOrigem = newVal !== null && newVal !== 'false';
+      const ativo = newVal !== null && newVal !== 'false';
+      if (this.feicoes) this.feicoes.aceitarOrigem = ativo;
+      this.controller.context.aceitarOrigem = ativo;
+      this.controller.layerManager.updateContext({ aceitarOrigem: ativo });
       return;
     }
     if (name === 'ferramentas') {
@@ -452,7 +491,8 @@ export class UICanvasCAD extends SafeHTMLElement {
         broadcastConfig: this.broadcastConfig,
         setLayerOpacity: (id, op) => this.setLayerOpacity(id, op),
         setLayerScaleMode: (id, mode) => this.setLayerScaleMode(id, mode),
-        atualizarZonaProjecao: (z) => { this._zonaProjecao = z; }
+        atualizarZonaProjecao: (z) => { this._zonaProjecao = z; },
+        atualizarCalibracao: (p) => { this.calibracao.definir(p); }
       },
       name,
       oldVal,
@@ -501,7 +541,7 @@ export class UICanvasCAD extends SafeHTMLElement {
     });
     this.aplicarQualidadeAoMapa();
     this.corSelecaoAtual = corCad(this.controller.getMap(), 'selecao');
-    this.conectarHudZoom();
+    this.hudDom.conectarZoom();
     this.sincronizarLinhaComando();
     this.feicoes.cotas.redesenhar();
   }
@@ -678,6 +718,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       if (this.hasAttribute('fuso') && this.getAttribute('fuso') !== strVal) this.setAttribute('fuso', strVal);
       this.controller.zonaProjecao = parsed;
       this.controller.context.zonaProjecao = parsed;
+      this.calibracao.definir({ fusoUtm: parsed });
     }
   }
 
@@ -691,6 +732,7 @@ export class UICanvasCAD extends SafeHTMLElement {
     if (val !== 'elipsoide' && val !== 'plano') return;
     this._modoOffset = val;
     if (this.getAttribute('modo-offset') !== val) this.setAttribute('modo-offset', val);
+    this.feicoes.notificarCalibracaoOffset();
   }
 
   /** Altitude elipsoidal média de referência (m) usada no offset `'elipsoide'` (padrão `0`). */
@@ -704,6 +746,7 @@ export class UICanvasCAD extends SafeHTMLElement {
     } else if (this.getAttribute('altitude-offset') !== str) {
       this.setAttribute('altitude-offset', str);
     }
+    this.calibracao.definir({ altitudeReferenciaM: alt });
   }
 
   /**
@@ -714,6 +757,7 @@ export class UICanvasCAD extends SafeHTMLElement {
   public get referenciasAltitudeOffset(): ReadonlyArray<readonly [number, number, number]> | null { return this._referenciasAltitudeOffset; }
   public set referenciasAltitudeOffset(val: ReadonlyArray<readonly [number, number, number]> | null) {
     this._referenciasAltitudeOffset = Array.isArray(val) && val.length > 0 ? val : null;
+    this.feicoes.notificarCalibracaoOffset();
   }
 
   public get canalConfiguracao(): string | null { return this.getAttribute('canal-configuracao'); }
@@ -781,7 +825,11 @@ export class UICanvasCAD extends SafeHTMLElement {
       adicionar: (camadaId, lote, opcoes) => this.feicoes.aplicarLote(camadaId, lote, opcoes),
       ocultar: (camadaId) => this.controller?.layerManager.setLayerVisibility(camadaId, false),
       todas: () => this.feicoes.todasAsFeicoes(),
-      selecionadas: () => this.feicoes.obterFeicoesSelecionadas()
+      selecionadas: () => this.feicoes.obterFeicoesSelecionadas(),
+      sistemaPadrao: () => {
+        const cal = this.calibracao.obter();
+        return { fusoUtm: cal.fusoUtm, datum: cal.datum };
+      }
     };
   }
   /**
@@ -893,7 +941,17 @@ export class UICanvasCAD extends SafeHTMLElement {
       travaAtual: () => this.feicoes.travaAngular,
       definirTrava: (passo) => { this.feicoes.definirTravaAngular(passo); },
       definirMedidas: (ferramenta, valores) => this.feicoes.definirMedidas(ferramenta, valores),
-      ferramentaAtiva: () => this.ferramentaAtiva
+      ferramentaAtiva: () => this.ferramentaAtiva,
+      opcoes: () => {
+        const cal = this.calibracao.obter();
+        const c = this.controller.getMap()?.getCenter();
+        return {
+          convencaoAngulo: cal.convencaoAngulo,
+          fusoUtm: cal.fusoUtm,
+          datum: cal.datum,
+          centroMapa: c ? [c.lat, c.lng] : null
+        };
+      }
     });
     this.dispatchEvent(new CustomEvent('cad-comando', { detail: { texto, resultado }, bubbles: true, composed: true }));
     return resultado;
@@ -928,6 +986,7 @@ export class UICanvasCAD extends SafeHTMLElement {
       modoCalculo?: ModoOffsetCalculo;
       fusoUtm?: number;
       altitudeM?: number;
+      referenciasAltitude?: ReadonlyArray<readonly [number, number, number]>;
     }
   ): Feicao | null {
     return this.feicoes.offsetFeicao(camadaId, id, metros, lado, opcoes);

@@ -1,4 +1,7 @@
 import type { CaixaGeo } from './feature_indice';
+import { projetarMercator, type PontoMundo } from './espaco/mercator';
+
+export { projetarMercator, type PontoMundo };
 
 /*
  * LOD por tamanho em pixels (puro: sem DOM e sem Leaflet; importável em Node/SSR e rodável em Worker).
@@ -15,25 +18,6 @@ import type { CaixaGeo } from './feature_indice';
 export const LIMITE_MARCA_PX = 3;
 /** Opacidade da marca (preenchimentos de 0,2 sumiriam em 1–2 px). */
 export const OPACIDADE_MARCA = 0.75;
-
-const LATITUDE_MAX = 85.0511287798;
-const TAMANHO_TILE = 256;
-
-export interface PontoMundo {
-  x: number;
-  y: number;
-}
-
-/** Web Mercator (EPSG:3857, tiles de 256 px) em pixels do mundo no zoom. Não lança: entradas inválidas dão NaN. */
-export function projetarMercator(lat: number, lon: number, zoom: number): PontoMundo {
-  const escala = TAMANHO_TILE * 2 ** zoom;
-  const la = Math.max(-LATITUDE_MAX, Math.min(LATITUDE_MAX, lat));
-  const sen = Math.sin((la * Math.PI) / 180);
-  return {
-    x: ((lon + 180) / 360) * escala,
-    y: (0.5 - Math.log((1 + sen) / (1 - sen)) / (4 * Math.PI)) * escala
-  };
-}
 
 const caixaValida = (c: CaixaGeo): boolean =>
   Number.isFinite(c.minLat) && Number.isFinite(c.maxLat) && Number.isFinite(c.minLon) && Number.isFinite(c.maxLon) &&

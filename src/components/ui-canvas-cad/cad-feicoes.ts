@@ -100,6 +100,12 @@ interface Contexto {
   atalhoValido?: () => boolean;
   /** Opções padrão de cálculo de offset (`'elipsoide'` | `'plano'`, fuso UTM, altitude), vindas do consumidor. */
   opcoesOffset?: () => OpcoesCalculoOffset;
+  /** Tolerância de snap em pixels (calibrável no host). */
+  toleranciaSnapPx?: () => number;
+  /** Tolerância de hit-test em pixels (calibrável no host). */
+  toleranciaHitPx?: () => number;
+  /** Altitude elipsoidal de referência (m) aplicada às medições das cotas. */
+  altitudeM?: () => number;
 }
 
 
@@ -145,7 +151,9 @@ export class GerenciadorFeicoes {
     this.consulta = new ConsultaEspacialFeicoes({
       obterMapa: () => this.contexto.obterMapa(),
       obterLayerManager: () => this.contexto.obterLayerManager(),
-      desenhada: (f) => this.desenhada(f)
+      desenhada: (f) => this.desenhada(f),
+      toleranciaSnapPx: this.contexto.toleranciaSnapPx,
+      toleranciaHitPx: this.contexto.toleranciaHitPx
     });
     this.ponteiro = new PonteiroFeicoes({
       emitir: (evento, detalhe, cancelavel) => this.contexto.emitir(evento, detalhe, cancelavel),
@@ -307,6 +315,7 @@ export class GerenciadorFeicoes {
       feicoes: () => this.repositorio.todas(),
       buscarFeicao: (c, i) => this.buscar(c, i),
       atalhosValem: () => this.atalhosValem(),
+      altitudeM: this.contexto.altitudeM,
       aoFerramenta: (f) => {
         this.contexto.emitir('cad-ferramenta', { ferramenta: f });
         this.contexto.aoFerramenta?.(f);
@@ -777,6 +786,11 @@ export class GerenciadorFeicoes {
   }
 
   // ---- ferramentas de desenho ----
+
+  /** Notifica o controle de offset ativo que a calibração do host mudou (redesenha HUD e prévia na hora). */
+  public notificarCalibracaoOffset(): void {
+    this.ferramentas.controleOffset?.notificarCalibracao();
+  }
 
   /** @internal Controle do offset (usado pelos testes). */
   public get desenhoOffset(): ControleOffset | null {

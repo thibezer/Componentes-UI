@@ -83,13 +83,13 @@ export class CanvasSelecaoBox {
   }
 
   public iniciarSelecao(e: MouseEvent): void {
-    const rect = this.mapContainer.getBoundingClientRect();
-    const localX = e.clientX - rect.left;
-    const localY = e.clientY - rect.top;
+    const pt = this.map.mouseEventToContainerPoint(e);
+    const localX = pt.x;
+    const localY = pt.y;
 
     this.isSelecting = true;
     this.selectStartPos = { x: localX, y: localY };
-    this.selectStartPoint = this.map.mouseEventToContainerPoint(e);
+    this.selectStartPoint = pt;
 
     this.avisarCaixa({ ativa: true, x: localX, y: localY, largura: 0, altura: 0, modo: 'window', operacao: this.operacaoDe(e) });
     if (this.selectionDiv && this.desenhaCaixa) {
@@ -106,9 +106,9 @@ export class CanvasSelecaoBox {
   public atualizarSelecao(e: MouseEvent): void {
     if (!this.isSelecting || !this.selectionDiv) return;
 
-    const rect = this.mapContainer.getBoundingClientRect();
-    const currentX = e.clientX - rect.left;
-    const currentY = e.clientY - rect.top;
+    const pt = this.map.mouseEventToContainerPoint(e);
+    const currentX = pt.x;
+    const currentY = pt.y;
 
     const width = Math.abs(currentX - this.selectStartPos.x);
     const height = Math.abs(currentY - this.selectStartPos.y);
@@ -159,11 +159,9 @@ export class CanvasSelecaoBox {
       this.ctx.layerManager?.ensurePanes();
     } catch {}
 
-    const rectBounds = this.mapContainer.getBoundingClientRect();
-    const currentX = e.clientX - rectBounds.left;
-    const currentY = e.clientY - rectBounds.top;
-
     const endPoint = this.map.mouseEventToContainerPoint(e);
+    const currentX = endPoint.x;
+    const currentY = endPoint.y;
     const width = Math.abs(currentX - this.selectStartPos.x);
     const height = Math.abs(currentY - this.selectStartPos.y);
 

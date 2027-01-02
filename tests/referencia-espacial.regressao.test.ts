@@ -51,7 +51,7 @@ describe('HUD UTM: fuso', () => {
     const ctx = {
       host, controller, mapContainer: null, broadcastConfig: { conectar: () => undefined } as any,
       setLayerOpacity: () => undefined, setLayerScaleMode: () => undefined,
-      atualizarZonaProjecao: (z: number) => { chamadas.push(z); }
+      atualizarZonaProjecao: (z: number | undefined) => { chamadas.push(z); }
     };
     sincronizarAtributoCAD(ctx, 'zona-projecao', null as any, '99');
     sincronizarAtributoCAD(ctx, 'fuso', null as any, '61');

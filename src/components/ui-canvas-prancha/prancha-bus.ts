@@ -21,7 +21,7 @@ export const COMANDOS_PRANCHA = [
   // Fase 5
   'pathfinder', 'unirFormas', 'subtrairFrente', 'intersectarFormas', 'excluirSobreposicao',
   // Fase 6
-  'aplicarPropriedade', 'alterarElementos'
+  'aplicarPropriedade', 'alterarElementos', 'definirCalibracao'
 ] as const;
 
 export type ComandoPublicoPrancha = (typeof COMANDOS_PRANCHA)[number];

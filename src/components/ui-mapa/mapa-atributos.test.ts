@@ -15,7 +15,7 @@ describe('lerVista', () => {
   it('rejeita fora do domínio (lat > 90, lng > 180, zoom < 0 ou > 22) e Infinity', () => {
     expect(lerVista('91', '181', '23')).toEqual(VISTA_PADRAO);
     expect(lerVista('-91', '-181', '-1')).toEqual(VISTA_PADRAO);
-    expect(lerVista('Infinity', 'NaN', '1e9')).toEqual({ ...VISTA_PADRAO, zoom: 1 });
+    expect(lerVista('Infinity', 'NaN', '1e9')).toEqual(VISTA_PADRAO);
   });
 });
 

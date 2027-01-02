@@ -15,6 +15,8 @@ export const ZOOM_MAXIMO = PX_POR_MM_100 * 64;
 const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
 export class VistaPrancha {
+  /** px CSS por mm a 100% (padrão 96 dpi; calibrável via `dpiTela`). */
+  public pxPorMm100 = PX_POR_MM_100;
   public zoom = PX_POR_MM_100;
   public pan: Par = [0, 0];
   public largura = 0;
@@ -22,7 +24,7 @@ export class VistaPrancha {
   public dpr = 1;
 
   public get zoomPercentual(): number {
-    return (this.zoom / PX_POR_MM_100) * 100;
+    return (this.zoom / this.pxPorMm100) * 100;
   }
 
   /** Folha (mm) → px CSS da área de desenho. */
@@ -36,10 +38,12 @@ export class VistaPrancha {
   }
 
   public paraFolha(x: number, y: number): Par {
+    if (!fin(x) || !fin(y) || !fin(this.zoom) || !(this.zoom > 0)) return [NaN, NaN];
     return [(x - this.pan[0]) / this.zoom, (y - this.pan[1]) / this.zoom];
   }
 
   public paraTela(p: Par): Par {
+    if (!Array.isArray(p) || !fin(p[0]) || !fin(p[1]) || !fin(this.zoom) || !(this.zoom > 0)) return [NaN, NaN];
     return [p[0] * this.zoom + this.pan[0], p[1] * this.zoom + this.pan[1]];
   }
 

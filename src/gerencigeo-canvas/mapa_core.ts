@@ -140,9 +140,8 @@ export class MapaCore {
   }
 
   private applyMapStyles() {
-    const container = this.containerElement || document.getElementById('mapa-triagem');
-    if (container) {
-      container.style.cursor = this.config.crosshair ? 'crosshair' : '';
+    if (this.containerElement) {
+      this.containerElement.style.cursor = this.config.crosshair ? 'crosshair' : '';
     }
   }
 

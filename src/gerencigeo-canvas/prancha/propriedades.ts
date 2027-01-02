@@ -33,10 +33,16 @@ export const ehPropriedadeDeGeometria = (id: string): boolean => id.startsWith('
 const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const arred = (v: number): number => Math.round(v * 1e6) / 1e6;
 
-/** Rotação do elemento em graus (−180 a 180], pela matriz. */
+/** Rotação do elemento em graus (−180 a 180], pela matriz. Espelhamentos não são confundidos com rotação de 180°. */
 export function rotacaoEmGraus(el: ElementoGrafico): number {
   const m = el.transformacao;
-  return m && fin(m.a) && fin(m.b) ? arred((Math.atan2(m.b, m.a) * 180) / Math.PI) : 0;
+  if (!m || !fin(m.a) || !fin(m.b)) return 0;
+  const det = fin(m.c) && fin(m.d) ? m.a * m.d - m.b * m.c : 1;
+  // Se houver reflexão (det < 0), inverte o sinal da coluna X para recuperar a rotação sem salto de 180°
+  const a = det < 0 && m.a < 0 ? -m.a : m.a;
+  const b = det < 0 && m.a < 0 ? -m.b : m.b;
+  const g = arred((Math.atan2(b, a) * 180) / Math.PI);
+  return Object.is(g, -0) ? 0 : g;
 }
 
 /** Valor de exibição do campo (`undefined` se não se aplica ao elemento). Nunca lança. */

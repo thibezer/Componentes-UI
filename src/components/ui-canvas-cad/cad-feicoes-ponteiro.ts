@@ -22,6 +22,7 @@ export interface PortasPonteiro {
 export class PonteiroFeicoes {
   private hoverId: string | null = null;
   private hoverAgendado = false;
+  private ultimoCliente: { x: number; y: number } | null = null;
   private rafId: number | null = null;
   private timerId: ReturnType<typeof setTimeout> | null = null;
 
@@ -50,16 +51,19 @@ export class PonteiroFeicoes {
       }
       return;
     }
+    // Sempre atualiza a última posição do ponteiro (evita stale rAF quando o mouse para rápido)
+    this.ultimoCliente = { x: e.clientX, y: e.clientY };
     if (this.hoverAgendado) return;
     this.hoverAgendado = true;
-    const { clientX, clientY } = e;
     // um quadro; se a aba/painel não desenha (rAF parado), um timer garante que o hover não trave
     let feito = false;
     const executar = (): void => {
       if (feito || !this.hoverAgendado) return;
       feito = true;
+      const pos = this.ultimoCliente;
       this.cancelarHoverAgendado();
-      const r = this.p.feicaoSob(clientX, clientY);
+      if (!pos) return;
+      const r = this.p.feicaoSob(pos.x, pos.y);
       const id = r?.feicao ? `${r.feicao.camadaId}\u0000${r.feicao.id}` : null;
       if (id === this.hoverId) return;
       this.hoverId = id;

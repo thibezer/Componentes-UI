@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import type { CanvasLayerDef } from './types';
+import { tileDoPonto } from './espaco/mercator';
 import { SUBDOMINIOS_TILES_PADRAO, URL_TILES_PADRAO } from './renderers/tile_renderer';
 
 /** Pré-carrega os tiles da camada base informada; sem camada, ou com ela oculta, não faz requisição nenhuma. */
@@ -21,10 +22,12 @@ export function preCarregarTilesRegiao(map: L.Map | null, bounds: L.LatLngBounds
     const nw = expandedBounds.getNorthWest();
     const se = expandedBounds.getSouthEast();
 
-    const tileMinX = lonToTileX(nw.lng, z);
-    const tileMaxX = lonToTileX(se.lng, z);
-    const tileMinY = latToTileY(nw.lat, z);
-    const tileMaxY = latToTileY(se.lat, z);
+    const nwTile = tileDoPonto(nw.lat, nw.lng, z);
+    const seTile = tileDoPonto(se.lat, se.lng, z);
+    const tileMinX = nwTile.x;
+    const tileMaxX = seTile.x;
+    const tileMinY = nwTile.y;
+    const tileMaxY = seTile.y;
 
     for (let x = tileMinX; x <= tileMaxX && tileCount < MAX_TILES; x++) {
       for (let y = tileMinY; y <= tileMaxY && tileCount < MAX_TILES; y++) {
@@ -42,16 +45,4 @@ export function preCarregarTilesRegiao(map: L.Map | null, bounds: L.LatLngBounds
       }
     }
   }
-}
-
-function lonToTileX(lon: number, zoom: number): number {
-  return Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
-}
-
-function latToTileY(lat: number, zoom: number): number {
-  const latRad = (lat * Math.PI) / 180;
-  return Math.floor(
-    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) *
-      Math.pow(2, zoom)
-  );
 }

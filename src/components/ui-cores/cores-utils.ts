@@ -51,8 +51,4 @@ export function coresUnicas(cores: unknown): string[] {
   return [...vistas];
 }
 
-export function escaparHtml(texto: unknown): string {
-  return String(texto ?? '').replace(/[&<>"']/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>
-  )[c]);
-}
+export { escaparHtml } from '../../core/texto-seguro';

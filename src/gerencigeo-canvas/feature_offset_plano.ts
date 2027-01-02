@@ -97,7 +97,7 @@ export function offsetParaleloPlanoXY(bruto: readonly XY[], dist: number, lado: 
     if (Math.abs(den) < 1e-12 || Math.asin(Math.min(1, Math.abs(den) / (l1 * l2))) * (180 / Math.PI) < 1) return media();
     const t = ((s2[0][0] - s1[0][0]) * dy2 - (s2[0][1] - s1[0][1]) * dx2) / den;
     const p: XY = [s1[0][0] + t * dx1, s1[0][1] + t * dy1];
-    return dXY(p, orig) > Math.max(2.5 * Math.abs(dist), 1) ? media() : p;
+    return dXY(p, orig) > 2.5 * Math.abs(dist) ? media() : p;
   };
 
   const saida: XY[] = [];

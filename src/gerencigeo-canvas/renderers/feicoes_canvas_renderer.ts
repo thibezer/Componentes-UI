@@ -1030,7 +1030,7 @@ export class FeicoesCanvasRenderer implements IRenderizadorFeicoes {
         };
         const achadas: ReturnType<FonteHit['consultar']> = [];
         for (let n = 0; n < LIMITE_EMPILHADAS && restantes.length > 0; n++) {
-          const f = feicaoNoPonto({ x: cp.x, y: cp.y }, restantes, projetar);
+          const f = feicaoNoPonto({ x: cp.x, y: cp.y }, restantes, projetar, TOLERANCIA_CLIQUE_PX);
           if (!f) break;
           restantes.splice(restantes.indexOf(f), 1);
           const c = motor.caixaDe(layerDef.id, f.id);

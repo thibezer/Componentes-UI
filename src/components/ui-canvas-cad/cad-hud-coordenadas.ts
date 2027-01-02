@@ -2,25 +2,27 @@
  * HUD de coordenadas do <ui-canvas-cad> (puro, sem DOM): fuso UTM válido e textos exibidos para a posição do cursor.
  * Sem fuso declarado (`zona-projecao`/`fuso`), cada ponto é convertido no seu fuso natural.
  */
-import { latLonParaUtm, formatUTM } from '../../gerencigeo-canvas/utils';
+import { latLonParaUtmExato, formatUTM } from '../../gerencigeo-canvas/utils';
+import { ddParaDms } from '../../gerencigeo-canvas/dms';
+import { ELIPSOIDE_SAD69, ELIPSOIDE_GRS80, converterDatum, type DatumGeodesico } from '../../gerencigeo-canvas/espaco/datum';
+import { FUSO_UTM_MIN, FUSO_UTM_MAX, lerFusoUtm } from '../../gerencigeo-canvas/espaco/coordenadas';
+import type { FormatoCoordenadaHud } from '../../gerencigeo-canvas/espaco/calibracao';
 
-export const FUSO_UTM_MIN = 1;
-export const FUSO_UTM_MAX = 60;
-
-/** Fuso UTM de um atributo ou propriedade: inteiro de 1 a 60 (`"22"`, `"22S"`, `22.7` → 22); senão `null`. */
-export function lerFusoUtm(valor: unknown): number | null {
-  let n: number;
-  if (typeof valor === 'number') n = Number.isFinite(valor) ? Math.trunc(valor) : NaN;
-  else if (typeof valor === 'string') n = parseInt(valor.trim(), 10);
-  else return null;
-  return Number.isInteger(n) && n >= FUSO_UTM_MIN && n <= FUSO_UTM_MAX ? n : null;
-}
+export { FUSO_UTM_MIN, FUSO_UTM_MAX, lerFusoUtm };
 
 export interface TextosHudCoordenadas {
   /** `"24S"`, ou `"—"` fora da faixa UTM. */
   fuso: string;
   utm: string;
   geo: string;
+}
+
+export interface OpcoesHudCoordenadas {
+  datum?: DatumGeodesico;
+  formato?: FormatoCoordenadaHud;
+  casasUtm?: number;
+  casasGeo?: number;
+  altitudeM?: number;
 }
 
 /** Textos do HUD com o cursor fora do mapa. */
@@ -38,12 +40,33 @@ export function textoZoomHud(zoom: unknown): string {
 }
 
 /** Textos do HUD; `null` se a posição não for finita. `fusoDeclarado` inválido ou ausente = fuso natural do ponto. */
-export function textosHudCoordenadas(lat: number, lon: number, fusoDeclarado?: number | null): TextosHudCoordenadas | null {
+export function textosHudCoordenadas(
+  lat: number,
+  lon: number,
+  fusoDeclarado?: number | null,
+  opcoes?: OpcoesHudCoordenadas
+): TextosHudCoordenadas | null {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  const utm = latLonParaUtm(lat, lon, lerFusoUtm(fusoDeclarado) ?? undefined);
+  const datum = opcoes?.datum ?? 'SIRGAS2000';
+  const formato = opcoes?.formato ?? 'utm-geo';
+  const casasUtm = opcoes?.casasUtm ?? 2;
+  const casasGeo = opcoes?.casasGeo ?? 6;
+
+  const [la, lo] = datum === 'SIRGAS2000' || datum === 'WGS84'
+    ? [lat, lon]
+    : converterDatum(lat, lon, 'SIRGAS2000', datum, opcoes?.altitudeM ?? 0);
+
+  const elipsoide = datum === 'SAD69' || datum === 'SAD69-classico' ? ELIPSOIDE_SAD69 : ELIPSOIDE_GRS80;
+  const utm = latLonParaUtmExato(la, lo, lerFusoUtm(fusoDeclarado) ?? undefined, elipsoide);
+  const textoUtm = `E: ${formatUTM(utm?.este, casasUtm)} m | N: ${formatUTM(utm?.norte, casasUtm)} m`.replace(/— m/g, '—');
+  const usarDms = formato === 'utm-dms' || formato === 'geo-dms';
+  const textoGeo = usarDms
+    ? `Lat: ${ddParaDms(la, 'lat', 2)} Lon: ${ddParaDms(lo, 'lon', 2)}`
+    : `Lat: ${la.toFixed(casasGeo)}° Lon: ${lo.toFixed(casasGeo)}°`;
+
   return {
     fuso: utm ? `${utm.fuso}${utm.hemisferio}` : '—',
-    utm: `E: ${formatUTM(utm?.este, 2)} m | N: ${formatUTM(utm?.norte, 2)} m`.replace(/— m/g, '—'),
-    geo: `Lat: ${lat.toFixed(6)}° Lon: ${lon.toFixed(6)}°`
+    utm: formato === 'geo-dd' || formato === 'geo-dms' ? '' : textoUtm,
+    geo: formato === 'utm' ? '' : textoGeo
   };
 }

@@ -48,11 +48,10 @@ export function ladoEDistancia(
   if (op.espaco?.tipo === 'plano' || op.modo === 'plano') {
     return ladoEDistanciaPlano(g, cursor, { fusoUtm: op.fusoUtm, espaco: op.espaco });
   }
-  if (op.modo === 'elipsoide') {
-    return ladoEDistanciaElipsoide(g, cursor, { altitudeM: op.altitudeM, referenciasAltitude: op.referenciasAltitude });
+  if (op.espaco && op.modo !== 'elipsoide') {
+    return ladoEDistanciaComPlanoLocal(g, cursor, (pts) => op.espaco!.planoLocal(pts[0]), (a, b) => op.espaco!.distancia(a, b));
   }
-  const esp = op.espaco ?? ESPACO_GEOGRAFICO;
-  return ladoEDistanciaComPlanoLocal(g, cursor, (pts) => esp.planoLocal(pts[0]), (a, b) => esp.distancia(a, b));
+  return ladoEDistanciaElipsoide(g, cursor, { altitudeM: op.altitudeM, referenciasAltitude: op.referenciasAltitude });
 }
 
 /**

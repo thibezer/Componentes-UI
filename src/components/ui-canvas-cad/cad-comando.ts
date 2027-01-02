@@ -1,5 +1,5 @@
 /*
- * Executa um comando digitado no canvas: liga ferramentas, marca pontos por coordenada e alterna a trava.
+ * Executa um comando digitado no canvas: liga ferramentas, marca pontos por coordenada (lon;lat, ll lat;lon, utm E;N, DMS) e alterna a trava.
  * Responsabilidade única: ligar o leitor (`feature_comando.ts`) às operações do canvas; a tela é `cad-linha-comando.ts`.
  */
 
@@ -8,12 +8,24 @@ import { PASSO_ORTO, PASSO_POLAR, rotuloTrava, type PassoTrava } from '../../ger
 import type { ControleDesenho } from '../../gerencigeo-canvas/feature_desenho_controle';
 import type { FerramentaComMedidas } from './cad-gesto-medidas';
 import { ESPACO_GEOGRAFICO } from '../../gerencigeo-canvas/espaco';
+import { ELIPSOIDE_GRS80, ELIPSOIDE_SAD69, converterDatum, type DatumGeodesico } from '../../gerencigeo-canvas/espaco/datum';
+import { fusoUtmNatural, utmParaLatLon } from '../../gerencigeo-canvas/espaco/utm';
+import { parseCoordenada } from '../../gerencigeo-canvas/espaco/coordenadas';
+import { anguloParaMatematico, type ConvencaoAngulo } from '../../gerencigeo-canvas/espaco/calibracao';
 import type { LatLonPar } from '../../gerencigeo-canvas/feature_types';
 
 export interface ResultadoComando {
   ok: boolean;
   /** Texto curto para mostrar ao usuário (vazio quando a própria tela já mostra o efeito). */
   mensagem: string;
+}
+
+export interface OpcoesExecucaoComando {
+  convencaoAngulo?: ConvencaoAngulo;
+  fusoUtm?: number | 'auto';
+  datum?: DatumGeodesico;
+  hemisferioPadrao?: 'N' | 'S';
+  centroMapa?: LatLonPar | null;
 }
 
 export interface PortasComando {
@@ -25,6 +37,8 @@ export interface PortasComando {
   definirMedidas: (ferramenta: FerramentaComMedidas, valores: readonly number[]) => boolean;
   /** Ferramenta ligada agora (para um número solto virar raio ou distância do chanfro). */
   ferramentaAtiva?: () => string | null;
+  /** Opções espaciais calibradas no canvas (convenção angular, fuso UTM, datum, centro do mapa). */
+  opcoes?: () => OpcoesExecucaoComando;
 }
 
 const feito = (mensagem = ''): ResultadoComando => ({ ok: true, mensagem });
@@ -69,14 +83,36 @@ export function executarComando(texto: unknown, p: PortasComando): ResultadoComa
     return d.confirmarValores() ? feito() : recusa('Ponto recusado');
   }
 
+  const op = p.opcoes?.() ?? {};
+  const datum = op.datum ?? 'SIRGAS2000';
+  const paraSirgas = (lat: number, lon: number): LatLonPar =>
+    datum === 'SIRGAS2000' || datum === 'WGS84' ? [lat, lon] : converterDatum(lat, lon, datum, 'SIRGAS2000');
+
   let ponto: LatLonPar;
   if (c.tipo === 'absoluto') {
-    if (Math.abs(c.x) > 180 || Math.abs(c.y) > 90) return recusa('Coordenada é longitude;latitude em graus (use @ para metros)');
-    ponto = [c.y, c.x];
+    if (Math.abs(c.x) > 180 || Math.abs(c.y) > 90) return recusa('Coordenada é longitude;latitude em graus (use @ para metros ou "utm E;N")');
+    ponto = paraSirgas(c.y, c.x);
+  } else if (c.tipo === 'latlon') {
+    ponto = paraSirgas(c.lat, c.lon);
+  } else if (c.tipo === 'dms') {
+    const parsed = parseCoordenada(c.textoA, c.textoB, { aceitarOrigem: true })
+      ?? parseCoordenada(c.textoB, c.textoA, { aceitarOrigem: true });
+    if (!parsed) return recusa('Coordenada DMS inválida');
+    ponto = paraSirgas(parsed.lat, parsed.lon);
+  } else if (c.tipo === 'utm') {
+    const centro = op.centroMapa ?? d.estadoEntrada()?.ancora ?? null;
+    const fuso = c.fuso ?? (op.fusoUtm && op.fusoUtm !== 'auto' ? op.fusoUtm : centro ? fusoUtmNatural(centro[1]) : NaN);
+    if (!Number.isInteger(fuso) || fuso < 1 || fuso > 60) return recusa('Informe o fuso UTM (ex.: utm 500000;7400000 22S)');
+    const hem = c.hemisferio ?? op.hemisferioPadrao ?? (centro && centro[0] >= 0 ? 'N' : 'S');
+    const elipsoide = datum === 'SAD69' || datum === 'SAD69-classico' ? ELIPSOIDE_SAD69 : ELIPSOIDE_GRS80;
+    const ll = utmParaLatLon(c.este, c.norte, fuso, hem, elipsoide);
+    if (!ll) return recusa('Coordenada UTM inválida');
+    ponto = paraSirgas(ll[0], ll[1]);
   } else {
     const ancora = d.estadoEntrada()?.ancora;
     if (!ancora) return recusa('Marque o primeiro ponto antes de usar medidas');
-    const rad = c.tipo === 'polar' ? (c.angulo * Math.PI) / 180 : 0;
+    const angMat = c.tipo === 'polar' ? anguloParaMatematico(c.angulo, op.convencaoAngulo ?? 'matematico') : 0;
+    const rad = (angMat * Math.PI) / 180;
     const [dx, dy] = c.tipo === 'polar' ? [c.distancia * Math.cos(rad), c.distancia * Math.sin(rad)] : [c.dx, c.dy];
     ponto = ESPACO_GEOGRAFICO.deslocar(ancora, dx, dy);
   }

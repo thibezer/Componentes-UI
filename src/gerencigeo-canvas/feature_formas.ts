@@ -42,7 +42,7 @@ function raioEAngulo(centro: LatLonPar, borda: LatLonPar, espaco: Espaco): { rai
 /** Polígono regular (padrão: hexágono) com um vértice em `borda`. */
 export function gerarPoligonoRegular(centro: LatLonPar, borda: LatLonPar, lados = 6, espaco: Espaco = ESPACO_GEOGRAFICO): LatLonPar[] | null {
   const base = raioEAngulo(centro, borda, espaco);
-  if (!base || !Number.isFinite(lados) || lados < 3) return null;
+  if (!base || !Number.isInteger(lados) || lados < 3) return null;
   const pontos: LatLonPar[] = [];
   for (let i = 0; i < lados; i++) {
     const a = base.inicio + (i * 2 * Math.PI) / lados;
@@ -63,7 +63,7 @@ export function gerarEstrela(
   proporcaoInterna = PROPORCAO_INTERNA_ESTRELA
 ): LatLonPar[] | null {
   const base = raioEAngulo(centro, borda, espaco);
-  if (!base || !Number.isFinite(pontas) || pontas < 3) return null;
+  if (!base || !Number.isInteger(pontas) || pontas < 3) return null;
   const k = Number.isFinite(proporcaoInterna) && proporcaoInterna > 0 && proporcaoInterna <= 1 ? proporcaoInterna : PROPORCAO_INTERNA_ESTRELA;
   const total = pontas * 2;
   const pontos: LatLonPar[] = [];

@@ -97,8 +97,11 @@ export class VectorPointsLayerRenderer implements ILayerRenderer {
     pontos.forEach(p => {
       const lat = p.lat ?? (p as any).latitude;
       const lon = p.lon ?? (p as any).lng ?? (p as any).longitude;
+      const latNum = Number(lat);
+      const lonNum = Number(lon);
+      const ehNullIsland = latNum === 0 && lonNum === 0 && !context.aceitarOrigem;
 
-      if (lat !== undefined && lon !== undefined && lat !== 0 && lon !== 0 && !isNaN(Number(lat)) && !isNaN(Number(lon))) {
+      if (lat !== undefined && lon !== undefined && Number.isFinite(latNum) && Number.isFinite(lonNum) && !ehNullIsland && Math.abs(latNum) <= 90 && Math.abs(lonNum) <= 180) {
         const isBaseFisica = p.tipo_ponto === 'B' || p.tipo === 'B';
         const isBasePPP = p.tipo_ponto === 'M' || p.tipo === 'M';
 

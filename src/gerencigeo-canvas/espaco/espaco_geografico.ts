@@ -10,8 +10,6 @@ import type { Espaco, PlanoLocal, XY } from './espaco_tipos';
  * `tests/espaco-geografico.caracterizacao.test.ts`.
  */
 
-const METROS_POR_GRAU_ESFERICO = 111320;
-
 /** Plano equiretangular local em metros (escala do elipsoide na latitude de referência), x = leste, y = norte. */
 function planoLocalGeografico(ref: LatLonPar): PlanoLocal {
   const { lat, lng } = metrosPorGrau(ref[0]);
@@ -42,7 +40,11 @@ export const ESPACO_GEOGRAFICO: Espaco = Object.freeze({
     // mesma escala de distanciaMetros (mesma latitude), para a alça de borda reproduzir exatamente o raio
     return [centro[0], centro[1] + raioMetros / Math.max(metrosPorGrau(centro[0]).lng, 1)];
   },
-  pontoDeMedidaDoRaio: (centro: LatLonPar, raioMetros: number): LatLonPar => [centro[0] + raioMetros / METROS_POR_GRAU_ESFERICO, centro[1]],
+  pontoDeMedidaDoRaio: (centro: LatLonPar, raioMetros: number): LatLonPar => [centro[0] + raioMetros / metrosPorGrau(centro[0]).lat, centro[1]],
   extremosDoCirculo: extremosDoCirculoGeografico,
-  fatorEixo: (ref: LatLonPar): number => Math.cos((ref[0] * Math.PI) / 180) || 1
+  fatorEixo(ref: LatLonPar): number {
+    const { lat: mLat, lng: mLng } = metrosPorGrau(ref[0]);
+    const razao = mLng / mLat;
+    return Number.isFinite(razao) && razao > 1e-4 ? razao : 1;
+  }
 }) as Espaco;

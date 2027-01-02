@@ -3,6 +3,7 @@
 import { partesDaLinha, type Feicao } from '../feature_types';
 import { amostrarCurva } from '../feature_curvas';
 import { fusoUtmNatural } from '../espaco/utm';
+import { metrosPorGrau } from '../feature_metricas';
 import { hexParaAci } from './cores_aci';
 import { latLonValido, paraXY, sistemaValido, type XY } from './sistema';
 import type { OpcoesExportarDxf, ResultadoExportacaoDxf, SistemaDxf } from './tipos';
@@ -57,7 +58,7 @@ function entidades(f: Feicao, camada: string, sistema: SistemaDxf, altura: numbe
   if (g.tipo === 'Circle') {
     const c = paraXY(g.centro, sistema);
     if (!c || !(g.raioMetros > 0) || !Number.isFinite(g.raioMetros)) return null;
-    const raio = sistema.tipo === 'geografico' ? g.raioMetros / 111320 : g.raioMetros;
+    const raio = sistema.tipo === 'geografico' ? g.raioMetros / metrosPorGrau(g.centro[0]).lat : g.raioMetros;
     return [...comum('CIRCLE'), ...ponto(c), [40, fmt(raio)]];
   }
   if (g.tipo !== 'LineString' && g.tipo !== 'Polygon') return null;
@@ -74,7 +75,11 @@ export function exportarDxf(feicoes: readonly Feicao[], opcoes: OpcoesExportarDx
   let sistema: SistemaDxf | null = sistemaValido(opcoes?.sistema) ? opcoes.sistema! : null;
   if (!sistema) {
     const p = primeiraCoordenada(lista);
-    if (p) sistema = { tipo: 'utm', fuso: fusoUtmNatural(p[1]), hemisferio: p[0] < 0 ? 'S' : 'N' };
+    if (p) {
+      sistema = Math.abs(p[0]) > 84
+        ? { tipo: 'geografico' }
+        : { tipo: 'utm', fuso: fusoUtmNatural(p[1]), hemisferio: p[0] < 0 ? 'S' : 'N' };
+    }
   }
   const altura = Number.isFinite(opcoes?.alturaTexto) && opcoes.alturaTexto! > 0 ? opcoes.alturaTexto! : sistema?.tipo === 'geografico' ? 0.00001 : 1;
 

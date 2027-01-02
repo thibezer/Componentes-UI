@@ -4,18 +4,13 @@
    ==================================================== */
 
 import type { MapaBaseItem } from './tipos';
+import { tileDoPonto as tileDoPontoMercator, type TileXYZ } from '../../gerencigeo-canvas/espaco/mercator';
 
-/** Tile XYZ (Web Mercator). */
-export interface TileXYZ {
-  z: number;
-  x: number;
-  y: number;
-}
+export type { TileXYZ };
 
 /** Centro padrão das miniaturas: mundo inteiro, zoom 2. */
 export const CENTRO_MINIATURA_PADRAO = { lat: 0, lng: 0, zoom: 2 } as const;
 const ZOOM_MINIATURA_MAX = 19;
-const LAT_MERCATOR_MAX = 85.05112878;
 
 /** `"1 opção"`, `"7 opções"`; contagem inválida vira 0. */
 export function textoContagem(n: number): string {
@@ -50,16 +45,7 @@ export function lerCentroMiniatura(valor: string | null | undefined): { lat: num
 /** Tile que contém o ponto no zoom dado (latitude limitada à faixa do Web Mercator). */
 export function tileDoPonto(lat: number, lng: number, zoom: number): TileXYZ {
   const z = Number.isFinite(zoom) ? Math.min(ZOOM_MINIATURA_MAX, Math.max(0, Math.round(zoom))) : CENTRO_MINIATURA_PADRAO.zoom;
-  const n = 2 ** z;
-  const latSegura = Number.isFinite(lat) ? Math.min(LAT_MERCATOR_MAX, Math.max(-LAT_MERCATOR_MAX, lat)) : 0;
-  const lngSegura = Number.isFinite(lng) ? Math.min(180, Math.max(-180, lng)) : 0;
-  const rad = (latSegura * Math.PI) / 180;
-  const limitar = (v: number) => Math.min(n - 1, Math.max(0, Math.floor(v)));
-  return {
-    z,
-    x: limitar(((lngSegura + 180) / 360) * n),
-    y: limitar(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n)
-  };
+  return tileDoPontoMercator(lat, lng, z, ZOOM_MINIATURA_MAX);
 }
 
 function ehUrlHttp(url: string): boolean {

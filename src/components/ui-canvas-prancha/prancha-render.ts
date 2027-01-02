@@ -121,7 +121,7 @@ export class RenderizadorPrancha {
     if (base && (mudouBase || elementos !== this.ultimaBase.elementos || chave !== this.ultimaBase.texto)) {
       try {
         const isolados = c.isolado ? elementos.filter((e) => e.grupoId === c.isolado) : null;
-        pintarBase(base, { vista: v, folha: c.folha, cores: c.cores, elementos, grade: c.mostrarGrade ? c.grade : null, camadas: c.camadas, isolados, margens: c.margens ? caixaDoQuadro(c.folha.largura, c.folha.altura, c.margens) : null });
+        pintarBase(base, { vista: v, folha: c.folha, cores: c.cores, elementos, grade: c.mostrarGrade ? c.grade : null, camadas: c.camadas, isolados, margens: c.margens ? caixaDoQuadro(c.folha.largura, c.folha.altura, c.margens) : null, origemMm: c.origemMm() });
         this.pinturasBase++;
       } catch { /* contexto com defeito: a próxima pintura tenta de novo */ }
       this.ultimaBase = { elementos, texto: chave };
@@ -147,7 +147,7 @@ export class RenderizadorPrancha {
       const ctx = this.ctx(papel, canvas);
       if (!ctx) continue;
       try {
-        pintarRegua(ctx, { orientacao, vista: c.vista, unidade: c.unidade, comprimento, espessura, cores: c.cores, ponteiro: c.ui.ponteiro, deslocamento: 0 });
+        pintarRegua(ctx, { orientacao, vista: c.vista, unidade: c.unidade, comprimento, espessura, cores: c.cores, ponteiro: c.ui.ponteiro, deslocamento: 0, origemMm: c.origemMm(), escalaCartografica: c.escalaCartografica });
       } catch { /* idem */ }
     }
   }

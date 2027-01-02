@@ -29,6 +29,8 @@ export interface HospedeiroDxf {
   ocultar(camadaId: string): void;
   todas(): Feicao[];
   selecionadas(): Feicao[];
+  /** Fuso/datum calibrados no canvas para uso como padrão na exportação quando `opcoes.sistema` não for informado. */
+  sistemaPadrao?: () => { fusoUtm: number | 'auto'; datum: 'SIRGAS2000' | 'WGS84' | 'SAD69' | 'SAD69-classico' };
 }
 
 let importacoes = 0;
@@ -70,5 +72,34 @@ export function exportarDxfDoCanvas(h: HospedeiroDxf, opcoes?: OpcoesExportarDxf
     .filter((f) => f && !f.oculta && (!filtro || filtro.has(f.camadaId)))
     // a camada importada volta ao DXF com o nome original
     .map((f) => ({ ...f, camadaId: String(f.camadaId).replace(/^dxf:/, '') }));
-  return exportarDxf(lista, opcoes);
+
+  let opcoesEfetivas: OpcoesExportarDxfCad | undefined = opcoes;
+  if (!opcoes?.sistema && h.sistemaPadrao) {
+    const cal = h.sistemaPadrao();
+    const datumDxf = cal.datum === 'SAD69' || cal.datum === 'SAD69-classico' ? cal.datum : undefined;
+    if (cal.fusoUtm !== 'auto' || datumDxf) {
+      // Descobre o hemisfério a partir da primeira feição com coordenada válida
+      const prim = lista.find((f) => f?.geometria);
+      let lat = -15;
+      let lon = -48;
+      if (prim) {
+        const g = prim.geometria;
+        const p = g.tipo === 'LineString' ? g.coordenadas?.[0] : g.tipo === 'Polygon' ? g.aneis?.[0]?.[0] : g.tipo === 'Circle' ? g.centro : g.coordenada;
+        if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) { lat = p[0]; lon = p[1]; }
+      }
+      const fuso = cal.fusoUtm !== 'auto'
+        ? cal.fusoUtm
+        : Math.max(1, Math.min(60, Math.floor((lon + 180) / 6) + 1));
+      opcoesEfetivas = {
+        ...opcoes,
+        sistema: {
+          tipo: 'utm',
+          fuso,
+          hemisferio: lat < 0 ? 'S' : 'N',
+          ...(datumDxf ? { datum: datumDxf } : {})
+        }
+      };
+    }
+  }
+  return exportarDxf(lista, opcoesEfetivas);
 }

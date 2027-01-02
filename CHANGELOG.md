@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.0.1 — 2027-01-01 — precisão geodésica, calibração unificada e SRP
+
+### Precisão matemática e alinhamento
+
+- **Offset SGL padrão real:** `offsetParalelo`, `ladoEDistancia` e `ControleOffset` agora usam o Sistema Geodésico Local (SGL GRS80) por padrão quando nenhum espaço plano é informado, respeitando `altitudeM` e `referenciasAltitude` mesmo sem `modo: 'elipsoide'` explícito.
+- **UTM e datum:** `utm.ts` normaliza Δλ no antimeridiano (evita explosão numérica com `fusoForcado`), `fusoUtmNatural(NaN)` retorna `NaN` e `utmParaLatLon` valida domínio de saída. `datum.ts` unifica `geodesicoParaEcef`/`ecefParaGeodesico`, adiciona suporte à realização `SAD69-classico` (IBGE R.PR 1/2005) e `converterDatum`.
+- **Leitura de coordenadas e WKT:** `dms.ts` aceita `º`, aspas curvas e hemisfério inicial, rejeita contradição sinal/hemisfério e eixo trocado, respeita grau+segundo sem minuto e protege `ddParaDms` contra `NaN`/`casas < 0`. `wkt.ts` ignora coordenadas `Z/M`, suporta notação científica e remove fechamento duplicado. `formatUTM` trata `Infinity`.
+- **Métricas, círculos, cotas e DXF:** `feature_metricas.ts` suporta `altitudeM` (`(R+h)/R`), desdobra antimeridiano em áreas, protege Vincenty em pares antipodais, trata raio negativo de círculo e alinha `extremosDoCirculoGeografico`/`pontoDeMedidaDoRaio`/`fatorEixo` ao elipsoide GRS80 (eliminando o desvio de 15 px no R-tree em zoom alto e a explosão em ±90°). `gerarBuffer` negativo rejeita inversão e `juntarPoligonos` rejeita polígono contido. DXF `local` e `CIRCLE` geográfico usam escala elipsoidal GRS80; `SAD69-classico` suportado. Cotas têm `medidaLinear` horizontal simétrica, `medidaAngularTerreno` real no plano local GRS80 e `emPixels` contínuo em zoom baixo.
+- **Renderizadores e interação:** `grid_renderer.ts` virou grade UTM real (acompanha fuso, passo e convergência meridiana, corrigindo `update()` ao religar visibilidade). `cad-hud-coordenadas-dom.ts`, `cad-feicoes-ponteiro.ts` e `canvas_selecao_box.ts` corrigem *stale rAF* e escala CSS. `feature_snap.ts` inclui furos de polígonos; `feicoes_canvas_renderer.ts` aplica `TOLERANCIA_CLIQUE_PX`; `vector_points_renderer.ts`/`vector_lines_builder.ts` não descartam pontos no Equador/Meridiano 0.
+
+### Calibração unificada (`<ui-canvas-cad>` e `<ui-canvas-prancha>`)
+
+- **Mapa CAD:** contrato `CalibracaoEspacial` (`definirCalibracaoEspacial`, `obterCalibracaoEspacial`, `resetarCalibracaoEspacial`, `fusoUtmEfetivo`, evento `cad-calibracao-alterada`), reset limpo de `zona-projecao`/`fuso` para `'auto'`, novos atributos (`datum`, `convencao-angulo`, `formato-hud`, `tolerancia-snap`, `tolerancia-hit`, `grade-utm-passo`), propagação imediata para HUD (inclusive DMS/SAD69), offset, cotas, grade UTM, linha de comando (azimute, UTM e DMS) e `exportarDxf()`. `scale-mode` agora propaga para todas as camadas. `src/canvas.ts` re-exporta `espaco/` (`datum`, `calibracao`, `mercator`, `coordenadas`).
+- **Prancha:** `CalibracaoPrancha` (`definirCalibracao`, `obterCalibracao`, evento `prancha-calibracao`, atributos `dpi-tela`, `escala-cartografica`, `origem-regua`, `tolerancia-snap`). `unidade` propagada para o painel de propriedades e evento `prancha-ponteiro`. `exportarSvg()`/`desenharEm()` incluem `camadas` por padrão e `exportar_svg.ts` respeita `texto.preencher=false` e `texto.traco`. Corrigido `rotacaoEmGraus` em espelhamento (`0°`), redimensionamento sem cisalhamento em elemento rotacionado, réguas HiDPI com rotação vertical e grade recortada ao viewport.
+
+### Arquitetura SRP e Fonte Única de Verdade
+
+- Novos módulos puros compartilhados: `src/core/texto-seguro.ts` (`escaparHtml`, `corSegura`), `src/gerencigeo-canvas/espaco/mercator.ts`, `src/gerencigeo-canvas/espaco/coordenadas.ts`, `src/gerencigeo-canvas/espaco/calibracao.ts`, `src/gerencigeo-canvas/wkt.ts`, `src/gerencigeo-canvas/popup-acoes-dom.ts`, `src/components/ui-canvas-cad/cad-calibracao.ts`, `src/components/ui-canvas-cad/cad-hud-coordenadas-dom.ts` e `src/components/ui-canvas-prancha/prancha-calibracao.ts`.
+
 ## 3.0.0 — 2027-01-01 — sistema de animação
 
 > No app: `npm install @thibezer/ui-components-kit@3.0.0`. Muda o ritmo das transições dos componentes; nenhuma API foi removida.

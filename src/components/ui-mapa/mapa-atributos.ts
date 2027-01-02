@@ -3,6 +3,7 @@
  * Responsabilidade única: funções puras que transformam texto de atributo em valores válidos, com padrão
  * quando a entrada é nula, malformada ou fora do domínio. Nenhuma toca no DOM.
  */
+import { corSegura as corSeguraCore } from '../../core/texto-seguro';
 import type { VistaMapa } from './tipos';
 
 export const VISTA_PADRAO: VistaMapa = { lat: -23.55052, lng: -46.633308, zoom: 13 };
@@ -11,12 +12,19 @@ export const COR_LINHA_PADRAO = '#3388ff';
 export const ESPESSURA_PADRAO = 3;
 
 const finito = (n: number): boolean => Number.isFinite(n);
+const DECIMAL_ESTRITO = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+function lerNumeroEstrito(valor: string | null): number {
+  if (typeof valor !== 'string') return NaN;
+  const t = valor.trim();
+  return DECIMAL_ESTRITO.test(t) ? Number(t) : NaN;
+}
 
 /** Lê lat/lng/zoom; cada campo inválido (ou fora de -90..90, -180..180, 0..22) cai no padrão. */
 export function lerVista(lat: string | null, lng: string | null, zoom: string | null): VistaMapa {
-  const la = parseFloat(lat ?? '');
-  const lo = parseFloat(lng ?? '');
-  const z = parseInt(zoom ?? '', 10);
+  const la = lerNumeroEstrito(lat);
+  const lo = lerNumeroEstrito(lng);
+  const z = typeof zoom === 'string' && /^[-+]?\d+$/.test(zoom.trim()) ? Number(zoom.trim()) : NaN;
   return {
     lat: finito(la) && Math.abs(la) <= 90 ? la : VISTA_PADRAO.lat,
     lng: finito(lo) && Math.abs(lo) <= 180 ? lo : VISTA_PADRAO.lng,
@@ -29,14 +37,9 @@ export function lerInteiroPositivo(valor: string | null, padrao: number): number
   return finito(n) && n > 0 ? n : padrao;
 }
 
-const COR_HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-const COR_FUNCAO = /^(?:rgb|rgba|hsl|hsla)\(\s*[\d.,%\s/deg-]+\)$/i;
-const COR_NOME = /^[a-z]{3,30}$/i;
-
 /** Aceita só cores CSS conhecidas (hex, rgb/hsl, nome); qualquer outra coisa vira `padrao`. Impede injeção em estilo/atributo. */
 export function corSegura(cor: string | null | undefined, padrao: string): string {
-  const v = (cor ?? '').trim();
-  return COR_HEX.test(v) || COR_FUNCAO.test(v) || COR_NOME.test(v) ? v : padrao;
+  return corSeguraCore(cor, padrao);
 }
 
 /** Lista de camadas base pedidas, filtrada pelas conhecidas; vazia → `['osm']`. */

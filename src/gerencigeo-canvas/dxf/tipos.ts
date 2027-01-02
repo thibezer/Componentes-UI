@@ -9,7 +9,7 @@ import type { Feicao, LatLonPar } from '../feature_types';
  * - `local`: desenho sem georreferência, com o (0, 0) em `origem` e as unidades lidas de `$INSUNITS`.
  */
 export type SistemaDxf =
-  | { tipo: 'utm'; fuso: number; hemisferio: 'N' | 'S'; datum?: 'SIRGAS2000' | 'SAD69' }
+  | { tipo: 'utm'; fuso: number; hemisferio: 'N' | 'S'; datum?: 'SIRGAS2000' | 'SAD69' | 'SAD69-classico' }
   | { tipo: 'geografico' }
   | { tipo: 'local'; origem: LatLonPar };
 

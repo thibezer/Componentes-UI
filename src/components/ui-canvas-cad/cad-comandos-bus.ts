@@ -24,6 +24,9 @@ export const COMANDOS_CAD = [
   'digitarComando', 'definirTravaAngular',
   // cotas
   'definirCotas', 'adicionarCota', 'removerCota', 'selecionarCota', 'definirEstiloCota', 'desfazerCotas',
+  // calibração e snap
+  'definirCalibracaoEspacial', 'resetarCalibracaoEspacial',
+  'definirSnap', 'definirTiposSnap', 'setLayerScaleMode', 'setGraphicScale',
   // seleção
   'selecionarFeicoes', 'limparSelecaoFeicoes'
 ] as const;

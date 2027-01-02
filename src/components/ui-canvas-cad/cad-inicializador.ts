@@ -42,9 +42,24 @@ export function inicializarCAD(ctx: ContextoInicializadorCAD): void {
     if (cg) ctx.host.chaveGrupo = cg;
   }
   if (ctx.host.hasAttribute('zona-projecao') || ctx.host.hasAttribute('fuso')) {
-    const z = ctx.host.zonaProjecao;
-    ctx.controller.zonaProjecao = z;
-    ctx.controller.context.zonaProjecao = z;
+    const raw = ctx.host.getAttribute('zona-projecao') ?? ctx.host.getAttribute('fuso');
+    const ehAuto = !raw || raw.trim().toLowerCase() === 'auto';
+    if (!ehAuto) {
+      const z = ctx.host.zonaProjecao;
+      ctx.controller.zonaProjecao = z;
+      ctx.controller.context.zonaProjecao = z;
+      ctx.controller.context.fusoUtm = z;
+    } else {
+      ctx.controller.context.fusoUtm = 'auto';
+    }
+  }
+  const scaleModeAttr = ctx.host.getAttribute('scale-mode');
+  if (scaleModeAttr === 'world' || scaleModeAttr === 'screen') {
+    ctx.controller.setGraphicScale({ scaleModeGlobal: scaleModeAttr });
+    for (const c of ctx.controller.layerManager.getLayers()) ctx.controller.layerManager.setLayerScaleMode(c.id, scaleModeAttr);
+  }
+  if (ctx.host.hasAttribute('aceitar-origem')) {
+    ctx.controller.context.aceitarOrigem = ctx.host.getAttribute('aceitar-origem') !== 'false';
   }
   if (ctx.host.hasAttribute('crosshair')) {
     const isCrosshair = ctx.host.getAttribute('crosshair') !== 'false';

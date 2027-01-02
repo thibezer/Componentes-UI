@@ -1,4 +1,5 @@
 import type { Par } from '../../gerencigeo-canvas/feature_types';
+import { deMm } from '../../gerencigeo-canvas/espaco/espaco_plano';
 import { elementoNoTopo, elementosNaCaixa } from '../../gerencigeo-canvas/prancha/elemento_consulta';
 import { fonteSegura, limitesNaFolha } from '../../gerencigeo-canvas/prancha/elemento_geometria';
 import type { Guia } from '../../gerencigeo-canvas/prancha/elemento_snap';
@@ -208,7 +209,12 @@ export class InteracaoPrancha {
     const p = this.c.vista.paraFolha(px[0], px[1]);
     const mod = this.mod(e);
     this.c.ui.ponteiro = p;
-    this.c.emitir('prancha-ponteiro', { coordenada: p });
+    const u = this.c.unidade;
+    const orig = this.c.origemMm();
+    const esc = this.c.escalaCartografica;
+    const cx = deMm((p[0] - orig[0]) * esc, u);
+    const cy = deMm((p[1] - orig[1]) * esc, u);
+    this.c.emitir('prancha-ponteiro', { coordenada: p, unidade: u, coordenadaUnidade: [cx, cy] });
     const g = this.gesto;
     switch (g.tipo) {
       case 'pan':

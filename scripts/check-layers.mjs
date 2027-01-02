@@ -110,6 +110,8 @@ const PUROS_SEM_DOM = [
     'gerencigeo-canvas/feature_types.ts',
     'gerencigeo-canvas/feature_transformacoes.ts', 'gerencigeo-canvas/feature_trava.ts', 'gerencigeo-canvas/feature_comando.ts', 'gerencigeo-canvas/cotas/tipos.ts', 'gerencigeo-canvas/cotas/geometria.ts', 'gerencigeo-canvas/cotas/associacao.ts',
     'gerencigeo-canvas/feature_metricas.ts',
+    'gerencigeo-canvas/wkt.ts',
+    'gerencigeo-canvas/dms.ts',
     'gerencigeo-canvas/feature_formas.ts',
     'gerencigeo-canvas/feature_algoritmos.ts',
     'gerencigeo-canvas/feature_offset.ts',

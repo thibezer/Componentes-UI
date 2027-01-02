@@ -1,3 +1,4 @@
+import { deMm, type UnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
 import { TIPOS_LINHA } from '../../gerencigeo-canvas/motor/tipos-linha';
 import { contornoNaFolha, limitesNaFolha } from '../../gerencigeo-canvas/prancha/elemento_geometria';
 import { MODOS_MESCLAGEM } from '../../gerencigeo-canvas/prancha/aparencia_estilo';
@@ -71,25 +72,30 @@ const mm = { unidade: 'mm', casasDecimais: 2, passo: 0.5 };
 const pct = { unidade: '%', casasDecimais: 0, passo: 5, min: 0, max: 100 };
 const so = (itens: Array<ItemPainelPrancha | null>): ItemPainelPrancha[] => itens.filter((i): i is ItemPainelPrancha => i !== null);
 
-/** Posição e tamanho da CAIXA DA SELEÇÃO (como o painel Transformar dos editores vetoriais). */
-function geometria(sel: readonly ElementoGrafico[]): ItemPainelPrancha[] {
+/** Posição e tamanho da CAIXA DA SELEÇÃO (como o painel Transformar dos editores vetoriais), na unidade ativa. */
+function geometria(sel: readonly ElementoGrafico[], unidade: UnidadePrancha = 'mm'): ItemPainelPrancha[] {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const e of sel) {
     const l = limitesNaFolha(e);
     if (!l) continue;
     x0 = Math.min(x0, l.x); y0 = Math.min(y0, l.y); x1 = Math.max(x1, l.x + l.largura); y1 = Math.max(y1, l.y + l.altura);
   }
-  const r = (v: number): number => Math.round(v * 1e6) / 1e6;
+  const conv = (v: number): number => Math.round(deMm(v, unidade) * 1e6) / 1e6;
+  const spec = { unidade, casasDecimais: unidade === 'cm' || unidade === 'pol' ? 3 : 2, passo: unidade === 'cm' ? 0.1 : unidade === 'pol' ? 0.05 : 0.5 };
   const itens: Array<ItemPainelPrancha | null> = Number.isFinite(x0)
     ? [
-        { id: 'geometria.x', rotulo: 'X', tipo: 'numero', valor: r(x0), ...mm },
-        { id: 'geometria.y', rotulo: 'Y', tipo: 'numero', valor: r(y0), ...mm },
-        { id: 'geometria.largura', rotulo: 'Largura', tipo: 'numero', valor: r(x1 - x0), ...mm, min: 0.01 },
-        { id: 'geometria.altura', rotulo: 'Altura', tipo: 'numero', valor: r(y1 - y0), ...mm, min: 0.01 }
+        { id: 'geometria.x', rotulo: 'X', tipo: 'numero', valor: conv(x0), ...spec },
+        { id: 'geometria.y', rotulo: 'Y', tipo: 'numero', valor: conv(y0), ...spec },
+        { id: 'geometria.largura', rotulo: 'Largura', tipo: 'numero', valor: conv(x1 - x0), ...spec, min: 0.01 },
+        { id: 'geometria.altura', rotulo: 'Altura', tipo: 'numero', valor: conv(y1 - y0), ...spec, min: 0.01 }
       ]
     : [];
   itens.push(campo(sel, 'geometria.rotacao', 'Rotação', 'numero', { unidade: '°', casasDecimais: 2, passo: 15 }));
-  if (sel.every((e) => e.geometria.tipo === 'retangulo')) itens.push(campo(sel, 'geometria.raio', 'Raio dos cantos', 'numero', { ...mm, min: 0 }));
+  if (sel.every((e) => e.geometria.tipo === 'retangulo')) {
+    const raioCampo = campo(sel, 'geometria.raio', 'Raio dos cantos', 'numero', { ...spec, min: 0 });
+    if (raioCampo && typeof raioCampo.valor === 'number') raioCampo.valor = conv(raioCampo.valor);
+    itens.push(raioCampo);
+  }
   return so(itens);
 }
 
@@ -125,7 +131,7 @@ export function categoriasSemSelecao(folha: ContextoFolhaPainelPrancha): Categor
  * Categorias do painel para a seleção: Elemento, Posição e tamanho, Traço, Preenchimento e Hachura (formas fechadas e,
  * no preenchimento, texto), Efeitos. Seleção vazia (ou inválida) dá `[]`.
  */
-export function categoriasDePropriedades(selecao: readonly ElementoGrafico[]): CategoriaPainelPrancha[] {
+export function categoriasDePropriedades(selecao: readonly ElementoGrafico[], unidade: UnidadePrancha = 'mm'): CategoriaPainelPrancha[] {
   const sel = Array.isArray(selecao) ? selecao.filter((e) => e && typeof e === 'object' && e.geometria) : [];
   if (sel.length === 0) return [];
   const textos = sel.filter((e) => e.geometria.tipo === 'texto');
@@ -143,7 +149,7 @@ export function categoriasDePropriedades(selecao: readonly ElementoGrafico[]): C
         campo(sel, 'elemento.oculto', 'Oculto', 'booleano')
       ])
     },
-    { id: 'geometria', titulo: 'Posição e tamanho', aberto: true, propriedades: geometria(sel) }
+    { id: 'geometria', titulo: 'Posição e tamanho', aberto: true, propriedades: geometria(sel, unidade) }
   ];
 
   if (textos.length === sel.length) {

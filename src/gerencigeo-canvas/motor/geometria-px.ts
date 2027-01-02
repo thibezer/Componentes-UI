@@ -5,25 +5,11 @@ import type { LatLonPar } from '../feature_types';
  * sem alocar um objeto por vértice, que é o que custava caro em 20 mil formas. Funções puras, sem DOM nem Leaflet.
  */
 
-const TAMANHO_TILE = 256;
-const LATITUDE_MAX = 85.0511287798;
-const CIRCUNFERENCIA_EQUADOR_M = 40075016.685578488;
+import {
+  escalaDoZoom, latLonDoMundo, metrosPorPixel, projetarEm
+} from '../espaco/mercator';
 
-/** Pixels de mundo da latitude/longitude no zoom, gravados em `saida[i]` (x) e `saida[i + 1]` (y). Não lança. */
-export function projetarEm(saida: Float64Array, i: number, lat: number, lon: number, escala: number): void {
-  const la = lat > LATITUDE_MAX ? LATITUDE_MAX : lat < -LATITUDE_MAX ? -LATITUDE_MAX : lat;
-  const sen = Math.sin((la * Math.PI) / 180);
-  saida[i] = ((lon + 180) / 360) * escala;
-  saida[i + 1] = (0.5 - Math.log((1 + sen) / (1 - sen)) / (4 * Math.PI)) * escala;
-}
-
-export const escalaDoZoom = (zoom: number): number => TAMANHO_TILE * 2 ** zoom;
-
-/** Inverso de `projetarEm`: pixels de mundo no zoom → [lat, lon]. */
-export function latLonDoMundo(x: number, y: number, zoom: number): LatLonPar {
-  const e = escalaDoZoom(zoom);
-  return [(Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / e))) * 180) / Math.PI, (x / e) * 360 - 180];
-}
+export { escalaDoZoom, latLonDoMundo, metrosPorPixel, projetarEm };
 
 /** Projeta uma lista de [lat, lon]. */
 export function projetarVertices(coords: ReadonlyArray<LatLonPar>, zoom: number): Float64Array {
@@ -40,12 +26,6 @@ export function projetarCentro(lat: number, lon: number, zoom: number): Float64A
   const saida = new Float64Array(2);
   projetarEm(saida, 0, lat, lon, escalaDoZoom(zoom));
   return saida;
-}
-
-/** Metros por pixel na latitude e no zoom. */
-export function metrosPorPixel(lat: number, zoom: number): number {
-  const la = Math.max(-LATITUDE_MAX, Math.min(LATITUDE_MAX, lat));
-  return (CIRCUNFERENCIA_EQUADOR_M * Math.cos((la * Math.PI) / 180)) / escalaDoZoom(zoom);
 }
 
 /** Raio, em pixels, de um círculo de `raioMetros` com centro na latitude (raio por zoom e latitude). */

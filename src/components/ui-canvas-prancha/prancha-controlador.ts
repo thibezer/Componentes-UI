@@ -5,6 +5,7 @@ import { mapaDeCamadas, normalizarCamadas, type MapaCamadas } from '../../gerenc
 import { expandirGrupos } from '../../gerencigeo-canvas/prancha/organizacao';
 import { comPropriedade } from '../../gerencigeo-canvas/prancha/propriedades';
 import type { Matriz2D } from '../../gerencigeo-canvas/espaco/espaco_matriz';
+import { CALIBRACAO_PRANCHA_PADRAO, resolverOrigemMm, sanearCalibracaoPrancha, type CalibracaoPrancha, type OrigemRegua } from './prancha-calibracao';
 import type { UnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
 import { COR_PADRAO_PRANCHA, ESPESSURA_TRACO_PADRAO_MM } from '../../gerencigeo-canvas/prancha/aparencia_estilo';
 import { DocumentoPrancha, diferencaVazia, type DiferencaDocumento, type ModoSelecao } from './prancha-documento';
@@ -50,6 +51,40 @@ export class ControladorPrancha {
   public somenteLeitura = false;
   /** Margens da folha em mm (guias automáticas e quadro das pré-definições de moldura); `null` = sem margens. */
   public margens: { esquerda: number; direita: number; superior: number; inferior: number } | null = null;
+  /** Calibração da prancha: DPI real da tela, escala cartográfica, origem das réguas/grade e tolerâncias de snap. */
+  public dpiTela = CALIBRACAO_PRANCHA_PADRAO.dpiTela;
+  public escalaCartografica = CALIBRACAO_PRANCHA_PADRAO.escalaCartografica;
+  public origemRegua: OrigemRegua = CALIBRACAO_PRANCHA_PADRAO.origemRegua;
+  public toleranciaSnapPx = CALIBRACAO_PRANCHA_PADRAO.toleranciaSnapPx;
+  public toleranciaGuiasPx = CALIBRACAO_PRANCHA_PADRAO.toleranciaGuiasPx;
+
+  public obterCalibracao(): CalibracaoPrancha {
+    return {
+      unidade: this.unidade,
+      dpiTela: this.dpiTela,
+      escalaCartografica: this.escalaCartografica,
+      origemRegua: Array.isArray(this.origemRegua) ? [this.origemRegua[0], this.origemRegua[1]] : this.origemRegua,
+      toleranciaSnapPx: this.toleranciaSnapPx,
+      toleranciaGuiasPx: this.toleranciaGuiasPx
+    };
+  }
+
+  public definirCalibracao(parcial: Partial<CalibracaoPrancha> | null | undefined): CalibracaoPrancha {
+    const prox = sanearCalibracaoPrancha(parcial, this.obterCalibracao());
+    this.unidade = prox.unidade;
+    this.dpiTela = prox.dpiTela;
+    this.escalaCartografica = prox.escalaCartografica;
+    this.origemRegua = prox.origemRegua;
+    this.toleranciaSnapPx = prox.toleranciaSnapPx;
+    this.toleranciaGuiasPx = prox.toleranciaGuiasPx;
+    this.emitir('prancha-calibracao', { calibracao: this.obterCalibracao() });
+    this.agendar();
+    return this.obterCalibracao();
+  }
+
+  public origemMm(): [number, number] {
+    return resolverOrigemMm(this.origemRegua, this.margens);
+  }
   /** Gera o id provisório de um elemento novo; o app pode trocar (`gerarId` do host) ou renomear depois. */
   public gerarId: (tipo: string) => string;
   private sequencia = 0;
@@ -324,7 +359,7 @@ export class ControladorPrancha {
 
   /** Tolerância de snap em px (toque precisa de mais). */
   public toleranciaPx(toque = false): number {
-    return toque ? 16 : 8;
+    return toque ? Math.max(16, this.toleranciaSnapPx * 2) : this.toleranciaSnapPx;
   }
 
   /**
@@ -340,7 +375,7 @@ export class ControladorPrancha {
     const raio = tol / this.vista.zoom + 1;
     const candidatos = this.candidatosEm(p, raio).filter((e) => !e.mascara);
     const r = buscarSnapPrancha(p, candidatos, this.vista.zoom, {
-      toleranciaPx: tol, guias: this.guias, grade: opcoes.grade !== false && this.mostrarGrade ? { espacamento: this.grade } : null
+      toleranciaPx: tol, guias: this.guias, grade: opcoes.grade !== false && this.mostrarGrade ? { espacamento: this.grade, origem: this.origemMm() } : null
     }, opcoes.excluir ?? []);
     this.ui.snap = r;
     return { ponto: r ? r.coordenada : p, resultado: r };

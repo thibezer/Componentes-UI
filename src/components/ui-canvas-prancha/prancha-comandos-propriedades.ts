@@ -1,4 +1,5 @@
-import { escala, rotacao, translacao, type Matriz2D } from '../../gerencigeo-canvas/espaco/espaco_matriz';
+import { paraMm, type UnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
+import { compor, escala, rotacao, translacao, type Matriz2D } from '../../gerencigeo-canvas/espaco/espaco_matriz';
 import { limitesNaFolha } from '../../gerencigeo-canvas/prancha/elemento_geometria';
 import { pivoNaFolha, transformarElemento, transformarElementos } from '../../gerencigeo-canvas/prancha/elemento_transformacao';
 import {
@@ -29,31 +30,54 @@ function caixaDe(sel: readonly ElementoGrafico[]): { x: number; y: number; largu
   return Number.isFinite(x0) ? { x: x0, y: y0, largura: x1 - x0, altura: y1 - y0 } : null;
 }
 
-/** Elementos novos para um campo de geometria, ou `null` se o valor não serve. */
-function comGeometria(sel: readonly ElementoGrafico[], id: string, n: number): ElementoGrafico[] | null {
+/** Elementos novos para um campo de geometria (em `mm`), ou `null` se o valor não serve. */
+function comGeometria(sel: readonly ElementoGrafico[], id: string, nMm: number): ElementoGrafico[] | null {
   const caixa = caixaDe(sel);
   if (!caixa) return null;
   let m: Matriz2D | null = null;
-  if (id === 'geometria.x') m = translacao(n - caixa.x, 0);
-  else if (id === 'geometria.y') m = translacao(0, n - caixa.y);
-  else if (id === 'geometria.largura' && n > 0 && caixa.largura > 0) m = escala(n / caixa.largura, 1, [caixa.x, caixa.y]);
-  else if (id === 'geometria.altura' && n > 0 && caixa.altura > 0) m = escala(1, n / caixa.altura, [caixa.x, caixa.y]);
-  else if (id === 'geometria.rotacao') {
+  if (id === 'geometria.x') m = translacao(nMm - caixa.x, 0);
+  else if (id === 'geometria.y') m = translacao(0, nMm - caixa.y);
+  else if (id === 'geometria.largura' && nMm > 0 && caixa.largura > 0) {
+    // Elemento único rotacionado: escala no referencial local para não introduzir cisalhamento
+    if (sel.length === 1) {
+      const ang = rotacaoEmGraus(sel[0]);
+      if (Math.abs(ang % 90) > 1e-4) {
+        const el = sel[0];
+        const p = pivoNaFolha(el) ?? [caixa.x + caixa.largura / 2, caixa.y + caixa.altura / 2];
+        const rad = (ang * Math.PI) / 180;
+        const ml = compor(rotacao(-rad, p), escala(nMm / caixa.largura, 1, p), rotacao(rad, p));
+        return [transformarElemento(el, ml)];
+      }
+    }
+    m = escala(nMm / caixa.largura, 1, [caixa.x, caixa.y]);
+  } else if (id === 'geometria.altura' && nMm > 0 && caixa.altura > 0) {
+    if (sel.length === 1) {
+      const ang = rotacaoEmGraus(sel[0]);
+      if (Math.abs(ang % 90) > 1e-4) {
+        const el = sel[0];
+        const p = pivoNaFolha(el) ?? [caixa.x + caixa.largura / 2, caixa.y + caixa.altura / 2];
+        const rad = (ang * Math.PI) / 180;
+        const ml = compor(rotacao(-rad, p), escala(1, nMm / caixa.altura, p), rotacao(rad, p));
+        return [transformarElemento(el, ml)];
+      }
+    }
+    m = escala(1, nMm / caixa.altura, [caixa.x, caixa.y]);
+  } else if (id === 'geometria.rotacao') {
     // cada elemento gira em torno do próprio pivô (ou centro da caixa como fallback) até o ângulo pedido
     return sel.map((e) => {
       const p = pivoNaFolha(e);
       const l = p ? null : limitesNaFolha(e);
       const centro = p ?? (l ? [l.x + l.largura / 2, l.y + l.altura / 2] as [number, number] : null);
       if (!centro) return e;
-      const delta = ((n - rotacaoEmGraus(e)) * Math.PI) / 180;
+      const delta = ((nMm - rotacaoEmGraus(e)) * Math.PI) / 180;
       return transformarElemento(e, rotacao(delta, centro));
     });
   }
   return m ? transformarElementos(sel, m) : null;
 }
 
-/** Aplica um campo do painel de propriedades à seleção (id de `IDS_PROPRIEDADES_PRANCHA`). */
-export function aplicarPropriedade(c: ControladorPrancha, id: string, valor: unknown): boolean {
+/** Aplica um campo do painel de propriedades à seleção (id de `IDS_PROPRIEDADES_PRANCHA`), convertendo da unidade ativa para mm. */
+export function aplicarPropriedade(c: ControladorPrancha, id: string, valor: unknown, unidade?: UnidadePrancha): boolean {
   if (c.somenteLeitura) { c.recusar('propriedade', 'somente-leitura'); return false; }
   if (!ehPropriedadePrancha(id)) { c.recusar('propriedade', 'comando-desconhecido'); return false; }
   const todos = c.doc.elementosSelecionados();
@@ -62,15 +86,17 @@ export function aplicarPropriedade(c: ControladorPrancha, id: string, valor: unk
   const sel = id === 'elemento.bloqueado' || id === 'elemento.oculto' ? todos : todos.filter((e) => !c.mapa().travado(e));
   if (sel.length === 0) { c.recusar('propriedade', 'bloqueado'); return false; }
 
+  const un: UnidadePrancha = unidade ?? c.unidade;
   if (id === 'geometria.raio') {
     const n = numero(valor);
     if (n === null || n < 0) { c.recusar('propriedade', 'geometria-invalida'); return false; }
-    return definirRaiosCantosSelecao(c, n);
+    return definirRaiosCantosSelecao(c, paraMm(n, un));
   }
   let novos: ElementoGrafico[] | null;
   if (ehPropriedadeDeGeometria(id)) {
     const n = numero(valor);
-    novos = n === null ? null : comGeometria(sel, id, n);
+    const nMm = n === null ? null : id === 'geometria.rotacao' ? n : paraMm(n, un);
+    novos = nMm === null ? null : comGeometria(sel, id, nMm);
   } else {
     const trocas = sel.map((e) => comPropriedade(e, id, valor));
     novos = trocas.every((e): e is ElementoGrafico => e !== null) ? trocas : null;

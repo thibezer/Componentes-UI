@@ -1,7 +1,7 @@
 import { criarLinha, ehMultilinha, partesDaLinha, type Feicao, type GeometriaFeicao, type LatLonPar } from './feature_types';
 import { moverNos } from './feature_curvas';
 import {
-  offsetComPlanoLocal, offsetPlano, orientacaoHorariaXY, type LadoOffset, type ModoOffsetCalculo
+  offsetComPlanoLocal, offsetPlano, orientacaoHorariaXY, pontoNoPoligonoXY, temAutoIntersecaoXY, type LadoOffset, type ModoOffsetCalculo
 } from './feature_offset_plano';
 import { offsetElipsoide } from './feature_offset_elipsoide';
 import type { Espaco, PlanoLocal, XY } from './espaco/espaco_tipos';
@@ -227,6 +227,8 @@ export function juntarPoligonos(a: LatLonPar[], b: LatLonPar[], toleranciaM = 0,
   const A = emXY(a, pl);
   let B = emXY(b, pl);
   if (aneisSeCruzam(A, B)) return null;
+  // recusa se um polígono estiver inteiramente contido dentro do outro (evita dupla contagem de área)
+  if (A.every((p) => pontoNoPoligonoXY(p, B)) || B.every((p) => pontoNoPoligonoXY(p, A))) return null;
   // mesmo sentido nos dois anéis: com sentidos opostos as áreas com sinal se anulariam no anel costurado
   if (orientacaoHorariaXY(A) !== orientacaoHorariaXY(B)) B = [...B].reverse();
 
@@ -312,7 +314,9 @@ export function gerarBuffer(g: GeometriaFeicao, distanciaM: number, espaco: Espa
   if (g.tipo === 'LineString') {
     if (distanciaM < 0 || g.coordenadas.length < 2 || ehMultilinha(g)) return null; // buffer de multilinha exigiria união de polígonos
     const pl = espaco.planoLocal(g.coordenadas[0]);
-    const pts = emXY(g.coordenadas, pl);
+    const brutos = emXY(g.coordenadas, pl);
+    const pts = brutos.filter((p, i) => i === 0 || dXY(p, brutos[i - 1]) >= 1e-9);
+    if (pts.length < 2) return null;
     const esq = deslocarCaminho(pts, distanciaM, false);
     const dir = deslocarCaminho([...pts].reverse(), distanciaM, false);
     const fim = pts[pts.length - 1];
@@ -333,7 +337,17 @@ export function gerarBuffer(g: GeometriaFeicao, distanciaM: number, espaco: Espa
     const horario = orientacaoHorariaXY(pts);
     if (horario) pts = [...pts].reverse();
     const r = deslocarCaminho(pts, -distanciaM, true);
-    if (r.length < 3 || (distanciaM < 0 && areaAbsXY(r) >= areaAbsXY(pts))) return null;
+    if (r.length < 3) return null;
+    if (distanciaM < 0) {
+      if (areaAbsXY(r) >= areaAbsXY(pts)) return null;
+      // recusa inversão de aresta ou auto-interseção quando o recuo colapsa o polígono
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const c = r[i], d = r[(i + 1) % r.length];
+        if ((b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) <= 0) return null;
+      }
+      if (temAutoIntersecaoXY(r)) return null;
+    }
     return deXYTodos(r, pl);
   }
   return null;
@@ -378,11 +392,10 @@ export function offsetParalelo(
   if (op.espaco?.tipo === 'plano' || op.modo === 'plano') {
     return offsetPlano(g, distancia, lado, { fusoUtm: op.fusoUtm, espaco: op.espaco });
   }
-  if (op.modo === 'elipsoide') {
-    return offsetElipsoide(g, distancia, lado, { altitudeM: op.altitudeM, referenciasAltitude: op.referenciasAltitude });
+  if (op.espaco && op.modo !== 'elipsoide') {
+    return offsetComPlanoLocal(g, distancia, lado, (pts) => op.espaco!.planoLocal(pts[0]));
   }
-  const esp = op.espaco ?? ESPACO_GEOGRAFICO;
-  return offsetComPlanoLocal(g, distancia, lado, (pts) => esp.planoLocal(pts[0]));
+  return offsetElipsoide(g, distancia, lado, { altitudeM: op.altitudeM, referenciasAltitude: op.referenciasAltitude });
 }
 
 // ---------- deslocamento ----------

@@ -96,7 +96,7 @@ export default defineConfig({
         // seguem como chunks próprios, compartilhados (uma cópia cada).
         manualChunks(id) {
           const caminho = id.split(String.fromCharCode(92)).join('/'); // caminhos do Windows: `\` → `/`
-          if (caminho.includes('/src/core/') && !caminho.endsWith('/leaflet-loader.ts')) return 'kit-base';
+          if (caminho.includes('/src/core/') && !caminho.endsWith('/leaflet-loader.ts') && !caminho.endsWith('/texto-seguro.ts')) return 'kit-base';
           return undefined;
         },
         globals: {

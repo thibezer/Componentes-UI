@@ -66,3 +66,20 @@ export * from './feature_transformacoes';
 export * from './feature_trava';
 export * from './feature_comando';
 export * from './cotas';
+export {
+  ELIPSOIDE_GRS80, ELIPSOIDE_SAD69, RAIO_MEDIO_GRS80, METROS_POR_GRAU_ESFERICO,
+  geodesicoParaEcef, ecefParaGeodesico, sad69ParaSirgas, sirgasParaSad69, converterDatum,
+  type Elipsoide, type OpcoesDatum, type RealizacaoSad69, type DatumGeodesico
+} from './espaco/datum';
+export {
+  CALIBRACAO_ESPACIAL_PADRAO, sanearCalibracaoEspacial, ehDatumGeodesico, ehConvencaoAngulo, ehFormatoCoordenadaHud,
+  anguloParaMatematico, matematicoParaAngulo,
+  type CalibracaoEspacial, type ConvencaoAngulo, type FormatoCoordenadaHud
+} from './espaco/calibracao';
+export {
+  LATITUDE_MAX_MERCATOR, TAMANHO_TILE_MERCATOR, CIRCUNFERENCIA_EQUADOR_M,
+  escalaDoZoom, projetarMercator, projetarEm, latLonDoMundo, metrosPorPixel, tileDoPonto,
+  type PontoMundo, type TileXYZ
+} from './espaco/mercator';
+export { FUSO_UTM_MIN, FUSO_UTM_MAX, lerFusoUtm, latLonValido, lerNumeroCoordenada } from './espaco/coordenadas';
+export { ESPACO_GEOGRAFICO, ESPACO_PLANO, MM_POR_UNIDADE, deMm, paraMm, ehUnidadePrancha, type Espaco, type PlanoLocal, type TipoEspaco, type UnidadePrancha } from './espaco';

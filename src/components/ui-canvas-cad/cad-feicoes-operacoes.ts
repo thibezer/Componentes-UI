@@ -165,6 +165,7 @@ export class OperacoesFeicoes {
       modoCalculo?: ModoOffsetCalculo;
       fusoUtm?: number;
       altitudeM?: number;
+      referenciasAltitude?: ReadonlyArray<readonly [number, number, number]>;
     } = {}
   ): Feicao | null {
     const f = this.p.buscar(camadaId, id);
@@ -175,7 +176,7 @@ export class OperacoesFeicoes {
       ...(modoCalculo ? { modo: modoCalculo } : {}),
       fusoUtm: opcoes.fusoUtm ?? padrao.fusoUtm,
       altitudeM: opcoes.altitudeM ?? padrao.altitudeM,
-      referenciasAltitude: padrao.referenciasAltitude,
+      referenciasAltitude: opcoes.referenciasAltitude ?? padrao.referenciasAltitude,
       espaco: padrao.espaco
     };
     const geometria = offsetParalelo(f.geometria, metros, lado, calc);

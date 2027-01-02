@@ -458,14 +458,35 @@ export class UICanvasPranchaBase extends SafeHTMLElement {
 
   // ---------- exportação ----------
 
-  /** SVG da folha com os elementos (o mesmo plano de pintura da tela). */
+  /** SVG da folha com os elementos (o mesmo plano de pintura e camadas da tela). */
   exportarSvg(opcoes: Partial<OpcoesSvg> = {}): string {
-    return exportarSvg(this.c.doc.elementos, { largura: this.c.folha.largura, altura: this.c.folha.altura, fundo: '#ffffff', ...opcoes });
+    return exportarSvg(this.c.doc.elementos, {
+      largura: this.c.folha.largura,
+      altura: this.c.folha.altura,
+      fundo: '#ffffff',
+      camadas: this.c.camadas,
+      ...opcoes
+    });
   }
 
-  /** Pinta os elementos num contexto próprio (ex.: o PDF vetorial do app) com o mesmo código da tela. */
+  /** Pinta os elementos num contexto próprio (ex.: o PDF vetorial do app) com o mesmo código e camadas da tela. */
   desenharEm(ctx: ContextoPrancha2D | ContextoPranchaRelativo, opcoes: OpcoesPintura = {}): EstatisticasPintura {
-    return desenharElementos(ctx, this.c.doc.elementos, opcoes);
+    return desenharElementos(ctx, this.c.doc.elementos, { camadas: this.c.camadas, ...opcoes });
+  }
+
+  /** Calibração da prancha (unidade, DPI real da tela, escala cartográfica, origem das réguas e tolerâncias de snap). */
+  definirCalibracao(parcial: Partial<import('./prancha-calibracao').CalibracaoPrancha>) {
+    const cal = this.c.definirCalibracao(parcial);
+    this.c.vista.pxPorMm100 = cal.dpiTela / 25.4;
+    if (cal.unidade !== this.getAttribute('unidade') && this.hasAttribute('unidade')) {
+      this.setAttribute('unidade', cal.unidade);
+    }
+    this.c.emitirVista();
+    return cal;
+  }
+
+  obterCalibracao() {
+    return this.c.obterCalibracao();
   }
 
   /** Mede e pinta agora (sem esperar o próximo quadro). */

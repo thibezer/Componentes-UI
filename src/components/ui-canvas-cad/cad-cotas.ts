@@ -25,6 +25,8 @@ export interface PortasCotas extends Pick<PortasGestoCota, 'obterMapa' | 'buscar
   buscarFeicao: (camadaId: string, id: string) => Feicao | undefined;
   /** As teclas valem para este canvas? (mouse sobre ele ou foco dentro) */
   atalhosValem: () => boolean;
+  /** Altitude elipsoidal média (m) aplicada às medidas lineares das cotas. */
+  altitudeM?: () => number;
 }
 
 export class CotasCad {
@@ -184,6 +186,7 @@ export class CotasCad {
         const camada = desenharCota(map, c, this.estilo, {
           pane: PANE, renderer: this.renderer,
           destaque: c.id === this.selecionada ? COR_SELECAO : undefined,
+          altitudeM: this.p.altitudeM?.() ?? 0,
           aoClicar: () => { if (!this.gesto.modo) this.selecionar(c.id); }
         });
         if (camada) this.grupo.addLayer(camada);
@@ -219,7 +222,7 @@ export class CotasCad {
   private previsualizar(cota: Omit<Cota, 'id'> | null): void {
     this.provisoria?.clearLayers();
     if (!cota || !this.mapa || !this.renderer) return;
-    const camada = desenharCota(this.mapa, { ...cota, id: 'previa' }, this.estilo, { pane: PANE, renderer: this.renderer });
+    const camada = desenharCota(this.mapa, { ...cota, id: 'previa' }, this.estilo, { pane: PANE, renderer: this.renderer, altitudeM: this.p.altitudeM?.() ?? 0 });
     if (camada) this.provisoria?.addLayer(camada);
   }
 

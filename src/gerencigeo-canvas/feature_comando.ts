@@ -16,6 +16,9 @@ export type ComandoDigitado =
   | { tipo: 'polar'; distancia: number; angulo: number }
   | { tipo: 'relativo'; dx: number; dy: number }
   | { tipo: 'absoluto'; x: number; y: number }
+  | { tipo: 'utm'; este: number; norte: number; fuso?: number; hemisferio?: 'N' | 'S' }
+  | { tipo: 'latlon'; lat: number; lon: number }
+  | { tipo: 'dms'; textoA: string; textoB: string }
   /** `passo` `undefined` = alternar o padrão. */
   | { tipo: 'trava'; familia: 'orto' | 'polar'; passo: PassoTrava | undefined }
   | { tipo: 'concluir' }
@@ -84,6 +87,29 @@ export function interpretarComando(entrada: unknown): ComandoDigitado {
     const maximo = ferramenta === 'matriz' ? 4 : ferramenta === 'hachura' ? 3 : 2;
     return partes.length <= maximo && partes.every((v) => SO_NUMERO.test(v))
       ? { tipo: 'ferramenta', ferramenta, valores: partes.map(numero) } : invalido;
+  }
+
+  const utmMatch = new RegExp(`^utm\\s+${NUM}(?:\\s*;\\s*|\\s+)${NUM}(?:\\s+(\\d{1,2})\\s*([ns])?)?$`).exec(t);
+  if (utmMatch) {
+    const este = numero(utmMatch[1]);
+    const norte = numero(utmMatch[2]);
+    const fuso = utmMatch[3] ? Number(utmMatch[3]) : undefined;
+    const hemisferio = utmMatch[4] ? (utmMatch[4].toUpperCase() as 'N' | 'S') : undefined;
+    if (fuso !== undefined && (fuso < 1 || fuso > 60)) return invalido;
+    return { tipo: 'utm', este, norte, fuso, hemisferio };
+  }
+
+  const llMatch = new RegExp(`^ll\\s+${NUM}(?:\\s*;\\s*|\\s+)${NUM}$`).exec(t);
+  if (llMatch) {
+    const lat = numero(llMatch[1]);
+    const lon = numero(llMatch[2]);
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { tipo: 'latlon', lat, lon } : invalido;
+  }
+
+  // Par DMS explícito separado por `;` (ex.: `23°45'30"S;53°19'13"O`)
+  if (bruto.includes(';') && /[°º'"′″]/.test(bruto)) {
+    const partes = bruto.split(';').map((p) => p.trim()).filter(Boolean);
+    if (partes.length === 2) return { tipo: 'dms', textoA: partes[0], textoB: partes[1] };
   }
 
   const polar = POLAR.exec(t);

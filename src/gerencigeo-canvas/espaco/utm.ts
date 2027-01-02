@@ -14,9 +14,11 @@ export interface CoordenadaUTM {
 
 const UTM_K0 = 0.9996;
 
-/** Fuso UTM natural (1 a 60) para uma longitude em graus decimais. */
+/** Fuso UTM natural (1 a 60) para uma longitude em graus decimais (`NaN` se não finita). */
 export function fusoUtmNatural(lon: number): number {
-  return Math.max(1, Math.min(60, Math.floor((lon + 180) / 6) + 1));
+  if (!Number.isFinite(lon)) return NaN;
+  const lonNorm = ((((lon + 180) % 360) + 360) % 360) - 180;
+  return Math.max(1, Math.min(60, Math.floor((lonNorm + 180) / 6) + 1));
 }
 
 /**
@@ -45,7 +47,11 @@ export function latLonParaUtmExato(lat: number, lon: number, fusoForcado?: numbe
   const n = GRS80_A / Math.sqrt(1 - GRS80_E2 * sinPhi * sinPhi);
   const t = tanPhi * tanPhi;
   const c = GRS80_EP2 * cosPhi * cosPhi;
-  const a = (lambda - lon0) * cosPhi;
+  // Normaliza Δλ para [-π, π] para evitar explosão numérica no antimeridiano com `fusoForcado`
+  let dLon = lambda - lon0;
+  while (dLon > Math.PI) dLon -= 2 * Math.PI;
+  while (dLon < -Math.PI) dLon += 2 * Math.PI;
+  const a = dLon * cosPhi;
 
   const e4 = GRS80_E2 * GRS80_E2;
   const e6 = e4 * GRS80_E2;
@@ -151,7 +157,8 @@ export function utmParaLatLon(
   ) / cos1;
 
   const lat = (latRad * 180) / Math.PI;
-  const lon = (lonRad * 180) / Math.PI;
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  let lon = (lonRad * 180) / Math.PI;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90) return null;
+  lon = ((((lon + 180) % 360) + 360) % 360) - 180;
   return [lat, lon];
 }

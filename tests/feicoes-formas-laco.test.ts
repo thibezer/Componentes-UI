@@ -4,6 +4,7 @@ import { GerenciadorFeicoes } from '../src/components/ui-canvas-cad/cad-feicoes'
 import { CanvasLayerManager } from '../src/gerencigeo-canvas/layer_manager';
 import type { ControleDesenho } from '../src/gerencigeo-canvas/feature_desenho_controle';
 import { gerarElipse, gerarEstrela, gerarPoligonoRegular } from '../src/gerencigeo-canvas/feature_formas';
+import { ESPACO_GEOGRAFICO } from '../src/gerencigeo-canvas/espaco';
 import { feicaoNoLaco } from '../src/gerencigeo-canvas/feature_caixa';
 import { interpretarFerramentas } from '../src/components/ui-canvas-cad/cad-ferramentas-barra';
 import type { Feicao, LatLonPar } from '../src/gerencigeo-canvas/feature_types';
@@ -53,9 +54,10 @@ describe('formas de dois cliques', () => {
   it('estrela alterna raio externo e interno (45%)', () => {
     const c: LatLonPar = [0.5, 10];
     const e = gerarEstrela(c, [0.5, 10.01])!;
-    const raio = (p: LatLonPar) => Math.hypot(p[0] - c[0], (p[1] - c[1]) * Math.cos((c[0] * Math.PI) / 180));
-    expect(raio(e[0])).toBeCloseTo(0.01, 6);
-    expect(raio(e[1])).toBeCloseTo(0.0045, 6);
+    const fator = ESPACO_GEOGRAFICO.fatorEixo(c);
+    const raio = (p: LatLonPar) => Math.hypot(p[0] - c[0], (p[1] - c[1]) * fator);
+    expect(raio(e[0])).toBeCloseTo(0.01 * fator, 6);
+    expect(raio(e[1])).toBeCloseTo(0.0045 * fator, 6);
   });
 
   it('elipse, hexágono e estrela criam polígonos na camada de desenho', () => {

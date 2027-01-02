@@ -4,6 +4,7 @@ import L from 'leaflet';
 import type { LatLonPar } from '../feature_types';
 import { distanciaMetros } from '../feature_metricas';
 import { ESPACO_GEOGRAFICO } from '../espaco';
+import { metrosPorPixel } from '../espaco/mercator';
 import { resolverEstiloCota, textoDaCota } from './estilo';
 import { larguraTexto, tracarAngular, tracarLinear, type XY } from './geometria';
 import type { Cota, EstiloCota } from './tipos';
@@ -13,23 +14,56 @@ export interface OpcoesDesenhoCota {
   renderer: L.Renderer;
   /** Cor de destaque (cota selecionada). */
   destaque?: string;
+  /** Altitude elipsoidal média (m) aplicada às medidas lineares `(R + h) / R`. */
+  altitudeM?: number;
   aoClicar?: () => void;
 }
 
-/** Distância real medida (m) entre os dois pontos, na direção da cota linear. */
-export function medidaLinear(cota: Cota): number {
+/** Distância real medida (m) entre os dois pontos, na direção da cota linear (simétrica em `horizontal` e `vertical`). */
+export function medidaLinear(cota: Cota, altitudeM = 0): number {
   const [a, b] = cota.pontos;
-  if (cota.tipo === 'horizontal') return distanciaMetros(a, [a[0], b[1]]);
-  if (cota.tipo === 'vertical') return distanciaMetros(a, [b[0], a[1]]);
-  return distanciaMetros(a, b);
+  if (cota.tipo === 'horizontal') {
+    const latMedia = (a[0] + b[0]) / 2;
+    return distanciaMetros([latMedia, a[1]], [latMedia, b[1]], altitudeM);
+  }
+  if (cota.tipo === 'vertical') return distanciaMetros(a, [b[0], a[1]], altitudeM);
+  return distanciaMetros(a, b, altitudeM);
 }
 
-/** Estilo com as medidas convertidas para px no local da cota. */
+const VOLTA = 2 * Math.PI;
+const positivoAng = (a: number): number => ((a % VOLTA) + VOLTA) % VOLTA;
+
+/**
+ * Ângulo real em graus no plano local GRS80 centrado em `vertice`, escolhendo o mesmo setor indicado por `posicao`.
+ * Evita tanto o arredondamento em pixels do Leaflet quanto a distorção angular do Web Mercator.
+ */
+export function medidaAngularTerreno(
+  vertice: LatLonPar,
+  p1: LatLonPar,
+  p2: LatLonPar,
+  posicao: LatLonPar
+): number | null {
+  if (![vertice, p1, p2, posicao].every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) {
+    return null;
+  }
+  const pl = ESPACO_GEOGRAFICO.planoLocal(vertice);
+  const v1 = pl.paraXY(p1);
+  const v2 = pl.paraXY(p2);
+  const vp = pl.paraXY(posicao);
+  if (Math.hypot(v1[0], v1[1]) < 1e-12 || Math.hypot(v2[0], v2[1]) < 1e-12) return null;
+  const a1 = Math.atan2(v1[1], v1[0]);
+  const a2 = Math.atan2(v2[1], v2[0]);
+  const onde = Math.atan2(vp[1], vp[0]);
+  let arco = positivoAng(a2 - a1);
+  if (positivoAng(onde - a1) > arco) arco = VOLTA - arco;
+  return arco < 1e-9 ? null : (arco * 180) / Math.PI;
+}
+
+/** Estilo com as medidas convertidas para px no local da cota (sem arredondamento prematuro; nunca zera em zoom baixo). */
 function emPixels(map: L.Map, e: EstiloCota, local: LatLonPar): EstiloCota {
   if (e.unidade === 'px') return e;
-  const a = map.latLngToLayerPoint(local);
-  const b = map.latLngToLayerPoint(ESPACO_GEOGRAFICO.deslocar(local, 1000, 0));
-  const k = a.distanceTo(b) / 1000 || 0;
+  const mpp = metrosPorPixel(local[0], map.getZoom());
+  const k = Number.isFinite(mpp) && mpp > 0 ? 1 / mpp : 0;
   return {
     ...e,
     distancia: e.distancia === null ? null : e.distancia * k,
@@ -48,9 +82,10 @@ export function desenharCota(map: L.Map, cota: Cota, geral: Partial<EstiloCota>,
   if (cota.tipo === 'angular') {
     t = tracarAngular(pts[0], pts[1], pts[2], px(cota.posicao), e);
     if (!t) return null;
-    texto = textoDaCota(cota, t.graus ?? 0, estilo);
+    const grausTerreno = medidaAngularTerreno(cota.pontos[0], cota.pontos[1], cota.pontos[2], cota.posicao);
+    texto = textoDaCota(cota, grausTerreno ?? t.graus ?? 0, estilo);
   } else {
-    texto = textoDaCota(cota, medidaLinear(cota), estilo);
+    texto = textoDaCota(cota, medidaLinear(cota, o.altitudeM ?? 0), estilo);
     t = tracarLinear(cota.tipo, pts[0], pts[1], px(cota.posicao), e, larguraTexto(texto, e.alturaTexto));
     if (!t) return null;
   }

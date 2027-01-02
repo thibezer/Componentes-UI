@@ -219,4 +219,10 @@ export interface CanvasRenderContext {
   qualidade?: () => import('./qualidade').PerfilQualidade;
   /** Rótulos das feições visíveis (atributo `sem-rotulos` do componente desliga todos). Ausente = visíveis. */
   rotulosVisiveis?: () => boolean;
+  /** Fuso UTM explícito (`1..60`) ou `'auto'` (fuso natural da vista/ponto). Usado pela grade UTM real. */
+  fusoUtm?: number | 'auto';
+  /** Passo fixo da grade UTM real em metros (`null` = automático conforme zoom). */
+  gradeUtmPassoM?: number | null;
+  /** Aceita a coordenada (0, 0) exata também nos renderizadores legados. */
+  aceitarOrigem?: boolean;
 }

@@ -1,5 +1,4 @@
-import { corSegura } from '../motor/estilo';
-import { escaparHtml } from '../../components/ui-cores/cores-utils';
+import { corSegura, escaparHtml } from '../../core/texto-seguro';
 import type { Matriz2D } from '../espaco/espaco_matriz';
 import { planejarElementos, caminhoFinito, type Caminho, type ItemPintura, type SombraPlanejada, type TextoPlanejado } from './pintura_plano';
 import type { CamadaPrancha, ElementoGrafico } from './tipos';
@@ -58,7 +57,14 @@ function textoParaSvg(tx: TextoPlanejado, cor: string, opac: number, f: (n: numb
   const linhas = tx.linhas
     .map((l, i) => `<tspan x="0" y="${f(i * tx.tamanho * tx.entrelinha)}">${escaparHtml(l)}</tspan>`)
     .join('');
-  return `<text transform="${matrizSvg(tx.matriz, f)}" font-size="${f(tx.tamanho)}" font-family="${atr(tx.fonte)}" text-anchor="${ancora}" fill="${atr(corSegura(cor, '#000000'))}" xml:space="preserve"${opacidade('fill-opacity', opac, f)}>${linhas}</text>`;
+  const preencher = tx.preencher !== false;
+  const fillAttr = preencher
+    ? `fill="${atr(corSegura(cor, '#000000'))}"${opacidade('fill-opacity', opac, f)}`
+    : 'fill="none"';
+  const tracoAttr = tx.traco
+    ? ` stroke="${atr(corSegura(tx.traco.cor, '#000000'))}" stroke-width="${f(tx.traco.largura)}"${opacidade('stroke-opacity', tx.traco.opacidade, f)} paint-order="stroke fill"`
+    : '';
+  return `<text transform="${matrizSvg(tx.matriz, f)}" font-size="${f(tx.tamanho)}" font-family="${atr(tx.fonte)}" text-anchor="${ancora}" ${fillAttr}${tracoAttr} xml:space="preserve">${linhas}</text>`;
 }
 
 /** Caixa dos pontos dos caminhos (para a região do filtro de desfoque). */

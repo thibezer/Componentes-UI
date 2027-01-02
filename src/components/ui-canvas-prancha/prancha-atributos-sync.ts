@@ -1,4 +1,5 @@
 import { ehUnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
+import { lerOrigemRegua } from './prancha-calibracao';
 import type { ControladorPrancha } from './prancha-controlador';
 import { lerFerramentasPermitidas } from './prancha-paleta';
 import { ehFerramentaPrancha } from './tipos';
@@ -11,7 +12,8 @@ import { ehFerramentaPrancha } from './tipos';
 /** Atributos observados (literais, para o manifesto e os tipos React/Vue). */
 export const ATRIBUTOS_PRANCHA = [
   'largura', 'altura', 'unidade', 'grade', 'mostrar-grade', 'sem-reguas', 'sem-snap', 'sem-guias-inteligentes', 'ferramenta',
-  'rotulo', 'somente-leitura', 'passo-teclado', 'margens', 'teclado', 'ajustar-ao-abrir', 'ferramentas'
+  'rotulo', 'somente-leitura', 'passo-teclado', 'margens', 'teclado', 'ajustar-ao-abrir', 'ferramentas',
+  'dpi-tela', 'escala-cartografica', 'origem-regua', 'tolerancia-snap'
 ] as const;
 
 /** `margens="e d s i"` (mm): 4 números (esquerda direita superior inferior) ou 1 (as quatro). Inválido = sem margens. */
@@ -79,6 +81,22 @@ export function aplicarAtributoPrancha(c: ControladorPrancha, nome: string, valo
     case 'margens':
       c.margens = lerMargens(valor);
       break;
+    case 'dpi-tela': {
+      const cal = c.definirCalibracao({ dpiTela: numero(valor, 96, 36, 600) });
+      c.vista.pxPorMm100 = cal.dpiTela / 25.4;
+      return false;
+    }
+    case 'escala-cartografica':
+      c.definirCalibracao({ escalaCartografica: numero(valor, 1, 0.001, 1_000_000) });
+      return false;
+    case 'origem-regua': {
+      const o = lerOrigemRegua(valor);
+      c.definirCalibracao({ origemRegua: o ?? 'folha' });
+      return false;
+    }
+    case 'tolerancia-snap':
+      c.definirCalibracao({ toleranciaSnapPx: numero(valor, 8, 1, 48) });
+      return false;
     default:
       break;
   }

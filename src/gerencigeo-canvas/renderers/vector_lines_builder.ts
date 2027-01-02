@@ -62,9 +62,10 @@ export function rebuildVectorLines(
   const opacity = 1; // a opacidade da camada é do pane (LayerManager)
   const isInteractive = layerDef.interativo && !layerDef.bloqueada;
 
+  const opNorm = { aceitarOrigem: context.aceitarOrigem };
   const pontos: any[] = [];
   pontosOriginais.forEach(p => {
-    const coord = parseCoordenada(p.lat ?? p.latitude ?? p.y, p.lon ?? p.lng ?? p.longitude ?? p.x);
+    const coord = parseCoordenada(p.lat ?? p.latitude ?? p.y, p.lon ?? p.lng ?? p.longitude ?? p.x, opNorm);
     if (coord) {
       pontos.push({ ...p, lat: coord.lat, lon: coord.lon });
     }
@@ -76,7 +77,7 @@ export function rebuildVectorLines(
     if (context.pontos) {
       const cp = context.pontos.find(item => String(item.id) === String(id));
       if (cp) {
-        const coord = parseCoordenada(cp.lat, cp.lon);
+        const coord = parseCoordenada(cp.lat, cp.lon, opNorm);
         if (coord) return { ...cp, lat: coord.lat, lon: coord.lon };
       }
     }
@@ -89,7 +90,7 @@ export function rebuildVectorLines(
       const pIni = findPonto(c.origemId);
       const pFim = findPonto(c.destinoId);
 
-      if (pIni && pFim && pIni.lat && pIni.lon && pFim.lat && pFim.lon) {
+      if (pIni && pFim && Number.isFinite(pIni.lat) && Number.isFinite(pIni.lon) && Number.isFinite(pFim.lat) && Number.isFinite(pFim.lon)) {
         const isDashed = c.tipoLinha === 'tracejada' || c.estilo?.tipoLinha === 'tracejada';
         const color = c.estilo?.cor || c.estilo?.color || layerDef.estilo.corPrimaria || '#00f5a0';
         const lineWeight = c.estilo?.espessura || c.estilo?.weight || weight;
@@ -199,7 +200,7 @@ export function rebuildVectorLines(
       const pIni = pontos.find(p => String(p.id) === String(s.ponto_inicio_id));
       const pFim = pontos.find(p => String(p.id) === String(s.ponto_fim_id));
 
-      if (pIni && pFim && pIni.lat && pIni.lon && pFim.lat && pFim.lon) {
+      if (pIni && pFim && Number.isFinite(pIni.lat) && Number.isFinite(pIni.lon) && Number.isFinite(pFim.lat) && Number.isFinite(pFim.lon)) {
         const tipoLim = s.tipo_limite_sigef || s.tipo_limite || '';
         const metodoPos = s.metodo_posicionamento_sigef || s.metodo_posicionamento || '';
         const defaultColor = tipoLim === 'LA1' ? '#10b981' : (tipoLim === 'LN1' ? '#3b82f6' : '#00f5a0');

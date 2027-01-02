@@ -366,10 +366,13 @@ export function buscarSnap(
       continue;
     }
 
-    // trechos: cada parte de uma linha (vértices de todas as partes atraem; o último de uma parte não liga ao primeiro da
-    // seguinte) ou o anel externo do polígono (fechado). O vértice em arrasto só existe na edição, que é de uma parte só.
+    // trechos: cada parte de uma linha ou todos os anéis do polígono (externo + furos/ilhas).
     const trechos: Array<{ pts: LatLonPar[]; fechado: boolean }> =
-      g.tipo === 'LineString' ? partesDaLinha(g).map((pts) => ({ pts, fechado: false })) : [{ pts: verticesDe(g), fechado: g.tipo === 'Polygon' }];
+      g.tipo === 'LineString'
+        ? partesDaLinha(g).map((pts) => ({ pts, fechado: false }))
+        : g.tipo === 'Polygon'
+          ? g.aneis.map((pts) => ({ pts, fechado: true }))
+          : [{ pts: verticesDe(g), fechado: false }];
     const arrastado = propria ? excluir!.vertice : undefined;
 
     if (usaCentroGeometrico && !propria && g.tipo === 'Polygon' && trechos[0]) {
