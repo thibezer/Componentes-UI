@@ -20,7 +20,6 @@ import { assinarComandos, ehComandoPrancha } from './prancha-bus';
 import { ATRIBUTOS_PRANCHA, aplicarAtributoPrancha, lerAjusteAoAbrir, lerMargens } from './prancha-atributos-sync';
 import { anunciar, textoZoom } from './prancha-acessibilidade';
 import { resolverCores } from './prancha-cores';
-import { PX_POR_MM_100 } from './prancha-vista';
 import { garantirMedidorTexto } from './prancha-medidor-texto';
 import * as cmd from './prancha-comandos';
 import {
@@ -420,7 +419,7 @@ export class UICanvasPranchaBase extends SafeHTMLElement {
     const margem = Number.isFinite(opcoes?.margem) && (opcoes.margem as number) >= 0 ? (opcoes.margem as number) : 48;
     const teto = Number.isFinite(opcoes?.zoomMaximo) && (opcoes.zoomMaximo as number) > 0 ? (opcoes.zoomMaximo as number) : 800;
     if (!this.c.vista.enquadrar(caixa, margem)) return false;
-    const maximo = (teto / 100) * PX_POR_MM_100;
+    const maximo = (teto / 100) * this.c.vista.pxPorMm100;
     if (this.c.vista.zoom > maximo) this.c.vista.definirZoomCentrado(maximo, caixa);
     this.c.emitirVista();
     return true;
@@ -428,7 +427,7 @@ export class UICanvasPranchaBase extends SafeHTMLElement {
 
   /** Zoom em % (100% = tamanho real a 96 dpi), no centro da vista. */
   definirZoom(percentual: number): void {
-    if (this.c.vista.definirZoom((percentual / 100) * PX_POR_MM_100)) { this.c.emitirVista(); this.c.anunciar(textoZoom(this.c.vista.zoomPercentual)); }
+    if (this.c.vista.definirZoom((percentual / 100) * this.c.vista.pxPorMm100)) { this.c.emitirVista(); this.c.anunciar(textoZoom(this.c.vista.zoomPercentual)); }
   }
 
   aproximar(): void { this.definirZoom(this.c.vista.zoomPercentual * 1.25); }

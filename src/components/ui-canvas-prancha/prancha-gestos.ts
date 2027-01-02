@@ -152,7 +152,7 @@ export function moverGesto(c: ControladorPrancha, g: GestoSelecao, p: Par, mod: 
           dy = s.ponto[1] - g.inicio[1];
         } else if (g.caixa && c.guiasInteligentes) {
           const movida = { ...g.caixa, x: g.caixa.x + dx, y: g.caixa.y + dy };
-          const r = guiasInteligentes(movida, referencias(c, movida, fora), 6 / c.vista.zoom);
+          const r = guiasInteligentes(movida, referencias(c, movida, fora), c.toleranciaGuiasPx / c.vista.zoom);
           dx += r.correcao[0];
           dy += r.correcao[1];
           ui.linhasInteligentes = r.linhas;

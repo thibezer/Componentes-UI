@@ -141,7 +141,7 @@ export class UICanvasPrancha extends UICanvasPranchaBase {
    */
   categoriasDePropriedades(): CategoriaPainelPrancha[] {
     const sel = this.c.doc.elementosSelecionados();
-    if (sel.length > 0) return categoriasDePropriedades(sel, this.c.unidade);
+    if (sel.length > 0) return categoriasDePropriedades(sel, this.c.unidade, { origemMm: this.c.origemMm(), escalaCartografica: this.c.escalaCartografica });
     return categoriasSemSelecao({ largura: this.c.folha.largura, altura: this.c.folha.altura, unidade: this.c.unidade, grade: this.c.grade, margens: this.c.margens });
   }
 

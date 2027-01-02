@@ -16,6 +16,7 @@ type Cubica = [XY, XY, XY, XY];
 const EPS = 1e-9;
 const NIVEL_MAX = 6;
 const LIMITE_ESQUADRIA = 2.5;
+const LIMIAR_CANTO_SEN = Math.sin(Math.PI / 180);
 
 const sub = (a: XY, b: XY): XY => [a[0] - b[0], a[1] - b[1]];
 const somar = (a: XY, b: XY): XY => [a[0] + b[0], a[1] + b[1]];
@@ -175,7 +176,7 @@ export function deslocarCurvaXY(nos: NoCurva[], fechada: boolean, d: number): No
     const ib = k % nSeg;
     const ta = tangenteNaPonta(segs[ia], true);
     const tb = tangenteNaPonta(segs[ib], false);
-    const canto = !!ta && !!tb && (Math.abs(cruz(ta, tb)) > 1e-6 || ta[0] * tb[0] + ta[1] * tb[1] < 0);
+    const canto = !!ta && !!tb && (Math.abs(cruz(ta, tb)) > LIMIAR_CANTO_SEN || ta[0] * tb[0] + ta[1] * tb[1] < 0);
     if (ta && tb && canto && cruz(ta, tb) * d > 0) {
       // canto interno: apara as duas curvas na interseção
       const ant = pecas[ia];
@@ -199,6 +200,12 @@ export function deslocarCurvaXY(nos: NoCurva[], fechada: boolean, d: number): No
     };
     if (dist(qa, qb) < 1e-7 * (1 + Math.abs(d))) {
       saida.push(marcar(criarNo(qa, ea, sb)));
+      return;
+    }
+    if (!canto) {
+      const meio: XY = [(qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2];
+      const da = sub(meio, qa), db = sub(meio, qb);
+      saida.push(marcar(criarNo(meio, ea && somar(ea, da), sb && somar(sb, db))));
       return;
     }
     if (ta && tb) {

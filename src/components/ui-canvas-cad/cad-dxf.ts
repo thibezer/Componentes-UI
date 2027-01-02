@@ -4,7 +4,8 @@ import {
   exportarDxf, importarDxf, importarDxfAsync,
   type OpcoesExportarDxf, type OpcoesImportarDxf, type ResultadoExportacaoDxf, type ResultadoImportacaoDxf
 } from '../../gerencigeo-canvas/dxf';
-import type { Feicao } from '../../gerencigeo-canvas/feature_types';
+import { partesDaLinha, type Feicao } from '../../gerencigeo-canvas/feature_types';
+import { fusoUtmNatural } from '../../gerencigeo-canvas/espaco/utm';
 import type { OpcoesCamadaFeicoes, ResultadoLote, LoteFeicoes } from './cad-feicoes-tipos';
 
 export interface OpcoesImportarDxfCad extends OpcoesImportarDxf {
@@ -84,12 +85,10 @@ export function exportarDxfDoCanvas(h: HospedeiroDxf, opcoes?: OpcoesExportarDxf
       let lon = -48;
       if (prim) {
         const g = prim.geometria;
-        const p = g.tipo === 'LineString' ? g.coordenadas?.[0] : g.tipo === 'Polygon' ? g.aneis?.[0]?.[0] : g.tipo === 'Circle' ? g.centro : g.coordenada;
+        const p = g.tipo === 'LineString' ? partesDaLinha(g)[0]?.[0] : g.tipo === 'Polygon' ? g.aneis?.[0]?.[0] : g.tipo === 'Circle' ? g.centro : g.coordenada;
         if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) { lat = p[0]; lon = p[1]; }
       }
-      const fuso = cal.fusoUtm !== 'auto'
-        ? cal.fusoUtm
-        : Math.max(1, Math.min(60, Math.floor((lon + 180) / 6) + 1));
+      const fuso = cal.fusoUtm !== 'auto' ? cal.fusoUtm : fusoUtmNatural(lon);
       opcoesEfetivas = {
         ...opcoes,
         sistema: {

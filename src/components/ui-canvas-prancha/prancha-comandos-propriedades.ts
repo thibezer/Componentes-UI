@@ -1,7 +1,7 @@
 import { paraMm, type UnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
-import { compor, escala, rotacao, translacao, type Matriz2D } from '../../gerencigeo-canvas/espaco/espaco_matriz';
+import { compor, escala, inverter, rotacao, translacao, type Matriz2D } from '../../gerencigeo-canvas/espaco/espaco_matriz';
 import { limitesNaFolha } from '../../gerencigeo-canvas/prancha/elemento_geometria';
-import { pivoNaFolha, transformarElemento, transformarElementos } from '../../gerencigeo-canvas/prancha/elemento_transformacao';
+import { caixaOrientada, pivoNaFolha, transformarElemento, transformarElementos } from '../../gerencigeo-canvas/prancha/elemento_transformacao';
 import {
   comPropriedade, ehPropriedadeDeGeometria, ehPropriedadePrancha, rotacaoEmGraus
 } from '../../gerencigeo-canvas/prancha/propriedades';
@@ -39,26 +39,32 @@ function comGeometria(sel: readonly ElementoGrafico[], id: string, nMm: number):
   else if (id === 'geometria.y') m = translacao(0, nMm - caixa.y);
   else if (id === 'geometria.largura' && nMm > 0 && caixa.largura > 0) {
     // Elemento único rotacionado: escala no referencial local para não introduzir cisalhamento
-    if (sel.length === 1) {
-      const ang = rotacaoEmGraus(sel[0]);
-      if (Math.abs(ang % 90) > 1e-4) {
-        const el = sel[0];
-        const p = pivoNaFolha(el) ?? [caixa.x + caixa.largura / 2, caixa.y + caixa.altura / 2];
-        const rad = (ang * Math.PI) / 180;
-        const ml = compor(rotacao(-rad, p), escala(nMm / caixa.largura, 1, p), rotacao(rad, p));
-        return [transformarElemento(el, ml)];
+    if (sel.length === 1 && Math.abs(rotacaoEmGraus(sel[0]) % 90) > 1e-4) {
+      const co = caixaOrientada(sel[0]);
+      const inv = co ? inverter(co.quadro) : null;
+      if (co && inv) {
+        const dxLocal = co.max[0] - co.min[0];
+        const largReal = Math.hypot(co.quadro.a * dxLocal, co.quadro.b * dxLocal);
+        const centroLocal: [number, number] = [(co.min[0] + co.max[0]) / 2, (co.min[1] + co.max[1]) / 2];
+        if (largReal > 1e-9) {
+          const ml = compor(inv, escala(nMm / largReal, 1, centroLocal), co.quadro);
+          return [transformarElemento(sel[0], ml)];
+        }
       }
     }
     m = escala(nMm / caixa.largura, 1, [caixa.x, caixa.y]);
   } else if (id === 'geometria.altura' && nMm > 0 && caixa.altura > 0) {
-    if (sel.length === 1) {
-      const ang = rotacaoEmGraus(sel[0]);
-      if (Math.abs(ang % 90) > 1e-4) {
-        const el = sel[0];
-        const p = pivoNaFolha(el) ?? [caixa.x + caixa.largura / 2, caixa.y + caixa.altura / 2];
-        const rad = (ang * Math.PI) / 180;
-        const ml = compor(rotacao(-rad, p), escala(1, nMm / caixa.altura, p), rotacao(rad, p));
-        return [transformarElemento(el, ml)];
+    if (sel.length === 1 && Math.abs(rotacaoEmGraus(sel[0]) % 90) > 1e-4) {
+      const co = caixaOrientada(sel[0]);
+      const inv = co ? inverter(co.quadro) : null;
+      if (co && inv) {
+        const dyLocal = co.max[1] - co.min[1];
+        const altReal = Math.hypot(co.quadro.c * dyLocal, co.quadro.d * dyLocal);
+        const centroLocal: [number, number] = [(co.min[0] + co.max[0]) / 2, (co.min[1] + co.max[1]) / 2];
+        if (altReal > 1e-9) {
+          const ml = compor(inv, escala(1, nMm / altReal, centroLocal), co.quadro);
+          return [transformarElemento(sel[0], ml)];
+        }
       }
     }
     m = escala(1, nMm / caixa.altura, [caixa.x, caixa.y]);
@@ -87,15 +93,21 @@ export function aplicarPropriedade(c: ControladorPrancha, id: string, valor: unk
   if (sel.length === 0) { c.recusar('propriedade', 'bloqueado'); return false; }
 
   const un: UnidadePrancha = unidade ?? c.unidade;
+  const orig = typeof c.origemMm === 'function' ? c.origemMm() : [0, 0];
+  const esc = Number.isFinite(c.escalaCartografica) && c.escalaCartografica > 0 ? c.escalaCartografica : 1;
   if (id === 'geometria.raio') {
     const n = numero(valor);
     if (n === null || n < 0) { c.recusar('propriedade', 'geometria-invalida'); return false; }
-    return definirRaiosCantosSelecao(c, paraMm(n, un));
+    return definirRaiosCantosSelecao(c, paraMm(n, un) / esc);
   }
   let novos: ElementoGrafico[] | null;
   if (ehPropriedadeDeGeometria(id)) {
     const n = numero(valor);
-    const nMm = n === null ? null : id === 'geometria.rotacao' ? n : paraMm(n, un);
+    const nMm = n === null ? null
+      : id === 'geometria.rotacao' ? n
+      : id === 'geometria.x' ? paraMm(n, un) / esc + orig[0]
+      : id === 'geometria.y' ? paraMm(n, un) / esc + orig[1]
+      : paraMm(n, un) / esc;
     novos = nMm === null ? null : comGeometria(sel, id, nMm);
   } else {
     const trocas = sel.map((e) => comPropriedade(e, id, valor));

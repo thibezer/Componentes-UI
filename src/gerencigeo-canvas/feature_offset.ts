@@ -3,7 +3,6 @@ import { offsetParalelo, type LadoOffset, type OpcoesCalculoOffset } from './fea
 import { ladoEDistanciaComPlanoLocal, ladoEDistanciaPlano } from './feature_offset_plano';
 import { ladoEDistanciaElipsoide } from './feature_offset_elipsoide';
 import type { Espaco } from './espaco/espaco_tipos';
-import { ESPACO_GEOGRAFICO } from './espaco/espaco_geografico';
 
 /*
  * Offset interativo (estilo CAD), parte pura: dado o objeto escolhido e a posição do cursor, de que lado do objeto o
@@ -36,7 +35,7 @@ const ehEspaco = (v: unknown): v is Espaco => !!v && typeof v === 'object' && ty
 export function ladoEDistancia(
   g: GeometriaFeicao,
   cursor: LatLonPar,
-  opcoesOuEspaco: Espaco | OpcoesCalculoOffset = ESPACO_GEOGRAFICO
+  opcoesOuEspaco: Espaco | OpcoesCalculoOffset = {}
 ): { lado: LadoOffset; distancia: number } | null {
   if (!aceitaOffset(g) || !Number.isFinite(cursor[0]) || !Number.isFinite(cursor[1])) return null;
   if (ehEspaco(opcoesOuEspaco)) {
@@ -63,7 +62,7 @@ export function previaOffset(
   g: GeometriaFeicao,
   cursor: LatLonPar,
   distanciaFixa: number | null,
-  opcoesOuEspaco: Espaco | OpcoesCalculoOffset = ESPACO_GEOGRAFICO
+  opcoesOuEspaco: Espaco | OpcoesCalculoOffset = {}
 ): PreviaOffset | null {
   const le = ladoEDistancia(g, cursor, opcoesOuEspaco);
   if (!le) return null;

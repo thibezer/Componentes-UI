@@ -12,6 +12,7 @@ import { ELIPSOIDE_GRS80, ELIPSOIDE_SAD69, converterDatum, type DatumGeodesico }
 import { fusoUtmNatural, utmParaLatLon } from '../../gerencigeo-canvas/espaco/utm';
 import { parseCoordenada } from '../../gerencigeo-canvas/espaco/coordenadas';
 import { anguloParaMatematico, type ConvencaoAngulo } from '../../gerencigeo-canvas/espaco/calibracao';
+import { fatorAltitude } from '../../gerencigeo-canvas/feature_metricas';
 import type { LatLonPar } from '../../gerencigeo-canvas/feature_types';
 
 export interface ResultadoComando {
@@ -26,6 +27,7 @@ export interface OpcoesExecucaoComando {
   datum?: DatumGeodesico;
   hemisferioPadrao?: 'N' | 'S';
   centroMapa?: LatLonPar | null;
+  altitudeM?: number;
 }
 
 export interface PortasComando {
@@ -85,8 +87,9 @@ export function executarComando(texto: unknown, p: PortasComando): ResultadoComa
 
   const op = p.opcoes?.() ?? {};
   const datum = op.datum ?? 'SIRGAS2000';
+  const alt = Number.isFinite(op.altitudeM) ? op.altitudeM! : 0;
   const paraSirgas = (lat: number, lon: number): LatLonPar =>
-    datum === 'SIRGAS2000' || datum === 'WGS84' ? [lat, lon] : converterDatum(lat, lon, datum, 'SIRGAS2000');
+    datum === 'SIRGAS2000' || datum === 'WGS84' ? [lat, lon] : converterDatum(lat, lon, datum, 'SIRGAS2000', alt);
 
   let ponto: LatLonPar;
   if (c.tipo === 'absoluto') {
@@ -114,7 +117,8 @@ export function executarComando(texto: unknown, p: PortasComando): ResultadoComa
     const angMat = c.tipo === 'polar' ? anguloParaMatematico(c.angulo, op.convencaoAngulo ?? 'matematico') : 0;
     const rad = (angMat * Math.PI) / 180;
     const [dx, dy] = c.tipo === 'polar' ? [c.distancia * Math.cos(rad), c.distancia * Math.sin(rad)] : [c.dx, c.dy];
-    ponto = ESPACO_GEOGRAFICO.deslocar(ancora, dx, dy);
+    const k = fatorAltitude(alt);
+    ponto = ESPACO_GEOGRAFICO.deslocar(ancora, dx / k, dy / k);
   }
   d.cancelarEntrada();
   return d.clicarEm(ponto) ? feito() : recusa('Ponto recusado');

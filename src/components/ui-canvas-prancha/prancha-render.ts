@@ -116,7 +116,7 @@ export class RenderizadorPrancha {
     this.ajustar(this.cv.sobreposicao, v.largura, v.altura, v.dpr);
     const elementos = c.elementosVisiveis();
     const chave = [v.zoom, v.pan[0], v.pan[1], v.largura, v.altura, v.dpr, c.folha.largura, c.folha.altura, c.mostrarGrade ? c.grade : 0,
-      Object.values(c.cores).join(), assinaturaCamadas(c.camadas), c.isolado ?? '', assinaturaMargens(c.margens)].join('|');
+      Object.values(c.cores).join(), assinaturaCamadas(c.camadas), c.isolado ?? '', assinaturaMargens(c.margens), c.origemMm().join(',')].join('|');
     const base = this.ctx('base', this.cv.base);
     if (base && (mudouBase || elementos !== this.ultimaBase.elementos || chave !== this.ultimaBase.texto)) {
       try {

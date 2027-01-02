@@ -61,6 +61,8 @@ export interface PortasDesenho {
   hudsDesenho?: () => { desenho?: OpcaoHud<ControleDesenho>; offset?: OpcaoHud<ControleOffset> };
   /** Visual do rótulo do offset escolhido pelo consumidor. */
   rotuloOffset?: () => OpcaoVisual<InfoRotuloOffset> | undefined;
+  /** Altitude elipsoidal de referência (m) aplicada às medições e ao HUD de desenho. */
+  altitudeM?: () => number;
 }
 
 export class FerramentasDesenho {
@@ -166,6 +168,7 @@ export class FerramentasDesenho {
         aoEstado: (estado) => this.p.emitir('cad-desenho-estado', estado),
         aoAviso: (texto) => this.p.emitir('cad-desenho-aviso', { texto }),
         aoSolicitarEntrada: (estado, tecla) => this.solicitarEntrada(estado, tecla),
+        altitudeM: () => this.p.altitudeM?.() ?? 0,
         aoDesativar: () => {
           this.p.emitir('cad-ferramenta', { ferramenta: null });
           this.p.aoFerramenta?.(null);

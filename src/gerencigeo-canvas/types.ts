@@ -223,6 +223,10 @@ export interface CanvasRenderContext {
   fusoUtm?: number | 'auto';
   /** Passo fixo da grade UTM real em metros (`null` = automático conforme zoom). */
   gradeUtmPassoM?: number | null;
+  /** Datum geodésico calibrado (usado pela grade UTM real). Ausente = `'SIRGAS2000'`. */
+  datum?: import('./espaco/datum').DatumGeodesico;
+  /** Altitude elipsoidal média de referência (m) usada em conversões de datum e métricas derivadas. */
+  altitudeReferenciaM?: number;
   /** Aceita a coordenada (0, 0) exata também nos renderizadores legados. */
   aceitarOrigem?: boolean;
 }

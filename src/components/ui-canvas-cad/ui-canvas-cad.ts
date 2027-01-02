@@ -292,11 +292,21 @@ export class UICanvasCAD extends SafeHTMLElement {
     this._altitudeOffset = cal.altitudeReferenciaM;
     this.controller.context.fusoUtm = cal.fusoUtm;
     this.controller.context.gradeUtmPassoM = cal.gradeUtmPassoM;
-    if (cal.fusoUtm !== 'auto') {
+    this.controller.context.datum = cal.datum;
+    this.controller.context.altitudeReferenciaM = cal.altitudeReferenciaM;
+    if (cal.fusoUtm === 'auto') {
+      this.controller.context.zonaProjecao = undefined;
+    } else {
       this.controller.zonaProjecao = cal.fusoUtm;
       this.controller.context.zonaProjecao = cal.fusoUtm;
     }
-    this.controller.layerManager.updateContext({ fusoUtm: cal.fusoUtm, gradeUtmPassoM: cal.gradeUtmPassoM, zonaProjecao: this.controller.zonaProjecao });
+    this.controller.layerManager.updateContext({
+      fusoUtm: cal.fusoUtm,
+      gradeUtmPassoM: cal.gradeUtmPassoM,
+      datum: cal.datum,
+      altitudeReferenciaM: cal.altitudeReferenciaM,
+      zonaProjecao: cal.fusoUtm === 'auto' ? undefined : cal.fusoUtm
+    });
     this.hudDom.atualizarAgora();
     this.feicoes.notificarCalibracaoOffset();
     this.feicoes.cotas.redesenhar();
@@ -949,6 +959,7 @@ export class UICanvasCAD extends SafeHTMLElement {
           convencaoAngulo: cal.convencaoAngulo,
           fusoUtm: cal.fusoUtm,
           datum: cal.datum,
+          altitudeM: cal.altitudeReferenciaM,
           centroMapa: c ? [c.lat, c.lng] : null
         };
       }

@@ -19,6 +19,12 @@
 
 - Novos módulos puros compartilhados: `src/core/texto-seguro.ts` (`escaparHtml`, `corSegura`), `src/gerencigeo-canvas/espaco/mercator.ts`, `src/gerencigeo-canvas/espaco/coordenadas.ts`, `src/gerencigeo-canvas/espaco/calibracao.ts`, `src/gerencigeo-canvas/wkt.ts`, `src/gerencigeo-canvas/popup-acoes-dom.ts`, `src/components/ui-canvas-cad/cad-calibracao.ts`, `src/components/ui-canvas-cad/cad-hud-coordenadas-dom.ts` e `src/components/ui-canvas-prancha/prancha-calibracao.ts`.
 
+### Revisão de precisão e fechamento de lacunas (2027-01-02)
+
+- **Núcleo e mapa CAD:** `offsetParalelo`, `ladoEDistancia` e `previaOffset` usam SGL GRS80 como padrão efetivo sem 4º argumento (mantendo `ESPACO_PLANO` explícito); limiar de canto em `feature_offset_curva.ts` elevado para 1° com fusão de nó suave (evita multiplicação de nós em Bézier SGL); `GridLayerRenderer` respeita `datum` (`SAD69`/`SAD69-classico`/`SIRGAS2000`) e `altitudeReferenciaM`; altitude propagada para `areaDaGeometria`, `extensaoDaGeometria`, `textoRotulo`, `ControleDesenho`, `cad-comando.ts` e `ui-canvas-cad.ts`; `cad-dxf.ts` usa `partesDaLinha` e `fusoUtmNatural`; `zonaProjecao` é limpa ao voltar `fusoUtm` para `'auto'`.
+- **Prancha plana:** `definirZoom` e `ajustarElementos` respeitam `vista.pxPorMm100` (`dpiTela`); cache da base em `RenderizadorPrancha` inclui `origemMm()`; `moverGesto` respeita `toleranciaGuiasPx`; redimensionamento local exato (sem cisalhamento) para elemento único rotacionado; painel de propriedades sincronizado com `origemMm`, `escalaCartografica` e dimensões locais reais.
+- **Documentação e testes:** novo diário técnico em `docs/diario-canvas.md` e regressões adicionais em `tests/coordenadas-calibracao-auditoria.test.ts`.
+
 ## 3.0.0 — 2027-01-01 — sistema de animação
 
 > No app: `npm install @thibezer/ui-components-kit@3.0.0`. Muda o ritmo das transições dos componentes; nenhuma API foi removida.

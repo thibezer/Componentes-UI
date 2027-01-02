@@ -150,15 +150,15 @@ export function formatarExtensao(m: number): string {
 }
 
 /** Área na unidade do espaço (m² sem `espaco`, o geográfico). */
-export function areaDaGeometria(g: GeometriaFeicao, espaco?: Espaco): number | null {
-  if (g.tipo === 'Polygon') return espaco ? espaco.area(g.aneis) : areaMetros2(g.aneis);
+export function areaDaGeometria(g: GeometriaFeicao, espaco?: Espaco, altitudeM = 0): number | null {
+  if (g.tipo === 'Polygon') return espaco ? espaco.area(g.aneis) : areaMetros2(g.aneis, altitudeM);
   if (g.tipo === 'Circle') return Number.isFinite(g.raioMetros) && g.raioMetros > 0 ? Math.PI * g.raioMetros ** 2 : 0;
   return null;
 }
 
 /** Extensão na unidade do espaço (m sem `espaco`, o geográfico). */
-export function extensaoDaGeometria(g: GeometriaFeicao, espaco?: Espaco): number | null {
-  const comprimento = (pts: LatLonPar[], fechado = false): number => (espaco ? espaco.comprimento(pts, fechado) : comprimentoMetros(pts, fechado));
+export function extensaoDaGeometria(g: GeometriaFeicao, espaco?: Espaco, altitudeM = 0): number | null {
+  const comprimento = (pts: LatLonPar[], fechado = false): number => (espaco ? espaco.comprimento(pts, fechado) : comprimentoMetros(pts, fechado, altitudeM));
   // multiparte: a extensão é a soma das partes
   if (g.tipo === 'LineString') return partesDaLinha(g).reduce((s, p) => s + comprimento(p), 0);
   if (g.tipo === 'Polygon') return comprimento(g.aneis[0] ?? [], true);
@@ -170,14 +170,14 @@ export function extensaoDaGeometria(g: GeometriaFeicao, espaco?: Espaco): number
  * Texto do rótulo permanente. `campo` pode ser `area`, `extensao`, `id` ou qualquer chave de
  * `propriedades` (name, category, description...). Sem campo: nome, senão id.
  */
-export function textoRotulo(f: Feicao, campo?: string): string {
+export function textoRotulo(f: Feicao, campo?: string, altitudeM = 0): string {
   const chave = campo ?? 'name';
   if (chave === 'area') {
-    const a = areaDaGeometria(f.geometria);
+    const a = areaDaGeometria(f.geometria, undefined, altitudeM);
     return a === null ? '' : formatarArea(a);
   }
   if (chave === 'extensao') {
-    const e = extensaoDaGeometria(f.geometria);
+    const e = extensaoDaGeometria(f.geometria, undefined, altitudeM);
     return e === null ? '' : formatarExtensao(e);
   }
   if (chave === 'id') return f.id;

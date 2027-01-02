@@ -235,6 +235,7 @@ export class GerenciadorFeicoes {
       podeDeslocar: (f) => !this.operacoes.bloqueada(f),
       offsetFeicao: (c, i, m, l, o) => this.offsetFeicao(c, i, m, l, o),
       opcoesOffset: () => this.obterOpcoesOffset(),
+      altitudeM: this.contexto.altitudeM,
       selecaoUnica: () => {
         const s = this.selecao.obter();
         return s.length === 1 ? s[0] : null;

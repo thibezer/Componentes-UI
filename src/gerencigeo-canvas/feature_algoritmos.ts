@@ -381,7 +381,7 @@ export function offsetParalelo(
   g: GeometriaFeicao,
   distancia: number,
   lado: LadoOffset,
-  opcoesOuEspaco: Espaco | OpcoesCalculoOffset = ESPACO_GEOGRAFICO
+  opcoesOuEspaco: Espaco | OpcoesCalculoOffset = {}
 ): GeometriaFeicao | null {
   if (ehEspaco(opcoesOuEspaco)) {
     return opcoesOuEspaco.tipo === 'plano'

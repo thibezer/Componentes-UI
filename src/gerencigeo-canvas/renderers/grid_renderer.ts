@@ -2,6 +2,7 @@ import L from 'leaflet';
 import type { ILayerRenderer } from '../layer_renderer_factory';
 import type { CanvasLayerDef, CanvasRenderContext } from '../types';
 import { fusoUtmNatural, latLonParaUtmExato, utmParaLatLon } from '../espaco/utm';
+import { ELIPSOIDE_GRS80, ELIPSOIDE_SAD69, converterDatum, type DatumGeodesico } from '../espaco/datum';
 import { metrosPorPixel } from '../espaco/mercator';
 
 const PASSOS_UTM_M = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000] as const;
@@ -55,12 +56,22 @@ export class GridLayerRenderer implements ILayerRenderer {
         const center = map.getCenter();
         if (!bounds || !center || Math.abs(center.lat) > 83) return;
 
+        const datum: DatumGeodesico = ctx.datum ?? 'SIRGAS2000';
+        const alt = Number.isFinite(ctx.altitudeReferenciaM) ? ctx.altitudeReferenciaM! : 0;
+        const sad = datum === 'SAD69' || datum === 'SAD69-classico';
+        const elipsoide = sad ? ELIPSOIDE_SAD69 : ELIPSOIDE_GRS80;
+
+        const [cLat, cLon] = sad
+          ? converterDatum(center.lat, center.lng, 'SIRGAS2000', datum, alt)
+          : [center.lat, center.lng];
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLon)) return;
+
         const fuso = ctx.fusoUtm === 'auto' || ctx.fusoUtm === undefined
-          ? fusoUtmNatural(center.lng)
+          ? fusoUtmNatural(cLon)
           : ctx.fusoUtm;
         if (!Number.isInteger(fuso) || fuso < 1 || fuso > 60) return;
 
-        const hemisferio: 'N' | 'S' = center.lat < 0 ? 'S' : 'N';
+        const hemisferio: 'N' | 'S' = cLat < 0 ? 'S' : 'N';
         const cantos = [
           bounds.getSouthWest(),
           bounds.getSouthEast(),
@@ -70,7 +81,8 @@ export class GridLayerRenderer implements ILayerRenderer {
 
         let minE = Infinity, maxE = -Infinity, minN = Infinity, maxN = -Infinity;
         for (const c of cantos) {
-          const u = latLonParaUtmExato(c.lat, c.lng, fuso);
+          const [la, lo] = sad ? converterDatum(c.lat, c.lng, 'SIRGAS2000', datum, alt) : [c.lat, c.lng];
+          const u = latLonParaUtmExato(la, lo, fuso, elipsoide);
           if (!u) continue;
           const n = hemisferio === 'S' && u.hemisferio === 'N'
             ? u.norte + 10_000_000
@@ -102,8 +114,11 @@ export class GridLayerRenderer implements ILayerRenderer {
           const pts: [number, number][] = [];
           for (let i = 0; i <= AMOSTRAS_CURVA; i++) {
             const n = minN + ((maxN - minN) * i) / AMOSTRAS_CURVA;
-            const ll = utmParaLatLon(e, n, fuso, hemisferio);
-            if (ll) pts.push(ll);
+            const ll = utmParaLatLon(e, n, fuso, hemisferio, elipsoide);
+            if (ll) {
+              const pt = sad ? converterDatum(ll[0], ll[1], datum, 'SIRGAS2000', alt) : ll;
+              if (Number.isFinite(pt[0]) && Number.isFinite(pt[1])) pts.push(pt);
+            }
           }
           if (pts.length >= 2) L.polyline(pts, estilo).addTo(group);
         }
@@ -113,8 +128,11 @@ export class GridLayerRenderer implements ILayerRenderer {
           const pts: [number, number][] = [];
           for (let i = 0; i <= AMOSTRAS_CURVA; i++) {
             const e = minE + ((maxE - minE) * i) / AMOSTRAS_CURVA;
-            const ll = utmParaLatLon(e, n, fuso, hemisferio);
-            if (ll) pts.push(ll);
+            const ll = utmParaLatLon(e, n, fuso, hemisferio, elipsoide);
+            if (ll) {
+              const pt = sad ? converterDatum(ll[0], ll[1], datum, 'SIRGAS2000', alt) : ll;
+              if (Number.isFinite(pt[0]) && Number.isFinite(pt[1])) pts.push(pt);
+            }
           }
           if (pts.length >= 2) L.polyline(pts, estilo).addTo(group);
         }

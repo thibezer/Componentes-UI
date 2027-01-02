@@ -1,8 +1,9 @@
 import { deMm, type UnidadePrancha } from '../../gerencigeo-canvas/espaco/espaco_plano';
 import { TIPOS_LINHA } from '../../gerencigeo-canvas/motor/tipos-linha';
 import { contornoNaFolha, limitesNaFolha } from '../../gerencigeo-canvas/prancha/elemento_geometria';
+import { caixaOrientada } from '../../gerencigeo-canvas/prancha/elemento_transformacao';
 import { MODOS_MESCLAGEM } from '../../gerencigeo-canvas/prancha/aparencia_estilo';
-import { valorDaPropriedade, type IdPropriedadePrancha } from '../../gerencigeo-canvas/prancha/propriedades';
+import { rotacaoEmGraus, valorDaPropriedade, type IdPropriedadePrancha } from '../../gerencigeo-canvas/prancha/propriedades';
 import type { ElementoGrafico, ModoMesclagem } from '../../gerencigeo-canvas/prancha/tipos';
 
 /*
@@ -72,28 +73,47 @@ const mm = { unidade: 'mm', casasDecimais: 2, passo: 0.5 };
 const pct = { unidade: '%', casasDecimais: 0, passo: 5, min: 0, max: 100 };
 const so = (itens: Array<ItemPainelPrancha | null>): ItemPainelPrancha[] => itens.filter((i): i is ItemPainelPrancha => i !== null);
 
+export interface CalibracaoPainelPrancha {
+  origemMm?: readonly [number, number];
+  escalaCartografica?: number;
+}
+
 /** Posição e tamanho da CAIXA DA SELEÇÃO (como o painel Transformar dos editores vetoriais), na unidade ativa. */
-function geometria(sel: readonly ElementoGrafico[], unidade: UnidadePrancha = 'mm'): ItemPainelPrancha[] {
+function geometria(sel: readonly ElementoGrafico[], unidade: UnidadePrancha = 'mm', calibracao?: CalibracaoPainelPrancha): ItemPainelPrancha[] {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const e of sel) {
     const l = limitesNaFolha(e);
     if (!l) continue;
     x0 = Math.min(x0, l.x); y0 = Math.min(y0, l.y); x1 = Math.max(x1, l.x + l.largura); y1 = Math.max(y1, l.y + l.altura);
   }
+  const ox = calibracao?.origemMm?.[0] ?? 0;
+  const oy = calibracao?.origemMm?.[1] ?? 0;
+  const esc = calibracao?.escalaCartografica && calibracao.escalaCartografica > 0 ? calibracao.escalaCartografica : 1;
+  let larg = x1 - x0;
+  let alt = y1 - y0;
+  if (sel.length === 1 && Math.abs(rotacaoEmGraus(sel[0]) % 90) > 1e-4) {
+    const co = caixaOrientada(sel[0]);
+    if (co) {
+      const dxLocal = co.max[0] - co.min[0];
+      const dyLocal = co.max[1] - co.min[1];
+      larg = Math.hypot(co.quadro.a * dxLocal, co.quadro.b * dxLocal);
+      alt = Math.hypot(co.quadro.c * dyLocal, co.quadro.d * dyLocal);
+    }
+  }
   const conv = (v: number): number => Math.round(deMm(v, unidade) * 1e6) / 1e6;
   const spec = { unidade, casasDecimais: unidade === 'cm' || unidade === 'pol' ? 3 : 2, passo: unidade === 'cm' ? 0.1 : unidade === 'pol' ? 0.05 : 0.5 };
   const itens: Array<ItemPainelPrancha | null> = Number.isFinite(x0)
     ? [
-        { id: 'geometria.x', rotulo: 'X', tipo: 'numero', valor: conv(x0), ...spec },
-        { id: 'geometria.y', rotulo: 'Y', tipo: 'numero', valor: conv(y0), ...spec },
-        { id: 'geometria.largura', rotulo: 'Largura', tipo: 'numero', valor: conv(x1 - x0), ...spec, min: 0.01 },
-        { id: 'geometria.altura', rotulo: 'Altura', tipo: 'numero', valor: conv(y1 - y0), ...spec, min: 0.01 }
+        { id: 'geometria.x', rotulo: 'X', tipo: 'numero', valor: conv((x0 - ox) * esc), ...spec },
+        { id: 'geometria.y', rotulo: 'Y', tipo: 'numero', valor: conv((y0 - oy) * esc), ...spec },
+        { id: 'geometria.largura', rotulo: 'Largura', tipo: 'numero', valor: conv(larg * esc), ...spec, min: 0.01 },
+        { id: 'geometria.altura', rotulo: 'Altura', tipo: 'numero', valor: conv(alt * esc), ...spec, min: 0.01 }
       ]
     : [];
   itens.push(campo(sel, 'geometria.rotacao', 'Rotação', 'numero', { unidade: '°', casasDecimais: 2, passo: 15 }));
   if (sel.every((e) => e.geometria.tipo === 'retangulo')) {
     const raioCampo = campo(sel, 'geometria.raio', 'Raio dos cantos', 'numero', { ...spec, min: 0 });
-    if (raioCampo && typeof raioCampo.valor === 'number') raioCampo.valor = conv(raioCampo.valor);
+    if (raioCampo && typeof raioCampo.valor === 'number') raioCampo.valor = conv(raioCampo.valor * esc);
     itens.push(raioCampo);
   }
   return so(itens);
@@ -131,7 +151,7 @@ export function categoriasSemSelecao(folha: ContextoFolhaPainelPrancha): Categor
  * Categorias do painel para a seleção: Elemento, Posição e tamanho, Traço, Preenchimento e Hachura (formas fechadas e,
  * no preenchimento, texto), Efeitos. Seleção vazia (ou inválida) dá `[]`.
  */
-export function categoriasDePropriedades(selecao: readonly ElementoGrafico[], unidade: UnidadePrancha = 'mm'): CategoriaPainelPrancha[] {
+export function categoriasDePropriedades(selecao: readonly ElementoGrafico[], unidade: UnidadePrancha = 'mm', calibracao?: CalibracaoPainelPrancha): CategoriaPainelPrancha[] {
   const sel = Array.isArray(selecao) ? selecao.filter((e) => e && typeof e === 'object' && e.geometria) : [];
   if (sel.length === 0) return [];
   const textos = sel.filter((e) => e.geometria.tipo === 'texto');
@@ -149,7 +169,7 @@ export function categoriasDePropriedades(selecao: readonly ElementoGrafico[], un
         campo(sel, 'elemento.oculto', 'Oculto', 'booleano')
       ])
     },
-    { id: 'geometria', titulo: 'Posição e tamanho', aberto: true, propriedades: geometria(sel, unidade) }
+    { id: 'geometria', titulo: 'Posição e tamanho', aberto: true, propriedades: geometria(sel, unidade, calibracao) }
   ];
 
   if (textos.length === sel.length) {

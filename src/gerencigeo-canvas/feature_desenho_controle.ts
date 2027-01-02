@@ -4,7 +4,7 @@ import type { GeometriaFeicao, LatLonPar } from './feature_types';
 import { SessaoDesenho, entradaDaAncora, type Ferramenta, type QualAlcaCaneta, type ResultadoClique } from './feature_desenho';
 import type { CampoEntrada } from './feature_entrada_valores';
 import {
-  areaDaGeometria, comprimentoMetros, extensaoDaGeometria, formatarArea, formatarExtensao, distanciaMetros
+  areaDaGeometria, comprimentoMetros, extensaoDaGeometria, fatorAltitude, formatarArea, formatarExtensao, distanciaMetros
 } from './feature_metricas';
 import { htmlMarcadorSnap, type ResultadoSnap, type TipoSnap } from './feature_snap';
 import { CSS_POSICAO_HUD, acoplarHud, chamarSeguro, HUD_COR, type HudAcoplado, type OpcaoHud } from './feature_hud';
@@ -95,6 +95,8 @@ export interface DependenciasDesenho {
   aoEstado?: (estado: EstadoDesenho) => void;
   /** Mensagem curta para o usuário (recusas, pontos de menos). Sem isto, só a barra padrão a mostra. */
   aoAviso?: (texto: string) => void;
+  /** Altitude elipsoidal de referência (m) aplicada às medições e ao HUD de desenho. */
+  altitudeM?: () => number;
 }
 
 /** O que a barra de desenho mostra, para quem desenha a própria UI. */
@@ -762,26 +764,27 @@ export class ControleDesenho {
         icon: L.divIcon({ className: 'custom-leaflet-marker', iconSize: undefined, html: div })
       }));
     };
+    const alt = this.dep.altitudeM?.() ?? 0;
     const total = fechado ? pts.length : pts.length - 1;
     for (let i = 0; i < total; i++) {
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
-      rotulo([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], formatarExtensao(distanciaMetros(a, b)));
+      rotulo([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], formatarExtensao(distanciaMetros(a, b, alt)));
     }
 
     const info: InfoMedicao = {
       tipo: f === 'medir-area' ? 'area' : 'distancia',
       pontos: pts,
-      comprimentoM: comprimentoMetros(pts, false)
+      comprimentoM: comprimentoMetros(pts, false, alt)
     };
     if (g.tipo === 'Polygon') {
-      info.areaM2 = areaDaGeometria(g) ?? 0;
-      info.perimetroM = extensaoDaGeometria(g) ?? 0;
+      info.areaM2 = areaDaGeometria(g, undefined, alt) ?? 0;
+      info.perimetroM = extensaoDaGeometria(g, undefined, alt) ?? 0;
     } else if (f === 'medir-distancia' && pts.length >= 3) {
       // régua com 3+ pontos: também a área e o perímetro do contorno fechado (sem criar feição)
       const contorno: GeometriaFeicao = { tipo: 'Polygon', aneis: [pts] };
-      info.areaM2 = areaDaGeometria(contorno) ?? 0;
-      info.perimetroM = extensaoDaGeometria(contorno) ?? 0;
+      info.areaM2 = areaDaGeometria(contorno, undefined, alt) ?? 0;
+      info.perimetroM = extensaoDaGeometria(contorno, undefined, alt) ?? 0;
     }
     return info;
   }
@@ -892,14 +895,15 @@ export class ControleDesenho {
     const nos = this.hud?.querySelector('[data-campo="nos"]');
     const medida = this.hud?.querySelector('[data-campo="medida"]');
     if (nos) nos.textContent = s.nos > 0 ? `Nós: ${s.nos}` : '';
+    const alt = this.dep.altitudeM?.() ?? 0;
     let t = '';
-    if (previa?.tipo === 'Polygon') t = `Área: ${formatarArea(areaDaGeometria(previa) ?? 0)} · Perímetro: ${formatarExtensao(extensaoDaGeometria(previa) ?? 0)}`;
+    if (previa?.tipo === 'Polygon') t = `Área: ${formatarArea(areaDaGeometria(previa, undefined, alt) ?? 0)} · Perímetro: ${formatarExtensao(extensaoDaGeometria(previa, undefined, alt) ?? 0)}`;
     else if (previa?.tipo === 'LineString') {
-      t = `Extensão: ${formatarExtensao(s.comprimentoMetros())}`;
+      t = `Extensão: ${formatarExtensao(s.comprimentoMetros() * fatorAltitude(alt))}`;
       // régua com 3+ pontos: mostra também a área e o perímetro do contorno fechado (nada é criado)
       if (s.ferramenta === 'medir-distancia' && s.nos >= 3 && previa.coordenadas.length >= 3) {
         const contorno: GeometriaFeicao = { tipo: 'Polygon', aneis: [previa.coordenadas] };
-        t += ` · Área: ${formatarArea(areaDaGeometria(contorno) ?? 0)} · Perímetro: ${formatarExtensao(extensaoDaGeometria(contorno) ?? 0)}`;
+        t += ` · Área: ${formatarArea(areaDaGeometria(contorno, undefined, alt) ?? 0)} · Perímetro: ${formatarExtensao(extensaoDaGeometria(contorno, undefined, alt) ?? 0)}`;
       }
     }
     else if (previa?.tipo === 'Circle') t = `Raio: ${formatarExtensao(previa.raioMetros)}`;
