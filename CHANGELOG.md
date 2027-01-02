@@ -1,6 +1,8 @@
 # Changelog
 
-## 3.0.1 — 2027-01-01 — precisão geodésica, calibração unificada e SRP
+## 3.0.1 — 2027-01-02 — precisão geodésica, calibração unificada e SRP
+
+> No app: `npm install @thibezer/ui-components-kit@3.0.1`.
 
 ### Precisão matemática e alinhamento
 
