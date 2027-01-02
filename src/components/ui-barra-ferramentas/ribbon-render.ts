@@ -31,6 +31,7 @@ export function criarBotaoAba({ aba, ativa, idBotao, idPainel }: OpcoesBotaoAba)
   btn.setAttribute('aria-selected', String(ativa));
   btn.classList.toggle('ui-ribbon__aba--ativa', ativa);
   btn.classList.toggle('ui-ribbon__aba--contextual', !!aba.contextual);
+  btn.setAttribute('part', ['aba', ativa ? 'aba-ativa' : '', aba.contextual ? 'aba-contextual' : ''].filter(Boolean).join(' '));
   return btn;
 }
 

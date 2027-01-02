@@ -56,10 +56,49 @@ import {
  * @csspart base - Contêiner raiz da faixa de opções (ribbon).
  * @csspart cabecalho - Barra superior contendo as abas e o botão de fixar.
  * @csspart abas - Lista rolável de abas (`role="tablist"`).
+ * @csspart aba - Botão individual de cada aba.
+ * @csspart aba-ativa - Estado adicional no `part` da aba selecionada.
+ * @csspart aba-contextual - Estado adicional no `part` de abas contextuais.
  * @csspart mais-abas - Botão que lista todas as abas (aparece só quando a lista de abas transborda).
  * @csspart fixar - Botão de fixar ou recolher a faixa de opções.
  * @csspart painel - Painel da aba ativa (`role="tabpanel"`).
  * @csspart grupos - Grade dos grupos de ferramentas (`role="toolbar"`).
+ *
+ * @cssprop --ui-ribbon-cabecalho-altura - Altura da barra de abas (também aceita `--ui-ribbon-abas-altura` ou `auto`). Padrão: `30px` (`38px` em toque).
+ * @cssprop --ui-ribbon-cabecalho-min-altura - Altura mínima da barra de abas.
+ * @cssprop --ui-ribbon-cabecalho-padding - Espaçamento interno da barra de abas.
+ * @cssprop --ui-ribbon-cabecalho-fundo - Fundo da barra de abas.
+ * @cssprop --ui-ribbon-cabecalho-borda - Cor da linha divisória sob as abas.
+ * @cssprop --ui-ribbon-cabecalho-borda-espessura - Espessura da linha divisória sob as abas.
+ * @cssprop --ui-ribbon-abas-alinhamento - Alinhamento vertical das abas na barra (`stretch`, `flex-end`, `center`, `flex-start`).
+ * @cssprop --ui-ribbon-abas-gap - Espaço entre abas.
+ * @cssprop --ui-ribbon-abas-padding - Espaçamento interno da lista de abas.
+ * @cssprop --ui-ribbon-abas-fundo - Fundo da lista de abas.
+ * @cssprop --ui-ribbon-aba-altura - Altura individual das abas inativas (padrão acompanha o cabeçalho).
+ * @cssprop --ui-ribbon-aba-ativa-altura - Altura da aba ativa (padrão acompanha `--ui-ribbon-aba-altura` / cabeçalho).
+ * @cssprop --ui-ribbon-aba-min-altura - Altura mínima de cada aba.
+ * @cssprop --ui-ribbon-aba-min-largura - Largura mínima de cada aba.
+ * @cssprop --ui-ribbon-aba-padding - Espaçamento interno de cada aba.
+ * @cssprop --ui-ribbon-aba-raio - Raio de borda das abas.
+ * @cssprop --ui-ribbon-aba-borda - Borda das abas inativas.
+ * @cssprop --ui-ribbon-aba-fonte-tamanho - Tamanho da fonte das abas.
+ * @cssprop --ui-ribbon-aba-fonte-peso - Peso da fonte das abas.
+ * @cssprop --ui-ribbon-aba-cor - Cor do texto da aba inativa.
+ * @cssprop --ui-ribbon-aba-fundo - Fundo da aba inativa.
+ * @cssprop --ui-ribbon-aba-hover-cor - Cor do texto no hover da aba.
+ * @cssprop --ui-ribbon-aba-hover-fundo - Fundo no hover da aba.
+ * @cssprop --ui-ribbon-aba-ativa-cor - Cor do texto da aba ativa.
+ * @cssprop --ui-ribbon-aba-ativa-fundo - Fundo da aba ativa.
+ * @cssprop --ui-ribbon-aba-ativa-borda-cor - Cor da borda lateral/superior da aba ativa.
+ * @cssprop --ui-ribbon-aba-ativa-sombra - Sombra/borda completa customizada da aba ativa.
+ * @cssprop --ui-ribbon-aba-ativa-indicador-cor - Cor da linha indicadora inferior da aba ativa.
+ * @cssprop --ui-ribbon-aba-ativa-indicador-altura - Espessura da linha indicadora inferior.
+ * @cssprop --ui-ribbon-aba-ativa-indicador-recuo - Recuo lateral da linha indicadora inferior.
+ * @cssprop --ui-ribbon-aba-ativa-indicador-base - Distância da linha indicadora até a base da aba.
+ * @cssprop --ui-ribbon-aba-contextual-cor - Cor de destaque de abas contextuais.
+ * @cssprop --ui-ribbon-aba-contextual-indicador-altura - Altura da faixa superior de abas contextuais.
+ * @cssprop --ui-ribbon-min-altura - Altura mínima do host do ribbon. Padrão: `0`.
+ * @cssprop --ui-ribbon-recolhido-min-altura - Altura mínima do host quando recolhido. Padrão: `0`.
  */
 let contadorRibbon = 0;
 

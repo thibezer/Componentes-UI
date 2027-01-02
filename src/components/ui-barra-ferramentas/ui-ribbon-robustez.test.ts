@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 import './ui-ribbon';
 import { UIRibbon } from './ui-ribbon';
 
@@ -54,5 +56,39 @@ describe('<ui-ribbon> — robustez com abas malformadas', () => {
     const r = montar(false);
     expect(() => (r.abas = 'x' as unknown as UIRibbon['abas'])).not.toThrow();
     expect(r.abas).toEqual([]);
+  });
+});
+
+describe('<ui-ribbon> — customização das abas', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('expõe part="aba", "aba-ativa" e "aba-contextual" nos botões de aba', () => {
+    const r = document.createElement('ui-ribbon') as UIRibbon;
+    r.abas = [
+      { id: 'a', rotulo: 'Início', grupos: [] },
+      { id: 'b', rotulo: 'Editar', contextual: true, grupos: [] }
+    ];
+    document.body.appendChild(r);
+
+    const tabs = r.shadowRoot!.querySelectorAll('.ui-ribbon__aba');
+    expect(tabs[0].getAttribute('part')).toBe('aba aba-ativa');
+    expect(tabs[1].getAttribute('part')).toBe('aba aba-contextual');
+
+    r.selecionarAba('b');
+    const tabsAtualizadas = r.shadowRoot!.querySelectorAll('.ui-ribbon__aba');
+    expect(tabsAtualizadas[0].getAttribute('part')).toBe('aba');
+    expect(tabsAtualizadas[1].getAttribute('part')).toBe('aba aba-ativa aba-contextual');
+  });
+
+  it('usa tokens CSS customizáveis na altura do cabeçalho e das abas (sem altura rígida fixa)', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, 'ui-ribbon.css'), 'utf-8');
+
+    expect(css).toContain('var(--ui-ribbon-cabecalho-altura, var(--ui-ribbon-abas-altura, var(--_ribbon-cabecalho-altura, 30px)))');
+    expect(css).toContain('var(--ui-ribbon-aba-altura, auto)');
+    expect(css).toContain('var(--ui-ribbon-aba-ativa-altura, var(--ui-ribbon-aba-altura, auto))');
+    expect(css).toContain('var(--ui-ribbon-min-altura, 0)');
+    expect(css).toContain('var(--ui-ribbon-recolhido-min-altura, 0)');
   });
 });

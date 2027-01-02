@@ -2,13 +2,14 @@
   display: block;
   position: relative;
   box-sizing: border-box;
-  min-height: 122px;
+  min-height: var(--ui-ribbon-min-altura, 0);
   font-family: var(--ui-fonte-base, 'Inter', sans-serif);
   color: var(--ui-cor-texto, #e1e1e6);
+  --_ribbon-cabecalho-altura: 30px;
 }
 
 :host([recolhido]) {
-  min-height: 31px;
+  min-height: var(--ui-ribbon-recolhido-min-altura, 0);
 }
 
 .ui-ribbon {
@@ -31,28 +32,32 @@
 .ui-ribbon__cabecalho {
   display: flex;
   align-items: stretch;
-  height: 30px;
+  height: var(--ui-ribbon-cabecalho-altura, var(--ui-ribbon-abas-altura, var(--_ribbon-cabecalho-altura, 30px)));
+  min-height: var(--ui-ribbon-cabecalho-min-altura, 0);
+  padding: var(--ui-ribbon-cabecalho-padding, 0);
   box-sizing: border-box;
+  background: var(--ui-ribbon-cabecalho-fundo, transparent);
   /* linha sob as abas; a aba ativa cobre este trecho para "fundir" com o painel */
-  box-shadow: inset 0 -1px 0 var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
+  box-shadow: inset 0 calc(-1 * var(--ui-ribbon-cabecalho-borda-espessura, 1px)) 0 var(--ui-ribbon-cabecalho-borda, var(--ui-cor-borda, rgba(255, 255, 255, 0.12)));
 }
 
 .ui-ribbon__abas {
   display: flex;
   flex: 1;
   min-width: 0;
-  align-items: flex-end;
-  gap: 2px;
-  padding: 0 8px;
+  align-items: var(--ui-ribbon-abas-alinhamento, stretch);
+  gap: var(--ui-ribbon-abas-gap, 2px);
+  padding: var(--ui-ribbon-abas-padding, 0 8px);
   box-sizing: border-box;
   overflow-x: auto;
   scrollbar-width: none;
   /* sombras nas bordas indicam abas fora da área visível ("scrolling shadows") */
   background:
-    linear-gradient(to right, var(--ui-cor-superficie, #141417) 20px, transparent) left top / 28px calc(100% - 1px) no-repeat local,
-    linear-gradient(to left, var(--ui-cor-superficie, #141417) 20px, transparent) right top / 28px calc(100% - 1px) no-repeat local,
+    linear-gradient(to right, var(--ui-ribbon-abas-sombra-cor, var(--ui-cor-superficie, #141417)) 20px, transparent) left top / 28px calc(100% - 1px) no-repeat local,
+    linear-gradient(to left, var(--ui-ribbon-abas-sombra-cor, var(--ui-cor-superficie, #141417)) 20px, transparent) right top / 28px calc(100% - 1px) no-repeat local,
     linear-gradient(to right, rgba(0, 0, 0, 0.35), transparent) left top / 14px calc(100% - 1px) no-repeat scroll,
-    linear-gradient(to left, rgba(0, 0, 0, 0.35), transparent) right top / 14px calc(100% - 1px) no-repeat scroll;
+    linear-gradient(to left, rgba(0, 0, 0, 0.35), transparent) right top / 14px calc(100% - 1px) no-repeat scroll,
+    var(--ui-ribbon-abas-fundo, transparent);
 }
 
 .ui-ribbon__abas::-webkit-scrollbar {
@@ -61,25 +66,32 @@
 
 .ui-ribbon__aba {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  height: 28px;
-  margin-bottom: 1px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 6px 6px 0 0;
-  background: transparent;
-  color: var(--ui-cor-texto-secundario, #888899);
+  height: var(--ui-ribbon-aba-altura, auto);
+  min-height: var(--ui-ribbon-aba-min-altura, 0);
+  min-width: var(--ui-ribbon-aba-min-largura, auto);
+  margin-top: var(--ui-ribbon-aba-margem-superior, 1px);
+  margin-bottom: var(--ui-ribbon-aba-margem-inferior, 1px);
+  padding: var(--ui-ribbon-aba-padding, 0 14px);
+  box-sizing: border-box;
+  border: var(--ui-ribbon-aba-borda, 0);
+  border-radius: var(--ui-ribbon-aba-raio, 6px 6px 0 0);
+  background: var(--ui-ribbon-aba-fundo, transparent);
+  color: var(--ui-ribbon-aba-cor, var(--ui-cor-texto-secundario, #888899));
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--ui-ribbon-aba-fonte-tamanho, 0.75rem);
+  font-weight: var(--ui-ribbon-aba-fonte-peso, 600);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease), color var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-ribbon__aba:hover {
-  color: var(--ui-cor-texto, #e1e1e6);
-  background: var(--ui-cor-hover-menu, rgba(255, 255, 255, 0.08));
+  color: var(--ui-ribbon-aba-hover-cor, var(--ui-cor-texto, #e1e1e6));
+  background: var(--ui-ribbon-aba-hover-fundo, var(--ui-cor-hover-menu, rgba(255, 255, 255, 0.08)));
 }
 
 .ui-ribbon__aba:focus-visible {
@@ -89,28 +101,29 @@
 
 .ui-ribbon__aba--ativa,
 .ui-ribbon__aba--ativa:hover {
-  height: 30px;
-  margin-bottom: 0;
-  color: var(--ui-cor-texto, #e1e1e6);
-  background: var(--ui-cor-fundo-elevado, #1a1a1e);
-  box-shadow:
-    inset 1px 0 0 var(--ui-cor-borda, rgba(255, 255, 255, 0.12)),
-    inset -1px 0 0 var(--ui-cor-borda, rgba(255, 255, 255, 0.12)),
-    inset 0 1px 0 var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
+  height: var(--ui-ribbon-aba-ativa-altura, var(--ui-ribbon-aba-altura, auto));
+  margin-top: var(--ui-ribbon-aba-ativa-margem-superior, 0);
+  margin-bottom: var(--ui-ribbon-aba-ativa-margem-inferior, 0);
+  color: var(--ui-ribbon-aba-ativa-cor, var(--ui-cor-texto, #e1e1e6));
+  background: var(--ui-ribbon-aba-ativa-fundo, var(--ui-cor-fundo-elevado, #1a1a1e));
+  box-shadow: var(--ui-ribbon-aba-ativa-sombra,
+    inset 1px 0 0 var(--ui-ribbon-aba-ativa-borda-cor, var(--ui-cor-borda, rgba(255, 255, 255, 0.12))),
+    inset -1px 0 0 var(--ui-ribbon-aba-ativa-borda-cor, var(--ui-cor-borda, rgba(255, 255, 255, 0.12))),
+    inset 0 1px 0 var(--ui-ribbon-aba-ativa-borda-cor, var(--ui-cor-borda, rgba(255, 255, 255, 0.12))));
 }
 
 .ui-ribbon__aba--ativa::after {
   content: '';
   position: absolute;
-  inset-inline: 8px;
-  bottom: 1px;
-  height: 2px;
+  inset-inline: var(--ui-ribbon-aba-ativa-indicador-recuo, 8px);
+  bottom: var(--ui-ribbon-aba-ativa-indicador-base, 1px);
+  height: var(--ui-ribbon-aba-ativa-indicador-altura, 2px);
   border-radius: 2px 2px 0 0;
-  background: var(--ui-cor-primaria, #00E08A);
+  background: var(--ui-ribbon-aba-ativa-indicador-cor, var(--ui-cor-primaria, #00E08A));
 }
 
 .ui-ribbon__aba--contextual {
-  color: var(--ui-cor-primaria, #00E08A);
+  color: var(--ui-ribbon-aba-contextual-cor, var(--ui-cor-primaria, #00E08A));
 }
 
 /* Faixa superior destaca a aba contextual (não depende só da cor do texto) */
@@ -119,9 +132,9 @@
   position: absolute;
   inset-inline: 0;
   top: 0;
-  height: 2px;
-  border-radius: 6px 6px 0 0;
-  background: var(--ui-cor-primaria, #00E08A);
+  height: var(--ui-ribbon-aba-contextual-indicador-altura, 2px);
+  border-radius: var(--ui-ribbon-aba-raio, 6px 6px 0 0);
+  background: var(--ui-ribbon-aba-contextual-cor, var(--ui-cor-primaria, #00E08A));
 }
 
 /* Botão "mais abas": lista todas as abas quando a lista transborda */
@@ -436,17 +449,8 @@
 
 /* ---------- Toque ---------- */
 @media (pointer: coarse) {
-  .ui-ribbon__cabecalho {
-    height: 38px;
-  }
-
-  .ui-ribbon__aba {
-    height: 36px;
-  }
-
-  .ui-ribbon__aba--ativa,
-  .ui-ribbon__aba--ativa:hover {
-    height: 38px;
+  :host {
+    --_ribbon-cabecalho-altura: 38px;
   }
 
   .ui-ferr-btn--pequeno {
