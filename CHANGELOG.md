@@ -1,6 +1,8 @@
 # Changelog
 
-## Não publicado (rumo à 3.0.0) — sistema de animação
+## 3.0.0 — 2027-01-01 — sistema de animação
+
+> No app: `npm install @thibezer/ui-components-kit@3.0.0`. Muda o ritmo das transições dos componentes; nenhuma API foi removida.
 
 ### Tokens e núcleo de movimento
 
