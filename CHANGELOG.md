@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0 — 2027-01-02 — customização completa das abas do `<ui-ribbon>`
+
+> No app: `npm install @thibezer/ui-components-kit@3.1.0`. Retrocompatível; o visual padrão não muda.
+
+### `<ui-ribbon>`
+
+- **Altura e visual das abas totalmente customizáveis:** removidas as alturas fixas rígidas (`30px` / `28px` / `38px` em toque) e a altura mínima fixa do host (`122px` / `31px`). A barra de abas e as abas agora respondem a `--ui-ribbon-cabecalho-altura` (também `--ui-ribbon-abas-altura`), `--ui-ribbon-aba-altura`, `--ui-ribbon-aba-ativa-altura`, `--ui-ribbon-min-altura` e `--ui-ribbon-recolhido-min-altura` (incluindo `auto`).
+- **Tokens completos de estilo:** adicionados tokens `--ui-ribbon-cabecalho-*`, `--ui-ribbon-abas-*`, `--ui-ribbon-aba-*`, `--ui-ribbon-aba-ativa-*` e `--ui-ribbon-aba-contextual-*` para cores, fundos, bordas, sombras, fontes, espaçamentos, alinhamento, raio e indicador.
+- **Parts expostos:** botões de aba agora expõem `part="aba"` (além de `aba-ativa` e `aba-contextual`).
+
 ## 3.0.1 — 2027-01-02 — precisão geodésica, calibração unificada e SRP
 
 > No app: `npm install @thibezer/ui-components-kit@3.0.1`.
