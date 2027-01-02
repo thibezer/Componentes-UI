@@ -925,7 +925,7 @@
   border: 2px solid #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform var(--ui-mov-duracao-rapida, 0.12s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-drawer-opacity-slider::-webkit-slider-thumb:hover {
@@ -1128,7 +1128,7 @@
   border: 1px solid var(--ui-cor-borda, rgba(255, 255, 255, 0.12));
   border-radius: var(--ui-raio-borda, 6px);
   cursor: text;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease), background-color var(--ui-mov-duracao-rapida, 0.15s) var(--ui-mov-easing-padrao, ease);
 }
 
 .ui-drawer-stroke-width-wrap:hover {

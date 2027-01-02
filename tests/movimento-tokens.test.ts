@@ -6,7 +6,7 @@ import path from 'node:path';
 /*
  * Guarda do sistema de animação (Camada D): todo `transition`/`animation` finito dos componentes usa os tokens
  * `--ui-mov-*` (com fallback). Duração ou easing "mágicos" fora dos tokens quebram a personalização e o movimento reduzido.
- * Laços (`infinite`), zeros e durações longas (> 0.5s) são decorativos e ficam de fora.
+ * Laços (`infinite`), zeros, 1ms (gatilho de `animationstart`, ex.: autofill) e durações longas (> 0.5s) são decorativos e ficam de fora.
  */
 
 const RAIZ = path.resolve(__dirname, '..', 'src');
@@ -35,7 +35,7 @@ describe('tokens de movimento nos componentes', () => {
         for (const item of semVars.split(/,(?![^(]*\))/)) {
           const t = TEMPO.exec(item);
           const ms = t ? parseFloat(t[1]) * (t[2] === 's' ? 1000 : 1) : 0;
-          if (ms > 0.5 && ms <= 500) problemas.push(`${path.relative(RAIZ, arq)}: ${m[0].trim()}`);
+          if (ms > 1 && ms <= 500) problemas.push(`${path.relative(RAIZ, arq)}: ${m[0].trim()}`);
           else if (/cubic-bezier|(?<![\w-])ease(-in|-out|-in-out)?(?![\w-])/.test(item) && !/^\s*0/.test(item)) problemas.push(`${path.relative(RAIZ, arq)}: ${m[0].trim()}`);
         }
       }
